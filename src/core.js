@@ -63,6 +63,26 @@ export function topN(arr, val, dir = 'desc', n = 30) {
   return ok.slice(0, n);
 }
 
+/* 跨源名称归一：AA 与 AIHOT 的连字符/空格/大小写差异（MiMo-V2.6-Flash vs MiMo V2.6 Flash） */
+export const nk = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '');
+
+/* 每模型只留最高档：scoreOf 为空者让位于有分者 */
+export function bestPerModel(rows, keyOf, scoreOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyOf(r), cur = m.get(k);
+    const s = scoreOf(r), cs = cur ? scoreOf(cur) : null;
+    if (!cur || (num(s) && (!num(cs) || s > cs))) m.set(k, r);
+  }
+  return [...m.values()];
+}
+
+/* 起评线矩阵：全局守 min（默认30，可手动调）；筛选开启(scoped)让位；无分者不因闸被误杀 */
+export function gatePass(i, minI, scoped, min = 30) {
+  if (!minI || scoped) return true;
+  return !num(i) || i >= min;
+}
+
 /* 标签分度：按分数每 bin 分一档只标一个（取档内最高分），避免密集区文字堆叠 */
 export function labelBins(pts, scoreOf, bin = 2) {
   const sorted = [...pts].sort((a, b) => scoreOf(b) - scoreOf(a));

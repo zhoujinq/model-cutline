@@ -1,9 +1,8 @@
 /* 模型斩杀线 v2.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
-const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true,
+const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
                 sort: { k: 'i', dir: -1 } };
-const nk = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '');
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
@@ -35,10 +34,8 @@ const CHARTS = [
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
 function passes(d, ch) {
-  if (state.minI && !state.cn && !state.open) {
-    const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
-    if (num(i) && i < 30) return false;      // 起评线：全局视图守 30；筛选开启时让位筛选范围
-  }
+  const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
+  if (!gatePass(i, state.minI, state.cn || state.open, state.minScore)) return false;
   if (state.cn && !d.cn) return false;
   if (state.open && !d.o) return false;
   if (state.q) {
@@ -53,13 +50,7 @@ function points(ch) {
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
   if (ch.src === 'aa') {                    // 每模型只留最高思考档（AA 智能最高者）
-    const best = new Map();
-    for (const p of arr) {
-      const k = nk(p.n) + '|' + nk(p.c);
-      const cur = best.get(k);
-      if (!cur || (num(p.i) && (!num(cur.i) || p.i > cur.i))) best.set(k, p);
-    }
-    arr = [...best.values()];
+    arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
 }
@@ -80,7 +71,7 @@ function scaleLin(vs) {
 
 function badges(d) {
   return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '') +
-         (num(d.i) && d.i < 30 ? '<span class="badge low">&lt;30</span>' : '');
+         (num(d.i) && d.i < state.minScore ? `<span class="badge low">&lt;${state.minScore}</span>` : '');
 }
 
 function renderChart(ch, animate) {
@@ -118,7 +109,7 @@ function renderChart(ch, animate) {
 
   const chip = (p, on) => {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
-    const low = num(p.i) && p.i < 30;
+    const low = num(p.i) && p.i < state.minScore;
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
@@ -209,13 +200,7 @@ function renderChart(ch, animate) {
 /* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
-  const best = new Map();
-  D.aa.filter(d => passes(d, null)).forEach(d => {
-    const k = nk(d.n) + '|' + nk(d.c);
-    const cur = best.get(k);
-    if (!cur || (num(d.i) && (!num(cur.i) || d.i > cur.i))) best.set(k, d);
-  });
-  const rows = [...best.values()].map(d => {
+  const rows = bestPerModel(D.aa.filter(d => passes(d, null)), d => nk(d.n) + '|' + nk(d.c), d => d.i).map(d => {
     const a = AIHOT_BY_NAME.get(nk(d.n) + '|' + nk(d.c));
     return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
@@ -336,6 +321,14 @@ document.getElementById('f-open').addEventListener('click', e => {
 });
 document.getElementById('f-min').addEventListener('click', e => {
   state.minI = !state.minI; e.currentTarget.setAttribute('aria-checked', String(state.minI)); renderAll(false);
+});
+const minInput = document.getElementById('min-score');
+const minLabel = document.getElementById('min-label');
+minInput.addEventListener('change', e => {
+  const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+  state.minScore = v; e.target.value = v;
+  minLabel.textContent = 'AA 智能 ≥ ' + v;
+  renderAll(false);
 });
 setView(location.hash.slice(1) || 'cost', true);
 renderAll(true);

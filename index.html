@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.2.1 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.2.2 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -46,6 +46,7 @@ a{color:var(--accent)}
 .toolbar input[type=search]{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:180px}
 .toolbar select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ratio-label{font-size:12px;color:var(--muted)}
+.min-input{width:58px;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 /* 品类位（规划中禁用） */
 .cats{display:flex;gap:6px;align-items:center;margin-left:auto}
 .cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
@@ -140,7 +141,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.1</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.2</span>
       <div class="meta">
         <span>AA v5.0.2</span><span>AIHOT 2026-11-28</span><span>快照 2026-11-28 02:57 UTC</span><span>158 配置 / 86 模型</span>
       </div>
@@ -151,7 +152,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <div class="wrap toolbar">
   <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
   <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
-  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 30；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">智能 ≥ 30</span></button>
+  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能 ≥ 30</span></button>
+  <input id="min-score" class="min-input" type="number" min="0" max="100" step="1" value="30" aria-label="起评阈值（AA 智能）">
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
   <select id="ratio" aria-label="折算价口径"></select>
@@ -215,7 +217,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <h3>收录与标签</h3>
       <ul>
         <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
-        <li>起评线「智能 ≥ 30」默认开启、全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），其中 &lt;30 的配置以锈红「&lt;30」徽标＋虚线框标出。</li>
+        <li>起评线「AA 智能 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标＋虚线框标出。</li>
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
@@ -233,7 +235,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <footer class="wrap">
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 2026-11-28 02:57 UTC</span>
-  <span id="foot-ver">v2.2.1</span>
+  <span id="foot-ver">v2.2.2</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>
@@ -304,6 +306,26 @@ export function topN(arr, val, dir = 'desc', n = 30) {
   return ok.slice(0, n);
 }
 
+/* 跨源名称归一：AA 与 AIHOT 的连字符/空格/大小写差异（MiMo-V2.6-Flash vs MiMo V2.6 Flash） */
+export const nk = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '');
+
+/* 每模型只留最高档：scoreOf 为空者让位于有分者 */
+export function bestPerModel(rows, keyOf, scoreOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyOf(r), cur = m.get(k);
+    const s = scoreOf(r), cs = cur ? scoreOf(cur) : null;
+    if (!cur || (num(s) && (!num(cs) || s > cs))) m.set(k, r);
+  }
+  return [...m.values()];
+}
+
+/* 起评线矩阵：全局守 min（默认30，可手动调）；筛选开启(scoped)让位；无分者不因闸被误杀 */
+export function gatePass(i, minI, scoped, min = 30) {
+  if (!minI || scoped) return true;
+  return !num(i) || i >= min;
+}
+
 /* 标签分度：按分数每 bin 分一档只标一个（取档内最高分），避免密集区文字堆叠 */
 export function labelBins(pts, scoreOf, bin = 2) {
   const sorted = [...pts].sort((a, b) => scoreOf(b) - scoreOf(a));
@@ -354,9 +376,8 @@ export const fmt = {
 /* 模型斩杀线 v2.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
-const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true,
+const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
                 sort: { k: 'i', dir: -1 } };
-const nk = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '');
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
@@ -388,10 +409,8 @@ const CHARTS = [
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
 function passes(d, ch) {
-  if (state.minI && !state.cn && !state.open) {
-    const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
-    if (num(i) && i < 30) return false;      // 起评线：全局视图守 30；筛选开启时让位筛选范围
-  }
+  const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
+  if (!gatePass(i, state.minI, state.cn || state.open, state.minScore)) return false;
   if (state.cn && !d.cn) return false;
   if (state.open && !d.o) return false;
   if (state.q) {
@@ -406,13 +425,7 @@ function points(ch) {
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
   if (ch.src === 'aa') {                    // 每模型只留最高思考档（AA 智能最高者）
-    const best = new Map();
-    for (const p of arr) {
-      const k = nk(p.n) + '|' + nk(p.c);
-      const cur = best.get(k);
-      if (!cur || (num(p.i) && (!num(cur.i) || p.i > cur.i))) best.set(k, p);
-    }
-    arr = [...best.values()];
+    arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
 }
@@ -433,7 +446,7 @@ function scaleLin(vs) {
 
 function badges(d) {
   return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '') +
-         (num(d.i) && d.i < 30 ? '<span class="badge low">&lt;30</span>' : '');
+         (num(d.i) && d.i < state.minScore ? `<span class="badge low">&lt;${state.minScore}</span>` : '');
 }
 
 function renderChart(ch, animate) {
@@ -471,7 +484,7 @@ function renderChart(ch, animate) {
 
   const chip = (p, on) => {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
-    const low = num(p.i) && p.i < 30;
+    const low = num(p.i) && p.i < state.minScore;
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
@@ -562,13 +575,7 @@ function renderChart(ch, animate) {
 /* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
-  const best = new Map();
-  D.aa.filter(d => passes(d, null)).forEach(d => {
-    const k = nk(d.n) + '|' + nk(d.c);
-    const cur = best.get(k);
-    if (!cur || (num(d.i) && (!num(cur.i) || d.i > cur.i))) best.set(k, d);
-  });
-  const rows = [...best.values()].map(d => {
+  const rows = bestPerModel(D.aa.filter(d => passes(d, null)), d => nk(d.n) + '|' + nk(d.c), d => d.i).map(d => {
     const a = AIHOT_BY_NAME.get(nk(d.n) + '|' + nk(d.c));
     return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
@@ -689,6 +696,14 @@ document.getElementById('f-open').addEventListener('click', e => {
 });
 document.getElementById('f-min').addEventListener('click', e => {
   state.minI = !state.minI; e.currentTarget.setAttribute('aria-checked', String(state.minI)); renderAll(false);
+});
+const minInput = document.getElementById('min-score');
+const minLabel = document.getElementById('min-label');
+minInput.addEventListener('change', e => {
+  const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+  state.minScore = v; e.target.value = v;
+  minLabel.textContent = 'AA 智能 ≥ ' + v;
+  renderAll(false);
 });
 setView(location.hash.slice(1) || 'cost', true);
 renderAll(true);

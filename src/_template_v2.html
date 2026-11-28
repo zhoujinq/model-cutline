@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.2.1 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.2.2 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -46,6 +46,7 @@ a{color:var(--accent)}
 .toolbar input[type=search]{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:180px}
 .toolbar select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ratio-label{font-size:12px;color:var(--muted)}
+.min-input{width:58px;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 /* 品类位（规划中禁用） */
 .cats{display:flex;gap:6px;align-items:center;margin-left:auto}
 .cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
@@ -140,7 +141,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.1</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.2</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -151,7 +152,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <div class="wrap toolbar">
   <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
   <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
-  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 30；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">智能 ≥ 30</span></button>
+  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能 ≥ 30</span></button>
+  <input id="min-score" class="min-input" type="number" min="0" max="100" step="1" value="30" aria-label="起评阈值（AA 智能）">
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
   <select id="ratio" aria-label="折算价口径"></select>
@@ -215,7 +217,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <h3>收录与标签</h3>
       <ul>
         <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
-        <li>起评线「智能 ≥ 30」默认开启、全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），其中 &lt;30 的配置以锈红「&lt;30」徽标＋虚线框标出。</li>
+        <li>起评线「AA 智能 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标＋虚线框标出。</li>
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
@@ -233,7 +235,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <footer class="wrap">
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 __SNAP__</span>
-  <span id="foot-ver">v2.2.1</span>
+  <span id="foot-ver">v2.2.2</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>

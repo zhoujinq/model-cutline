@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins } from './core.js';
+import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass } from './core.js';
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
@@ -68,6 +68,27 @@ test('topN 跳空值、方向正确', () => {
 test('unionBy 去重保序', () => {
   const a = [{ _id: 1 }, { _id: 2 }], b = [{ _id: 2 }, { _id: 3 }];
   assert.deepEqual(unionBy(a, b).map(d => d._id), [1, 2, 3]);
+});
+
+test('跨源名称归一：连字符/空格/大小写等价（v2.1.1 漏配事故）', () => {
+  assert.equal(nk('MiMo-V2.6-Flash'), nk('MiMo V2.6 Flash'));
+  assert.equal(nk('GPT-6.2 Astra'), nk('gpt6.2astra'));
+});
+
+test('每模型只留最高档：有分让位无分、高分覆盖低分（v2.2.0 口径）', () => {
+  const rows = [{ n: 'A', i: 40 }, { n: 'A', i: 55 }, { n: 'A', i: null }, { n: 'B', i: null }, { n: 'B', i: 31 }];
+  const out = bestPerModel(rows, r => r.n, r => r.i);
+  assert.deepEqual(out.map(r => [r.n, r.i]), [['A', 55], ['B', 31]]);
+});
+
+test('起评线矩阵：全局守30、筛选让位、无分不误杀（v2.2.1 口径）', () => {
+  assert.equal(gatePass(29, true, false), false);
+  assert.equal(gatePass(30, true, false), true);
+  assert.equal(gatePass(29, true, true), true);
+  assert.equal(gatePass(null, true, false), true);
+  assert.equal(gatePass(29, false, false), true);
+  assert.equal(gatePass(29, true, false, 25), true);
+  assert.equal(gatePass(24, true, false, 25), false);
 });
 
 test('标签分度：每2分一档只标档内最高分', () => {
