@@ -63,6 +63,18 @@ export function topN(arr, val, dir = 'desc', n = 30) {
   return ok.slice(0, n);
 }
 
+/* 标签分度：按分数每 bin 分一档只标一个（取档内最高分），避免密集区文字堆叠 */
+export function labelBins(pts, scoreOf, bin = 2) {
+  const sorted = [...pts].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const seen = new Set(), out = [];
+  for (const p of sorted) {
+    const b = Math.floor(scoreOf(p) / bin);
+    if (seen.has(b)) continue;
+    seen.add(b); out.push(p);
+  }
+  return out;
+}
+
 export function unionBy(a, b, key = '_id') {
   const m = new Map(a.map(d => [d[key], d]));
   b.forEach(d => { if (!m.has(d[key])) m.set(d[key], d); });

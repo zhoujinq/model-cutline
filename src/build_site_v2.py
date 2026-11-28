@@ -11,7 +11,15 @@ app = open(os.path.join(HERE, 'app.js'), encoding='utf-8').read()
 data = json.load(open(os.path.join(HERE, 'data', 'latest.json'), encoding='utf-8'))
 blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 
-out = tpl.replace('__DATA_JSON__', blob).replace('__CORE__', core).replace('__APP__', app)
+m = data['meta']
+s = m['stamp']
+snap = '%s-%s-%s %s:%s UTC' % (s[0:4], s[4:6], s[6:8], s[9:11], s[11:13])
+day = '%s-%s-%s' % (s[0:4], s[4:6], s[6:8])
+out = (tpl.replace('__DATA_JSON__', blob).replace('__CORE__', core).replace('__APP__', app)
+       .replace('__AAV__', 'v' + m['sources']['aa_board'].get('index_version', '5.0.2'))
+       .replace('__AIHOT_DATE__', day).replace('__SNAP__', snap)
+       .replace('__NCFG__', str(m['counts']['aa_universe']))
+       .replace('__NMODEL__', str(m['counts']['aa_unique_models'])))
 dest = os.path.join(ROOT, 'index.html')
 open(dest, 'w', encoding='utf-8').write(out)
 print('index.html %d bytes <- snapshot %s' % (len(out.encode('utf-8')), data['meta']['stamp']))

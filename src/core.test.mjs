@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks } from './core.js';
+import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins } from './core.js';
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
@@ -68,6 +68,12 @@ test('topN 跳空值、方向正确', () => {
 test('unionBy 去重保序', () => {
   const a = [{ _id: 1 }, { _id: 2 }], b = [{ _id: 2 }, { _id: 3 }];
   assert.deepEqual(unionBy(a, b).map(d => d._id), [1, 2, 3]);
+});
+
+test('标签分度：每2分一档只标档内最高分', () => {
+  const pts = [{ s: 65, id: 'a' }, { s: 64, id: 'b' }, { s: 63, id: 'c' }, { s: 62.2, id: 'd' },
+               { s: 61.5, id: 'e' }, { s: 60, id: 'f' }, { s: 59, id: 'g' }];
+  assert.deepEqual(labelBins(pts, p => p.s, 2).map(p => p.id), ['a', 'c', 'e', 'g']);
 });
 
 test('对数刻度 1/2/5 步进', () => {

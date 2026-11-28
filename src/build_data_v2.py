@@ -40,6 +40,31 @@ def split_name(n):
 
 CN = {'Alibaba', 'DeepSeek', 'Kimi', 'Moonshot AI', 'MiniMax', 'StepFun', 'Xiaomi',
       'Z AI', 'Z.ai', 'InclusionAI', 'Tencent', 'ByteDance', 'Baidu', '01.AI'}
+# 厂商 logo（素材来自 AIHOT 公开厂商图标）；无素材者前端回退为首字母 monogram 方块
+LOGO = {'Anthropic': 'anthropic', 'OpenAI': 'openai', 'Google': 'google', 'DeepSeek': 'deepseek',
+        'Alibaba': 'qianwen', 'Kimi': 'moonshot', 'Moonshot AI': 'moonshot', 'Xiaomi': 'xiaomi-mimo',
+        'Tencent': 'tencent', 'Z AI': 'z-ai', 'Z.ai': 'z-ai', 'MiniMax': 'minimax',
+        'StepFun': 'stepfun', 'Mistral': 'mistral', 'NVIDIA': 'nvidia', 'Meta': 'meta',
+        'Upstage': 'upstage', 'Baidu': 'ernie', 'xAI': 'xai', 'SpaceXAI': 'xai', 'IBM': 'ibm'}
+
+
+def logo_of(creator):
+    s = LOGO.get(creator)
+    return 'assets/logos/%s.svg' % s if s else None
+
+
+# 白形 logo（为深色底设计）需深色芯片底，否则在白底上看不见
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DARK_LOGOS = set()
+for _f in os.listdir(os.path.join(_ROOT, 'assets', 'logos')):
+    if _f.endswith('.svg'):
+        _t = open(os.path.join(_ROOT, 'assets', 'logos', _f), encoding='utf-8').read().lower()
+        if 'fill="#fff"' in _t or 'fill="#ffffff"' in _t or 'fill="white"' in _t:
+            DARK_LOGOS.add('assets/logos/' + _f)
+
+
+def logo_dark(path):
+    return 1 if path in DARK_LOGOS else 0
 OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', 'Gemma',
             'gpt-oss', 'Granite', 'Mistral', 'Muse Spark Open', 'K2 Horizon', 'Beam',
             'Inkling', 'Ling ', 'Sarvam', 'Kimi K2', 'Hy3', 'Hy4')
@@ -119,7 +144,7 @@ def merge(board, api):
             'ttfat': g(r, 'median_time_to_first_answer_token_seconds'),
             'e2e': g(r, 'median_end_to_end_response_time_seconds'),
             'cn': 1 if creator in CN else 0, 'o': is_open(base),
-            'slug': r.get('slug'),
+            'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
         })
     missed = [x['name'] for x in board if norm(x['name']) not in matched]
     return aa, missed, fallback
@@ -145,7 +170,7 @@ def parse_aihot(s):
             'cov': int(cov.group(1)) if cov else None,
             'cn': 1 if creator in CN else 0,
             'o': 1 if '开源' in row else 0,
-            'slug': slug,
+            'slug': slug, 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
         })
     return out
 

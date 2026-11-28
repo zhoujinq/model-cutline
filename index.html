@@ -3,241 +3,237 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.0.0 · AA 实测 × AIHOT 评分的帕累托斩杀线</title>
-<meta name="description" content="只用第三方实测成绩：AA Intelligence Index v5.0.2 的智能、每任务成本、每任务时间与延迟，加上 AIHOT 评分与折算价，画出帕累托斩杀线，直接列出线上模型。">
+<title>模型斩杀线 v2.1.0 · AA v5.0.2 × AIHOT</title>
+<meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
+<link rel="icon" href="data:,">
 <style>
-@font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-@font-face{font-family:"Maple Mono";src:url("assets/maple-bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Maple Mono";src:url("assets/maple-bold.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{
   --paper:#F4F3EE; --surface:#FCFBF7; --ink:#202721; --muted:#697068;
-  --line:#D7D9D1; --accent:#235446; --danger:#A14D35; --accent-soft:#E4ECE7;
-  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
-  --mono:"Maple Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+  --line:#D7D9D1; --accent:#235446; --danger:#A14D35; --accent-soft:#E4ECE7; --accent2:#3E6B8F;
+  --cjk:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Maple Mono","Cascadia Code",Consolas,monospace;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.65}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--cjk);font-size:14px;line-height:1.6;
+  display:flex;flex-direction:column;overflow:hidden}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+.wrap{width:100%;max-width:1400px;margin:0 auto;padding:0 22px}
 a{color:var(--accent)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-/*  masthead  */
-.mast{border-bottom:1px solid var(--line);background:var(--paper)}
-.mast-in{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:18px 0 14px}
-.mast h1{margin:0;font-size:24px;font-weight:700;letter-spacing:.01em}
-.ver{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 7px}
-.mast-nav{display:flex;gap:16px;margin-left:auto;overflow-x:auto;font-size:13px;white-space:nowrap}
-.mast-nav a{color:var(--muted);text-decoration:none}
-.mast-nav a:hover{color:var(--accent)}
-/*  lede：一行口径说明  */
-.lede{margin:16px 0 0;background:var(--accent-soft);border:1px solid var(--line);border-radius:6px;padding:10px 16px;font-size:13px;line-height:1.8;color:var(--ink)}
-.lede b{font-weight:600}
-/*  toolbar  */
-.toolbar{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.toolbar input{font:inherit;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px 10px;width:190px;color:var(--ink)}
-.tbtn{font:inherit;font-size:12.5px;background:transparent;border:1px solid var(--line);border-radius:4px;padding:5px 11px;cursor:pointer;color:var(--muted)}
-.tbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.pm-box{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
-.pm-box .lbl{font-size:12px;color:var(--muted)}
-.pm-box button{font-family:var(--mono);font-size:11.5px;background:transparent;border:1px solid var(--line);border-radius:4px;padding:4px 8px;cursor:pointer;color:var(--muted)}
-.pm-box button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
-.stamp{font-family:var(--mono);font-size:11px;color:var(--muted)}
-.pm-hint{font-size:12px;color:var(--muted);padding:8px 0 0;line-height:1.7}
-/*  chart sections  */
-section{padding:30px 0 6px}
-.sec-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.sec-h h2{margin:0;font-size:19px;font-weight:700}
-.src-chip{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 7px;background:var(--surface)}
-.sub{margin:6px 0 12px;font-size:13px;color:var(--muted);max-width:820px;line-height:1.75}
-.sheet{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:20px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
-.sheet svg{width:100%;height:auto;display:block}
-.grid{stroke:var(--line);stroke-width:1;opacity:.55}
+/* 顶栏 */
+.masthead{padding:14px 0 8px;border-bottom:1px solid var(--line);background:var(--paper)}
+.mast-row{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:700;letter-spacing:.02em}
+.ver{font-family:var(--mono);font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 8px}
+.lede{margin:4px 0 0;font-size:12px;color:var(--muted);max-width:1000px}
+.meta{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.meta span{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px;background:var(--surface)}
+/* 工具条 */
+.toolbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.switch{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:12.5px;background:transparent;border:0;padding:4px 2px;cursor:pointer;color:var(--muted)}
+.sw-track{width:34px;height:20px;border-radius:999px;background:var(--line);position:relative;transition:background .22s ease;flex:none}
+.knob{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px rgba(32,39,33,.25);transition:transform .22s ease}
+.switch[aria-checked="true"]{color:var(--accent);font-weight:600}
+.switch[aria-checked="true"] .sw-track{background:var(--accent)}
+.switch[aria-checked="true"] .knob{transform:translateX(14px)}
+.switch.sw-open[aria-checked="true"]{color:var(--accent2)}
+.switch.sw-open[aria-checked="true"] .sw-track{background:var(--accent2)}
+@media (prefers-reduced-motion: reduce){.sw-track,.knob{transition:none}}
+.toolbar input[type=search]{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:180px}
+.toolbar select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.ratio-label{font-size:12px;color:var(--muted)}
+/* 品类位（规划中禁用） */
+.cats{display:flex;gap:6px;align-items:center;margin-left:auto}
+.cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
+.cat.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.cat[disabled]{opacity:.55;cursor:not-allowed}
+/* 视图选项卡 */
+.viewbar{display:flex;gap:4px;align-items:center;padding:8px 0;flex-wrap:wrap}
+.vtab{font:inherit;font-size:13px;font-weight:600;padding:6px 14px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}
+.vtab:hover{color:var(--ink);background:var(--accent-soft)}
+.vtab[aria-selected="true"]{background:var(--accent);color:#fff}
+.vtab.sep{margin-left:14px;border-left:1px solid var(--line);border-radius:0 9px 9px 0}
+/* 面板：单屏，不整页滚动 */
+main{flex:1;min-height:0}
+.panel{height:100%;overflow:auto;padding:10px 0 14px}
+.panel[hidden]{display:none}
+.panel.chart{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;overflow:hidden}
+.panel.chart[hidden]{display:none}
+.chart-head{grid-column:1/-1;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.chart-head h2{font-size:15px;margin:0;font-weight:700}
+.chart-head .sub{font-size:12px;color:var(--muted)}
+.sheet{min-width:0;overflow:auto}
+.sheet svg{display:block;width:100%;height:auto}
+.swipe-hint{display:none;font-size:11px;color:var(--muted)}
+.front-list{border-left:1px solid var(--line);padding-left:18px;overflow:auto;min-height:0}
+.front-list h3{font-size:12px;margin:0 0 6px;color:var(--accent);letter-spacing:.08em}
+.front-list .rule{font-size:11.5px;color:var(--muted);margin:0 0 8px}
+.tier{border-top:1px solid var(--line);padding:6px 0}
+.tier:first-of-type{border-top:0}
+.tier-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tier-head .t{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent)}
+.tier-head .v{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.tier ul{list-style:none;margin:3px 0 0;padding:0}
+.tier li{font-size:12px;display:flex;gap:7px;align-items:baseline;padding:1px 0}
+.tier li .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tier li .vv{font-family:var(--mono);font-size:11px;color:var(--muted);flex:none}
+.badge{font-family:var(--mono);font-size:10px;border-radius:4px;padding:0 4px;flex:none}
+.badge.cn{color:var(--accent);border:1px solid var(--accent)}
+.badge.o{color:var(--accent2);border:1px solid var(--accent2)}
+/* SVG */
+.grid-line{stroke:var(--line);stroke-width:1}
+.axis-line{stroke:var(--muted);stroke-width:1}
 .tick{font-family:var(--mono);font-size:10.5px;fill:var(--muted)}
-.axis{font-size:11.5px;fill:var(--muted)}
-.empty-t{font-size:13px;fill:var(--muted)}
-.dot{stroke:var(--surface);stroke-width:1.2;opacity:.62;cursor:pointer}
-.dot.front{opacity:1;stroke:var(--accent);stroke-width:2}
-.dot:hover,.dot:focus-visible{opacity:1;stroke:var(--ink);stroke-width:2}
-.front-solid{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
-.front-dash{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-dasharray:4 5;opacity:.5}
-.flab{font-size:11px;fill:var(--ink);font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
-.tier-h{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.tier-h b{color:var(--accent);font-size:15px}
-.tier-h span{font-size:11.5px}
-.tier-list{list-style:none;margin:0;padding:0;max-height:430px;overflow-y:auto}
-.tier-list li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
-.tgate{color:var(--muted);font-size:11.5px}
-.tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.eff{font-style:normal;font-size:10.5px;color:var(--muted);margin-left:5px}
-.tval{color:var(--accent);font-size:13px}
-.note{font-size:12px;color:var(--muted);margin:8px 2px 0}
-.swipe-hint{display:none;font-size:12px;color:var(--muted);margin:10px 2px 0}
-@media (max-width:960px){.swipe-hint{display:block}}
-/*  table  */
-.ds-box{display:flex;gap:6px}
-.tbl-wrap{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
-th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
-th.sorted{color:var(--accent);font-weight:700}
-th.r,td.r{text-align:right}
-td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.axis-title{font-family:var(--cjk);font-size:11.5px;fill:var(--muted)}
+.front-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
+.chip{cursor:pointer}
+.chip:hover rect,.chip:focus-visible rect{stroke:var(--ink);stroke-width:2}
+.chip:focus-visible{outline:none}
+.mono-init{font-family:var(--mono);font-size:12px;font-weight:700}
+.flab{font-family:var(--cjk);font-size:11.5px;fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.fval{font-family:var(--mono);font-size:10.5px;fill:var(--accent);font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+/* 榜单面板 */
+.tbl-wrap{overflow:auto;height:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+thead th{position:sticky;top:0;background:var(--surface);border-bottom:1px solid var(--line);text-align:left;padding:8px 10px;font-size:11.5px;color:var(--muted);cursor:pointer;white-space:nowrap;z-index:2}
+thead th.num-h{text-align:right}
+thead th[aria-sort]{color:var(--accent)}
+tbody td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+tbody td.num-c{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:hover{background:var(--accent-soft)}
-tbody tr:last-child td{border-bottom:none}
-.tag{font-size:10.5px;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--muted);margin-right:4px}
-.tag.open{color:var(--accent);border-color:var(--accent)}
-/*  method  */
-.method p,.method li{font-size:13.5px;line-height:1.85;max-width:860px}
-.method h3{font-size:15px;margin:22px 0 6px}
-.method table{min-width:0;font-size:12.5px}
-.method td,.method th{white-space:normal;cursor:default}
-.method code{font-family:var(--mono);font-size:11.5px;background:var(--accent-soft);border-radius:3px;padding:1px 5px}
-footer{border-top:1px solid var(--line);margin-top:36px;padding:18px 0 30px;font-size:12px;color:var(--muted)}
-footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
-/*  tooltip  */
-#tip{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 22px rgba(32,39,33,.12);padding:10px 12px;font-size:12px;max-width:280px;pointer-events:none}
-.tip-h{font-weight:700;font-size:13px}
-.tip-c{color:var(--muted);font-size:11.5px;margin-bottom:6px}
-#tip .tr{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
-#tip .tr span:last-child{font-family:var(--mono);font-weight:500}
+td .eff{display:block;font-size:10.5px;color:var(--muted)}
+.null{color:var(--muted)}
+/* 口径面板 */
+.method-box{max-width:900px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px 22px}
+.method-box h2{font-size:16px;margin:0 0 8px}
+.method-box h3{font-size:13px;margin:14px 0 4px;color:var(--accent)}
+.method-box p,.method-box li{font-size:12.5px;color:var(--ink)}
+.method-box ul{margin:4px 0;padding-left:18px}
+/* 浮层 */
+#tip{position:fixed;z-index:50;max-width:280px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;pointer-events:none;box-shadow:0 6px 24px rgba(32,39,33,.28)}
+#tip .t-name{font-weight:700;font-size:13px}
+#tip .t-eff{color:#B9C4BB;font-size:11px}
+#tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 0}
+#tip dt{color:#B9C4BB}
+#tip dd{margin:0;font-family:var(--mono);text-align:right}
+footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:960px){
-  .sheet{grid-template-columns:1fr;overflow-x:auto}
+  body{overflow:auto}
+  main{flex:none}
+  .panel{height:auto;overflow:visible}
+  .panel.chart{grid-template-columns:1fr;overflow:visible}
+  .front-list{border-left:0;padding-left:0;border-top:1px solid var(--line);padding-top:10px}
   .sheet svg{min-width:860px}
-  .tier-list{max-height:300px}
-  .pm-box{margin-left:0}
-  .mast-nav{margin-left:0;width:100%;scrollbar-width:thin}
+  .swipe-hint{display:block}
+  .meta{margin-left:0}
+  .cats{margin-left:0}
 }
 </style>
 </head>
 <body>
-<header class="mast">
-  <div class="wrap mast-in">
-    <h1>模型斩杀线</h1><span class="ver num">v2.0.0</span>
-    <nav class="mast-nav">
-      <a href="#cost">成本斩杀线</a><a href="#price">评分斩杀线</a><a href="#time">时间斩杀线</a>
-      <a href="#ttft">首 Token</a><a href="#ttfat">首答案</a><a href="#table">明细表</a><a href="#method">这榜怎么看</a>
-      <a href="https://github.com/zhoujinq/model-cutline" rel="noopener">GitHub</a>
-    </nav>
-  </div>
-</header>
-
-<div class="wrap">
-  <p class="lede">只用第三方评测机构自己实测的成绩，<b>厂商自报分数不计</b>：智能、成本与速度来自 Artificial Analysis Intelligence Index <b>v5.0.2</b> 实测；AIHOT 评分按其口径各领域折算后加总（编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%，权重归 AIHOT）。<b>分差不到 3 分时，换一组评测可能换位。</b></p>
-</div>
-
-<div class="toolbar">
-  <div class="wrap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-    <input id="q" type="search" placeholder="搜索模型或厂商" aria-label="搜索模型或厂商">
-    <button id="f-cn" class="tbtn" aria-pressed="false">国产</button>
-    <button id="f-open" class="tbtn" aria-pressed="false">开源</button>
-    <div class="pm-box" id="pm-box" role="group" aria-label="折算价口径">
-      <span class="lbl">折算价口径</span>
-      <button data-pm="p80" class="on">80:13:7</button>
-      <button data-pm="gen">7:2:1</button>
-      <button data-pm="code">97:2:1</button>
-      <button data-pm="sci">1:3</button>
-      <button data-pm="qa">3:1</button>
-    </div>
-    <span class="stamp" id="stamp"></span>
-  </div>
-</div>
-<div class="wrap"><p class="pm-hint" id="pm-hint"></p></div>
-
-<main class="wrap">
-  <p class="swipe-hint">手机上图表可左右横滑看全；每张图下方的清单列全斩杀线上的模型。</p>
-  <section id="cost">
-    <div class="sec-h"><h2>智能 × 每任务成本</h2><span class="src-chip">AA v5.0.2 实测</span></div>
-    <p class="sub">AA 实测跑完智能指数全部任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。</p>
-    <div class="sheet"><svg id="svg-cost" role="img" aria-label="智能指数与每任务成本散点及帕累托斩杀线"></svg><aside id="tiers-cost"></aside></div>
-    <p class="note" id="note-cost"></p>
-  </section>
-  <section id="price">
-    <div class="sec-h"><h2>AIHOT 评分 × 折算价</h2><span class="src-chip">AIHOT 综合榜</span></div>
-    <p class="sub">评分来自 AIHOT 综合榜；价格按上方所选口径折算，不是实测账单。阶梯线右下方＝同分更贵。</p>
-    <div class="sheet"><svg id="svg-price" role="img" aria-label="AIHOT 评分与折算价散点及帕累托斩杀线"></svg><aside id="tiers-price"></aside></div>
-    <p class="note" id="note-price"></p>
-  </section>
-  <section id="time">
-    <div class="sec-h"><h2>智能 × 每任务时间</h2><span class="src-chip">AA 榜单页实测</span></div>
-    <p class="sub">看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测，覆盖数见说明区。</p>
-    <div class="sheet"><svg id="svg-time" role="img" aria-label="智能指数与每任务时间散点及帕累托斩杀线"></svg><aside id="tiers-time"></aside></div>
-    <p class="note" id="note-time"></p>
-  </section>
-  <section id="ttft">
-    <div class="sec-h"><h2>智能 × 首 Token 延迟</h2><span class="src-chip">AA API 中位数</span></div>
-    <p class="sub">发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。</p>
-    <div class="sheet"><svg id="svg-ttft" role="img" aria-label="智能指数与首 Token 延迟散点及帕累托斩杀线"></svg><aside id="tiers-ttft"></aside></div>
-    <p class="note" id="note-ttft"></p>
-  </section>
-  <section id="ttfat">
-    <div class="sec-h"><h2>智能 × 首答案延迟</h2><span class="src-chip">AA API 中位数</span></div>
-    <p class="sub">推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。</p>
-    <div class="sheet"><svg id="svg-ttfat" role="img" aria-label="智能指数与首答案延迟散点及帕累托斩杀线"></svg><aside id="tiers-ttfat"></aside></div>
-    <p class="note" id="note-ttfat"></p>
-  </section>
-
-  <section id="table">
-    <div class="sec-h"><h2>明细表</h2>
-      <div class="ds-box" id="ds-box" role="group" aria-label="数据集">
-        <button data-ds="aa" class="tbtn on">AA 配置</button>
-        <button data-ds="aihot" class="tbtn">AIHOT 模型</button>
+<header class="masthead">
+  <div class="wrap">
+    <div class="mast-row">
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.1.0</span>
+      <div class="meta">
+        <span>AA v5.0.2</span><span>AIHOT 2026-11-28</span><span>快照 2026-11-28 02:57 UTC</span><span>158 配置 / 86 模型</span>
       </div>
     </div>
-    <p class="note" id="tbl-note"></p>
-    <div class="tbl-wrap"><table id="tbl"></table></div>
-  </section>
-
-  <section id="method" class="method">
-    <div class="sec-h"><h2>这榜怎么看</h2></div>
-    <h3>成绩从哪来</h3>
-    <ul>
-      <li><b>AA 智能指数 / 每任务成本 / 延迟 / 输出速度</b>：Artificial Analysis Intelligence Index v<span id="m-version"></span>，第三方统一实测，厂商自报不计。每任务成本＝跑完整套指数任务的加权平均美元成本；TTFT/TTFAT/输出速度取 API 实测中位数。收录 <span class="num" id="m-universe"></span> 条有分配置（<span class="num" id="m-models"></span> 个模型，推理档分开比）。</li>
-      <li><b>每任务时间</b>：AA 榜单页公开的实测分钟数，仅 <span class="num" id="m-tpt"></span> 条配置有值；没有值的配置不入时间图，也不排在前面。</li>
-      <li><b>AIHOT 评分</b>：卡兹克 AIHOT 综合榜，只计第三方机构实测，各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（权重与折算归 AIHOT）。50 分为参照模型平均，每 15 分约一个标准差。本快照 <span class="num" id="m-aihot"></span> 个模型。</li>
-    </ul>
-    <h3>折算价怎么算</h3>
-    <p>默认 <code>(80×缓存命中 + 13×输入 + 7×输出) ÷ 100</code>，单位 ¥/百万 Token，价格取 AIHOT 榜同日人民币价。80:13:7 是本站自定义折中口径：由 AIHOT 综合 7:2:1 与编程 97:2:1 折中，按非程序员日常办公 / 轻 Agent 混合使用假设；<b>不是实测账单，也不是 AIHOT 官方比例</b>。可切换四套原始口径对比：</p>
-    <table>
-      <thead><tr><th>口径</th><th>缓存 : 输入 : 输出</th><th>适用假设</th></tr></thead>
-      <tbody>
-        <tr><td>本站（默认）</td><td class="num">80 : 13 : 7</td><td>日常办公 / 轻 Agent 混合</td></tr>
-        <tr><td>综合</td><td class="num">7 : 2 : 1</td><td>AIHOT 综合 / 专业办公日常用量</td></tr>
-        <tr><td>编程</td><td class="num">97 : 2 : 1</td><td>Agent 连续写代码，几乎全命中缓存</td></tr>
-        <tr><td>科研</td><td class="num">0 : 1 : 3</td><td>难题思考算输出，不计缓存</td></tr>
-        <tr><td>知识问答</td><td class="num">0 : 3 : 1</td><td>问答 / 创作，不计缓存</td></tr>
-      </tbody>
-    </table>
-    <h3>斩杀线怎么读</h3>
-    <ul>
-      <li>每张图＝按纵轴取前 30 个配置 ∪ 全量数据的帕累托前沿；散点颜色＝厂商色，绿环＝前沿上的配置。</li>
-      <li>阶梯线横着向右、竖着向下（或向上）：线上每个拐点就是「这一档预算 / 这一档智能」能买到的最优配置，右侧清单直接把它们列出来。</li>
-      <li>线外＝被支配：同等预算有更高评分，或同等评分有更低价格 / 更短时间。被支配不代表模型差，只代表在这两个维度上不划算。</li>
-      <li>分差不到 3 分时，换一组评测可能换位；别把名次当精确真理。</li>
-    </ul>
-    <h3>数据与复现</h3>
-    <p>原始响应 gzip 存于 <code>src/data/raw/&lt;快照&gt;/</code>，合并快照 <code>src/data/latest.json</code>。三步复现：<code>AA_API_KEY=… python src/fetch_v2.py</code> → <code>python src/build_data_v2.py</code> → <code>python src/build_site_v2.py</code>。测试：<code>node --test src/core.test.mjs</code> 与 <code>python -m unittest test_pipeline_v2</code>（在 src 目录下）。解析闸门：任何一路解析过少立即报错，不静默空榜。</p>
-    <h3>v2.0.0 更新</h3>
-    <ul>
-      <li>数据升级到 AA Intelligence Index v5.0.2（2026-11-28 快照），收录宇宙扩到 API 全量有分配置。</li>
-      <li>五张图固定呈现：成本 / 评分 / 时间三条主斩杀线 + TTFT / TTFAT 两附图；每图附「斩杀线上」模型清单。</li>
-      <li>重写解析与合并管道并加闸门与单元测试；修复 v1 的空值置前、帕累托并列漏算、JSON 注入与转义问题。</li>
-    </ul>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <span><b id="foot-ver" class="num"></b> · 模型斩杀线</span>
-    <a href="https://zhoujinq.github.io/model-cutline/">项目预览</a>
-    <a href="https://zhoujinq.github.io/model-cutline/#method">项目介绍</a>
-    <a href="https://github.com/zhoujinq/model-cutline">代码仓库</a>
-    <a href="https://zhoujinq.github.io/">个人主页</a>
-    <span>数据版权归 Artificial Analysis 与 AIHOT；本站只做可视化与口径折算。</span>
+    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT 侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
   </div>
+</header>
+<div class="wrap toolbar">
+  <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
+  <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
+  <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
+  <label class="ratio-label" for="ratio">折算价口径</label>
+  <select id="ratio" aria-label="折算价口径"></select>
+  <div class="cats" aria-label="模型品类">
+    <span class="cat on">LLM</span>
+    <button class="cat" disabled title="规划中">视频生成</button>
+    <button class="cat" disabled title="规划中">图像生成</button>
+    <button class="cat" disabled title="规划中">Agent</button>
+    <button class="cat" disabled title="规划中">具身 / VLA</button>
+  </div>
+</div>
+<nav class="wrap viewbar" role="tablist" aria-label="视图切换">
+  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="price" aria-selected="false">评分 × 折算价</button>
+  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能 × 每任务时间</button>
+  <button class="vtab" role="tab" data-view="ttft" aria-selected="false">TTFT</button>
+  <button class="vtab" role="tab" data-view="ttfat" aria-selected="false">TTFAT</button>
+  <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
+  <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
+</nav>
+<main class="wrap" id="panels">
+  <div class="panel chart" id="panel-cost" role="tabpanel"></div>
+  <div class="panel chart" id="panel-price" role="tabpanel" hidden></div>
+  <div class="panel chart" id="panel-time" role="tabpanel" hidden></div>
+  <div class="panel chart" id="panel-ttft" role="tabpanel" hidden></div>
+  <div class="panel chart" id="panel-ttfat" role="tabpanel" hidden></div>
+  <div class="panel" id="panel-table" role="tabpanel" hidden>
+    <div class="chart-head"><h2>全量榜单</h2><span class="sub" id="tcount"></span><span class="sub">点表头排序；空值排最后。</span></div>
+    <div class="tbl-wrap">
+      <table id="tbl">
+        <thead><tr>
+          <th data-k="n">模型 / 配置</th>
+          <th data-k="i" class="num-h">AA 智能</th>
+          <th data-k="ct" class="num-h">每任务成本</th>
+          <th data-k="tpt" class="num-h">每任务时间</th>
+          <th data-k="sc" class="num-h">AIHOT 评分</th>
+          <th data-k="pr" class="num-h">折算价 ¥/M</th>
+          <th data-k="ttft" class="num-h">TTFT</th>
+          <th data-k="ttfat" class="num-h">TTFAT</th>
+          <th data-k="e2e" class="num-h">输出速度</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel" id="panel-method" role="tabpanel" hidden>
+    <div class="method-box">
+      <h2>口径与数据来源</h2>
+      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线＝不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
+      <h3>数据源（全部第三方实测）</h3>
+      <ul>
+        <li><b>AA Intelligence Index v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能指数）＋榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。</li>
+        <li><b>AIHOT 评分</b>：aihot.news  leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
+        <li>每任务时间仅榜单页公开 55 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
+      </ul>
+      <h3>折算价</h3>
+      <ul>
+        <li>默认 <span class="num">(80×缓存输入 + 13×输入 + 7×输出) ÷ 100</span>，即 80:13:7；可切换 7:2:1（复现 AIHOT 原榜口径）、编程 97:2:1、科研 0:1:3、问答 0:3:1。</li>
+        <li>价格取 AIHOT 同日人民币价；汇率与厂商调价会造成 ±几% 偏差。</li>
+      </ul>
+      <h3>收录与标签</h3>
+      <ul>
+        <li>每张图＝按纵轴取前 30 个配置 ∪ 全量数据的帕累托前沿；推理档（如 high/max）分开计配置。</li>
+        <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
+        <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
+        <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
+      </ul>
+      <h3>局限</h3>
+      <ul>
+        <li>分差不到 3 分时，换一组评测可能换位；斩杀线是"当前快照下的不被支配集合"，不是质量绝对排名。</li>
+        <li>每任务成本/时间依赖 AA 的任务组合与 token 用量假设，跨厂商口径一致但与实际账单仍有差距。</li>
+        <li>品类目前仅 LLM；视频生成、图像生成、Agent harness、具身/VLA 为规划中，未混入本榜。</li>
+      </ul>
+      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> ＋ <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
+    </div>
+  </div>
+</main>
+<footer class="wrap">
+  <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
+  <span>快照 2026-11-28 02:57 UTC</span>
+  <span id="foot-ver">v2.1.0</span>
+  <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>
-<script>window.__DATA__ = {"meta":{"fetched_at":"20261128T025722Z","sources":{"aa_api":{"url":"https://artificialanalysis.ai/api/v2/language/models/free","configs":768},"aa_board":{"url":"https://artificialanalysis.ai/leaderboards/models","index_version":"5.0.2"},"aihot":{"url":"https://aihot.news/leaderboard","bytes":342001}},"stamp":"20261128T025722Z","counts":{"aa_board":55,"aa_matched":55,"aa_universe":158,"aa_unique_models":86,"aihot":50,"api_configs":768},"fallback":{"i":0,"ct":0},"missed":[]},"aa":[{"n":"Claude Sonnet 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":30.9,"ct":0.7807,"tpt":null,"t":106.38,"ttft":1.48,"ttfat":1.48,"e2e":6.18,"cn":0,"o":0,"slug":"claude-sonnet-5-5-medium","_id":"a0"},{"n":"Claude Fable 5.1","e":"low","c":"Anthropic","color":"#cc785c","i":38.7,"ct":4.4711,"tpt":null,"t":55.43,"ttft":2.05,"ttfat":2.05,"e2e":11.07,"cn":0,"o":0,"slug":"claude-fable-5-1-low","_id":"a1"},{"n":"Apodex 1.1","e":"","c":"Apodex","color":"#0FD9D2","i":13.7,"ct":0.7642,"tpt":13.4,"t":176.42,"ttft":1.26,"ttfat":12.6,"e2e":15.43,"cn":0,"o":0,"slug":"apodex-1-1","_id":"a2"},{"n":"GPT-6.1 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.764,"tpt":null,"t":68.3,"ttft":142.48,"ttfat":142.48,"e2e":149.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-xhigh","_id":"a3"},{"n":"Gemini 3.5 Flash-Lite","e":"","c":"Google","color":"#34A853","i":11.7,"ct":0.6929,"tpt":1.7,"t":421.37,"ttft":6.46,"ttfat":6.46,"e2e":7.65,"cn":0,"o":0,"slug":"gemini-3-5-flash-lite","_id":"a4"},{"n":"Step 5 Preview","e":"","c":"StepFun","color":"#00F5E7","i":28.5,"ct":3.9376,"tpt":24.3,"t":105.71,"ttft":3.3,"ttfat":22.22,"e2e":26.95,"cn":1,"o":1,"slug":"step-5","_id":"a5"},{"n":"Gemini 4 Neon","e":"low","c":"Google","color":"#34A853","i":44.1,"ct":0.8819,"tpt":null,"t":117.9,"ttft":19.22,"ttfat":19.22,"e2e":23.46,"cn":0,"o":0,"slug":"gemini-4-neon-low","_id":"a6"},{"n":"Claude Fable 5.2","e":"medium","c":"Anthropic","color":"#cc785c","i":56.3,"ct":3.8026,"tpt":null,"t":81.07,"ttft":10.63,"ttfat":10.63,"e2e":16.8,"cn":0,"o":0,"slug":"claude-fable-5-2-medium","_id":"a7"},{"n":"ERNIE 5.5 Flash Preview","e":"","c":"Baidu","color":"#2436d8","i":31.3,"ct":1.1432,"tpt":12.9,"t":236.52,"ttft":2.84,"ttfat":11.3,"e2e":13.41,"cn":1,"o":0,"slug":"ernie-5-5-flash","_id":"a8"},{"n":"GPT-6.1 Terra","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":30.5,"ct":0.2259,"tpt":null,"t":63.5,"ttft":1.88,"ttfat":1.88,"e2e":9.76,"cn":0,"o":0,"slug":"gpt-6-1-terra-non-reasoning","_id":"a9"},{"n":"Gemini 4 Carbon","e":"medium","c":"Google","color":"#34A853","i":58.4,"ct":6.5858,"tpt":null,"t":68.4,"ttft":39.95,"ttfat":39.95,"e2e":47.26,"cn":0,"o":0,"slug":"gemini-4-carbon-medium","_id":"a10"},{"n":"Inkling","e":"xhigh","c":"Thinking Machines","color":"#676767","i":12.5,"ct":1.352,"tpt":8.5,"t":157.9,"ttft":2.3,"ttfat":14.96,"e2e":18.13,"cn":0,"o":1,"slug":"inkling","_id":"a11"},{"n":"K2 Horizon 7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":10.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-7b","_id":"a12"},{"n":"MiMo-V2.6-Flash","e":"","c":"Xiaomi","color":"#ff6900","i":26.8,"ct":0.1285,"tpt":58.6,"t":37.15,"ttft":2.51,"ttfat":56.35,"e2e":69.81,"cn":1,"o":1,"slug":"mimo-v2-6-flash","_id":"a13"},{"n":"Solar Pro 4","e":"","c":"Upstage","color":"#7c59f5","i":14.2,"ct":1.3347,"tpt":59.7,"t":94.61,"ttft":1.94,"ttfat":23.08,"e2e":28.37,"cn":0,"o":0,"slug":"solar-pro4","_id":"a14"},{"n":"Quasar 1.2 358B","e":"max, based on glm-5.3","c":"Multiverse Computing","color":"#f11338","i":23.1,"ct":0.131,"tpt":17.5,"t":144.49,"ttft":1.47,"ttfat":15.31,"e2e":18.77,"cn":0,"o":0,"slug":"quasar-1-2-358b","_id":"a15"},{"n":"K-EXAONE 2.0","e":"","c":"LG AI Research","color":"#df3b8a","i":7.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"k-exaone-2-0","_id":"a16"},{"n":"GLM-5.3-Flash","e":"max","c":"Z AI","color":"#1c7ff8","i":27.7,"ct":0.5833,"tpt":43.2,"t":57.8,"ttft":1.63,"ttfat":36.23,"e2e":44.88,"cn":1,"o":1,"slug":"glm-5-3-flash","_id":"a17"},{"n":"GPT-6 Luna","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":23.5,"ct":0.1041,"tpt":null,"t":156.85,"ttft":19.18,"ttfat":19.18,"e2e":22.37,"cn":0,"o":0,"slug":"gpt-6-luna-xhigh","_id":"a18"},{"n":"North Mini Code","e":"","c":"Cohere","color":"#D18EE2","i":3.4,"ct":0,"tpt":1.8,"t":322.7,"ttft":0.33,"ttfat":6.53,"e2e":8.08,"cn":0,"o":0,"slug":"north-mini-code","_id":"a19"},{"n":"GPT-6 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.4,"ct":3.6589,"tpt":null,"t":56.55,"ttft":187.77,"ttfat":187.77,"e2e":196.61,"cn":0,"o":0,"slug":"gpt-6-astra-xhigh","_id":"a20"},{"n":"Claude Haiku 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":30,"ct":0.1586,"tpt":null,"t":174.19,"ttft":25.9,"ttfat":25.9,"e2e":28.77,"cn":0,"o":0,"slug":"claude-haiku-5-5-high","_id":"a21"},{"n":"Grok 4.7","e":"low","c":"SpaceXAI","color":"#736cd3","i":31.1,"ct":2.9222,"tpt":null,"t":68.82,"ttft":4.18,"ttfat":4.18,"e2e":11.45,"cn":0,"o":0,"slug":"grok-4-7-low","_id":"a22"},{"n":"MiMo-V2.6-Pro","e":"","c":"Xiaomi","color":"#ff6900","i":29.9,"ct":0.2572,"tpt":46.8,"t":44.04,"ttft":4.35,"ttfat":49.77,"e2e":61.12,"cn":1,"o":1,"slug":"mimo-v2-6-pro","_id":"a23"},{"n":"Claude Sonnet 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":41.5,"ct":1.6361,"tpt":null,"t":109.91,"ttft":11.57,"ttfat":11.57,"e2e":16.12,"cn":0,"o":0,"slug":"claude-sonnet-5-5-high","_id":"a24"},{"n":"Grok 4.7","e":"high","c":"SpaceXAI","color":"#736cd3","i":35.2,"ct":6.1836,"tpt":null,"t":83.47,"ttft":24.26,"ttfat":24.26,"e2e":30.26,"cn":0,"o":0,"slug":"grok-4-7-high","_id":"a25"},{"n":"MiniMax-M3","e":"","c":"MiniMax","color":"#EB3568","i":19,"ct":1.291,"tpt":14.2,"t":101.35,"ttft":1.7,"ttfat":21.43,"e2e":26.36,"cn":1,"o":1,"slug":"minimax-m3","_id":"a26"},{"n":"Mistral Large 4","e":"medium","c":"Mistral","color":"#f32e02","i":23.1,"ct":1.4121,"tpt":null,"t":95.92,"ttft":1.56,"ttfat":22.41,"e2e":27.63,"cn":0,"o":1,"slug":"mistral-large-4-medium","_id":"a27"},{"n":"GPT-6.2 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.6,"ct":0.648,"tpt":null,"t":70.63,"ttft":87.87,"ttfat":87.87,"e2e":94.95,"cn":0,"o":0,"slug":"gpt-6-2-sol-xhigh","_id":"a28"},{"n":"Nemotron 3.5 Lightning","e":"","c":"NVIDIA","color":"#76b900","i":5.5,"ct":0.2377,"tpt":3.5,"t":368.63,"ttft":0.53,"ttfat":5.96,"e2e":7.31,"cn":0,"o":1,"slug":"nemotron-3-5-lightning","_id":"a29"},{"n":"LFM3-VL-2B","e":"","c":"Liquid AI","color":"#7B3AED","i":1.7,"ct":0.1237,"tpt":2.0,"t":434.56,"ttft":0.28,"ttfat":4.89,"e2e":6.04,"cn":0,"o":0,"slug":"lfm3-vl-2b","_id":"a30"},{"n":"Gemini 4 Neon","e":"medium","c":"Google","color":"#34A853","i":54.9,"ct":1.9046,"tpt":null,"t":121.52,"ttft":26.24,"ttfat":26.24,"e2e":30.36,"cn":0,"o":0,"slug":"gemini-4-neon-medium","_id":"a31"},{"n":"Command A+","e":"","c":"Cohere","color":"#D18EE2","i":6.2,"ct":0,"tpt":3.1,"t":222,"ttft":0.49,"ttfat":9.49,"e2e":11.75,"cn":0,"o":0,"slug":"command-a-plus","_id":"a32"},{"n":"GPT-6 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":56.9,"ct":6.2447,"tpt":null,"t":62.03,"ttft":310.43,"ttfat":310.43,"e2e":318.49,"cn":0,"o":0,"slug":"gpt-6-astra","_id":"a33"},{"n":"Claude Opus 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":59.1,"ct":10.0364,"tpt":24.7,"t":97.96,"ttft":716.35,"ttfat":716.35,"e2e":721.46,"cn":0,"o":0,"slug":"claude-opus-5-5","_id":"a34"},{"n":"K2 Horizon 3.7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-3-7b","_id":"a35"},{"n":"Mistral Large 4 Preview","e":"","c":"Mistral","color":"#f32e02","i":25.2,"ct":4.2089,"tpt":null,"t":101.52,"ttft":1.66,"ttfat":21.36,"e2e":26.28,"cn":0,"o":1,"slug":"mistral-large-4-preview","_id":"a36"},{"n":"Qwen3.8 27B","e":"non-reasoning","c":"Alibaba","color":"#ff7018","i":10,"ct":4.6287,"tpt":null,"t":61.77,"ttft":3.27,"ttfat":3.27,"e2e":11.36,"cn":1,"o":1,"slug":"qwen3-8-27b-non-reasoning","_id":"a37"},{"n":"Muse Spark Open","e":"xhigh","c":"Meta","color":"#0089f4","i":24.9,"ct":1.7657,"tpt":5.6,"t":219.88,"ttft":0.57,"ttfat":9.66,"e2e":11.94,"cn":0,"o":1,"slug":"muse-spark-open","_id":"a38"},{"n":"GPT-6 Luna","e":"medium","c":"OpenAI","color":"#1f1f1f","i":18.5,"ct":0.0422,"tpt":null,"t":152.82,"ttft":4.95,"ttfat":4.95,"e2e":8.23,"cn":0,"o":0,"slug":"gpt-6-luna-medium","_id":"a39"},{"n":"Muse Wonder","e":"high","c":"Meta","color":"#0089f4","i":40.5,"ct":4.5605,"tpt":null,"t":84.41,"ttft":17.46,"ttfat":41.16,"e2e":47.08,"cn":0,"o":0,"slug":"muse-wonder-high","_id":"a40"},{"n":"Claude Fable 5.1","e":"medium","c":"Anthropic","color":"#cc785c","i":43.2,"ct":5.5643,"tpt":null,"t":55.67,"ttft":2.91,"ttfat":2.91,"e2e":11.89,"cn":0,"o":0,"slug":"claude-fable-5-1-medium","_id":"a41"},{"n":"GPT-6.1 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":50.3,"ct":0.591,"tpt":null,"t":60.72,"ttft":54.96,"ttfat":54.96,"e2e":63.2,"cn":0,"o":0,"slug":"gpt-6-1-sol-high","_id":"a42"},{"n":"Claude Fable 5.1","e":"max","c":"Anthropic","color":"#cc785c","i":49.3,"ct":12.994,"tpt":null,"t":68.94,"ttft":260.61,"ttfat":260.61,"e2e":267.87,"cn":0,"o":0,"slug":"claude-fable-5-1","_id":"a43"},{"n":"Mistral Small 4","e":"reasoning","c":"Mistral","color":"#f32e02","i":4.3,"ct":0.0399,"tpt":1.6,"t":171.15,"ttft":0.8,"ttfat":12.48,"e2e":15.41,"cn":0,"o":1,"slug":"mistral-small-4","_id":"a44"},{"n":"Claude Haiku 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":34.6,"ct":0.2484,"tpt":null,"t":184.28,"ttft":61.19,"ttfat":61.19,"e2e":63.91,"cn":0,"o":0,"slug":"claude-haiku-5-5-xhigh","_id":"a45"},{"n":"GPT-5.6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":23.8,"ct":0.3313,"tpt":null,"t":123.49,"ttft":104.65,"ttfat":104.65,"e2e":108.7,"cn":0,"o":0,"slug":"gpt-5-6-luna","_id":"a46"},{"n":"Claude Haiku 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":18.6,"ct":0.0438,"tpt":null,"t":155.9,"ttft":8.2,"ttfat":8.2,"e2e":11.41,"cn":0,"o":0,"slug":"claude-haiku-5-5-low","_id":"a47"},{"n":"Claude Opus 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":34.8,"ct":0.9755,"tpt":null,"t":83.38,"ttft":6.9,"ttfat":6.9,"e2e":12.9,"cn":0,"o":0,"slug":"claude-opus-5-5-low","_id":"a48"},{"n":"Gemini 4 Argon","e":"medium","c":"Google","color":"#34A853","i":47.7,"ct":8.6292,"tpt":null,"t":92.44,"ttft":5.08,"ttfat":5.08,"e2e":10.49,"cn":0,"o":0,"slug":"gemini-4-argon-medium","_id":"a49"},{"n":"Nanbeige4.3-33B","e":"","c":"Nanbeige","color":"#023c3e","i":20.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nanbeige4-3-33b","_id":"a50"},{"n":"Kimi K3","e":"low","c":"Kimi","color":"#047AFE","i":17.4,"ct":2.3688,"tpt":null,"t":46.21,"ttft":3.65,"ttfat":46.93,"e2e":57.75,"cn":1,"o":0,"slug":"kimi-k3-low","_id":"a51"},{"n":"Ling 3.1 Flash 1019","e":"","c":"InclusionAI","color":"#4fb5ff","i":29.7,"ct":3.1851,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":1,"slug":"ling-3-1-flash","_id":"a52"},{"n":"K2 Horizon MoVA 36B A4B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-mova-36b-a4b","_id":"a53"},{"n":"DeepSeek V4.1 Flash 1017","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":18.5,"ct":0.4254,"tpt":null,"t":176.01,"ttft":0.96,"ttfat":0.96,"e2e":3.8,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-non-reasoning","_id":"a54"},{"n":"Muse Glimmer","e":"high","c":"Meta","color":"#0089f4","i":6.3,"ct":0.1494,"tpt":4.7,"t":97.02,"ttft":0.76,"ttfat":21.37,"e2e":26.53,"cn":0,"o":0,"slug":"muse-glimmer","_id":"a55"},{"n":"GPT-6.2 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":61.8,"ct":2.5211,"tpt":null,"t":42.97,"ttft":78.31,"ttfat":78.31,"e2e":89.95,"cn":0,"o":0,"slug":"gpt-6-2-astra-xhigh","_id":"a56"},{"n":"Claude Fable 5.2","e":"max","c":"Anthropic","color":"#cc785c","i":64.8,"ct":26.5386,"tpt":40.4,"t":90.33,"ttft":210.52,"ttfat":210.52,"e2e":216.06,"cn":0,"o":0,"slug":"claude-fable-5-2","_id":"a57"},{"n":"Grok 4.7","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":35.4,"ct":7.7715,"tpt":22.5,"t":93.12,"ttft":36.08,"ttfat":36.08,"e2e":41.45,"cn":0,"o":0,"slug":"grok-4-7","_id":"a58"},{"n":"Gemini 3.1 Flash-Lite","e":"","c":"Google","color":"#34A853","i":6.2,"ct":0.2065,"tpt":null,"t":329.38,"ttft":4.96,"ttfat":4.96,"e2e":6.48,"cn":0,"o":0,"slug":"gemini-3-1-flash-lite-preview","_id":"a59"},{"n":"Nemotron 3 Ultra 550B A55B","e":"reasoning","c":"NVIDIA","color":"#76b900","i":11.8,"ct":2.5044,"tpt":4.4,"t":281.03,"ttft":1.17,"ttfat":9.26,"e2e":11.04,"cn":0,"o":1,"slug":"nvidia-nemotron-3-ultra-550b-a55b","_id":"a60"},{"n":"JoyAI-VL-Preview","e":"","c":"Joy Future Academy","color":"#E1251B","i":27.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"joyai-vl","_id":"a61"},{"n":"GPT-6 Luna","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":9.4,"ct":0.0714,"tpt":null,"t":150.73,"ttft":1.59,"ttfat":1.59,"e2e":4.9,"cn":0,"o":0,"slug":"gpt-6-luna-non-reasoning","_id":"a62"},{"n":"Qwen3.8 27B","e":"medium","c":"Alibaba","color":"#ff7018","i":17.5,"ct":2.5081,"tpt":null,"t":57.39,"ttft":3.28,"ttfat":38.13,"e2e":46.84,"cn":1,"o":1,"slug":"qwen3-8-27b-medium","_id":"a63"},{"n":"Kimi K3.1 Pro","e":"","c":"Kimi","color":"#047AFE","i":46.6,"ct":3.6812,"tpt":32.8,"t":31.73,"ttft":3.04,"ttfat":66.08,"e2e":81.84,"cn":1,"o":0,"slug":"kimi-k3-1-pro","_id":"a64"},{"n":"Beam 1.0","e":"","c":"Reflection","color":"#195428","i":17.7,"ct":0.2844,"tpt":1.5,"t":409.03,"ttft":0.48,"ttfat":5.36,"e2e":6.59,"cn":0,"o":1,"slug":"reflection-beam","_id":"a65"},{"n":"Gemma 4 26B A4B","e":"reasoning","c":"Google","color":"#34A853","i":4,"ct":0.1927,"tpt":21.7,"t":108.93,"ttft":0.85,"ttfat":19.21,"e2e":23.8,"cn":0,"o":1,"slug":"gemma-4-26b-a4b","_id":"a66"},{"n":"GPT-6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":27.9,"ct":0.152,"tpt":9.5,"t":164.21,"ttft":79.91,"ttfat":79.91,"e2e":82.96,"cn":0,"o":0,"slug":"gpt-6-luna","_id":"a67"},{"n":"Inkling Small","e":"","c":"Thinking Machines","color":"#676767","i":12.9,"ct":0.2032,"tpt":null,"t":166.55,"ttft":2.26,"ttfat":14.27,"e2e":17.28,"cn":0,"o":1,"slug":"inkling-small","_id":"a68"},{"n":"Gemini 3.8 Flash","e":"medium","c":"Google","color":"#34A853","i":30.1,"ct":2.6064,"tpt":null,"t":115.84,"ttft":12.57,"ttfat":12.57,"e2e":16.89,"cn":0,"o":0,"slug":"gemini-3-8-flash-medium","_id":"a69"},{"n":"GPT-6.2 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":62.2,"ct":3.9979,"tpt":16.8,"t":57.93,"ttft":351.18,"ttfat":351.18,"e2e":359.81,"cn":0,"o":0,"slug":"gpt-6-2-astra","_id":"a70"},{"n":"Claude Fable 5.2","e":"xhigh","c":"Anthropic","color":"#cc785c","i":62.2,"ct":14.8286,"tpt":null,"t":86,"ttft":87.32,"ttfat":87.32,"e2e":93.13,"cn":0,"o":0,"slug":"claude-fable-5-2-xhigh","_id":"a71"},{"n":"Muse Ember","e":"xhigh","c":"Meta","color":"#0089f4","i":34.2,"ct":0.1162,"tpt":null,"t":561.59,"ttft":6.45,"ttfat":10.01,"e2e":10.9,"cn":0,"o":0,"slug":"muse-ember-xhigh","_id":"a72"},{"n":"Gemini 4 Neon","e":"xhigh","c":"Google","color":"#34A853","i":61.5,"ct":6.4448,"tpt":26.2,"t":123.61,"ttft":98.18,"ttfat":98.18,"e2e":102.22,"cn":0,"o":0,"slug":"gemini-4-neon","_id":"a73"},{"n":"Claude Haiku 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":36.5,"ct":0.411,"tpt":15.4,"t":228.19,"ttft":321.35,"ttfat":321.35,"e2e":323.54,"cn":0,"o":0,"slug":"claude-haiku-5-5","_id":"a74"},{"n":"GPT-6 Luna","e":"high","c":"OpenAI","color":"#1f1f1f","i":21.5,"ct":0.0729,"tpt":null,"t":159.56,"ttft":11.61,"ttfat":11.61,"e2e":14.74,"cn":0,"o":0,"slug":"gpt-6-luna-high","_id":"a75"},{"n":"Qwen3.8 27B","e":"low","c":"Alibaba","color":"#ff7018","i":15.7,"ct":1.9059,"tpt":null,"t":57.76,"ttft":3.3,"ttfat":37.92,"e2e":46.58,"cn":1,"o":1,"slug":"qwen3-8-27b-low","_id":"a76"},{"n":"A.X-K2","e":"","c":"SK Telecom","color":"#E1002A","i":9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"a-x-k2","_id":"a77"},{"n":"GPT-6.2 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.4061,"tpt":null,"t":54.32,"ttft":3.66,"ttfat":3.66,"e2e":12.86,"cn":0,"o":0,"slug":"gpt-6-2-sol-medium","_id":"a78"},{"n":"DeepSeek V4 Pro 0813","e":"max","c":"DeepSeek","color":"#2243e6","i":23.1,"ct":1.7691,"tpt":21.5,"t":73.49,"ttft":1.71,"ttfat":28.93,"e2e":35.73,"cn":1,"o":1,"slug":"deepseek-v4-pro","_id":"a79"},{"n":"Gemini 4 Hydrogen","e":"low","c":"Google","color":"#34A853","i":26.9,"ct":0.3674,"tpt":null,"t":232.7,"ttft":8.45,"ttfat":8.45,"e2e":10.6,"cn":0,"o":0,"slug":"gemini-4-hydrogen-low","_id":"a80"},{"n":"Gemini 3.8 Flash","e":"high","c":"Google","color":"#34A853","i":30.7,"ct":3.0217,"tpt":null,"t":120.71,"ttft":27.65,"ttfat":27.65,"e2e":31.79,"cn":0,"o":0,"slug":"gemini-3-8-flash","_id":"a81"},{"n":"GPT-6.2 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":57,"ct":1.6177,"tpt":null,"t":37.62,"ttft":2.92,"ttfat":2.92,"e2e":16.21,"cn":0,"o":0,"slug":"gpt-6-2-astra-medium","_id":"a82"},{"n":"K2 Horizon 32B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-32b","_id":"a83"},{"n":"Gemini 4 Carbon","e":"high","c":"Google","color":"#34A853","i":60.1,"ct":7.7555,"tpt":41.3,"t":73.91,"ttft":124.17,"ttfat":124.17,"e2e":130.93,"cn":0,"o":0,"slug":"gemini-4-carbon","_id":"a84"},{"n":"Claude Sonnet 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":49.9,"ct":4.092,"tpt":null,"t":108.02,"ttft":32.31,"ttfat":32.31,"e2e":36.93,"cn":0,"o":0,"slug":"claude-sonnet-5-5-xhigh","_id":"a85"},{"n":"Muse Spark 1.3","e":"max","c":"Meta","color":"#0089f4","i":36.6,"ct":2.3858,"tpt":null,"t":113.73,"ttft":30.37,"ttfat":47.96,"e2e":52.36,"cn":0,"o":0,"slug":"muse-spark-1-3","_id":"a86"},{"n":"Qwen3.8-Flash-Next","e":"","c":"Alibaba","color":"#ff7018","i":28.5,"ct":0.5716,"tpt":27.3,"t":87,"ttft":2.17,"ttfat":25.15,"e2e":30.9,"cn":1,"o":1,"slug":"qwen3-8-flash-next","_id":"a87"},{"n":"Claude Fable 5.1","e":"xhigh","c":"Anthropic","color":"#cc785c","i":50,"ct":10.8475,"tpt":null,"t":64.75,"ttft":79.81,"ttfat":79.81,"e2e":87.53,"cn":0,"o":0,"slug":"claude-fable-5-1-xhigh","_id":"a88"},{"n":"Gemini 4 Neon","e":"high","c":"Google","color":"#34A853","i":59.8,"ct":3.7427,"tpt":null,"t":116.78,"ttft":35.28,"ttfat":35.28,"e2e":39.56,"cn":0,"o":0,"slug":"gemini-4-neon-high","_id":"a89"},{"n":"Claude Fable 5.1","e":"high","c":"Anthropic","color":"#cc785c","i":47.2,"ct":7.54,"tpt":null,"t":56.25,"ttft":15.64,"ttfat":15.64,"e2e":24.53,"cn":0,"o":0,"slug":"claude-fable-5-1-high","_id":"a90"},{"n":"K2 Horizon 0.9B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":2.7,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-0-9b","_id":"a91"},{"n":"NVIDIA Nemotron 3 Nano 4B","e":"","c":"NVIDIA","color":"#76b900","i":1.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nvidia-nemotron-3-nano-4b","_id":"a92"},{"n":"GPT-6.2 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":57.3,"ct":1.0144,"tpt":11.7,"t":68.19,"ttft":245.7,"ttfat":245.7,"e2e":253.03,"cn":0,"o":0,"slug":"gpt-6-2-sol","_id":"a93"},{"n":"GPT-6.1 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":46.3,"ct":0.3594,"tpt":null,"t":48.46,"ttft":5.35,"ttfat":5.35,"e2e":15.67,"cn":0,"o":0,"slug":"gpt-6-1-sol-medium","_id":"a94"},{"n":"GPT-6 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":43.5,"ct":1.4237,"tpt":null,"t":51.71,"ttft":3.8,"ttfat":3.8,"e2e":13.47,"cn":0,"o":0,"slug":"gpt-6-astra-low","_id":"a95"},{"n":"Claude 4.5 Haiku","e":"reasoning","c":"Anthropic","color":"#cc785c","i":7.4,"ct":0.5318,"tpt":null,"t":91.53,"ttft":22.97,"ttfat":22.97,"e2e":28.43,"cn":0,"o":0,"slug":"claude-4-5-haiku-reasoning","_id":"a96"},{"n":"GPT-6.2 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":40.6,"ct":0.1836,"tpt":null,"t":56.39,"ttft":1.88,"ttfat":1.88,"e2e":10.75,"cn":0,"o":0,"slug":"gpt-6-2-sol-low","_id":"a97"},{"n":"Claude Haiku 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":24.6,"ct":0.0918,"tpt":null,"t":159.57,"ttft":11.7,"ttfat":11.7,"e2e":14.84,"cn":0,"o":0,"slug":"claude-haiku-5-5-medium","_id":"a98"},{"n":"Qwen3.8 27B","e":"xhigh","c":"Alibaba","color":"#ff7018","i":20.1,"ct":3.5323,"tpt":31.8,"t":56.85,"ttft":3.27,"ttfat":38.45,"e2e":47.24,"cn":1,"o":1,"slug":"qwen3-8-27b","_id":"a99"},{"n":"GPT-6.1 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":51.4,"ct":0.9611,"tpt":16.3,"t":82.01,"ttft":400.02,"ttfat":400.02,"e2e":406.12,"cn":0,"o":0,"slug":"gpt-6-1-terra","_id":"a100"},{"n":"Qwen3.8 Max","e":"0902","c":"Alibaba","color":"#ff7018","i":33.7,"ct":10.0285,"tpt":null,"t":40.97,"ttft":2.95,"ttfat":51.77,"e2e":63.97,"cn":1,"o":1,"slug":"qwen3-8-max","_id":"a101"},{"n":"Claude Sonnet 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":54.7,"ct":10.0206,"tpt":31.1,"t":129.86,"ttft":435.77,"ttfat":435.77,"e2e":439.62,"cn":0,"o":0,"slug":"claude-sonnet-5-5","_id":"a102"},{"n":"GPT-6.1 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":54.7,"ct":1.2721,"tpt":null,"t":66.51,"ttft":269.83,"ttfat":269.83,"e2e":277.34,"cn":0,"o":0,"slug":"gpt-6-1-sol","_id":"a103"},{"n":"JT-4.1 Flash 236B A21B","e":"","c":"China Mobile","color":"#00b8ea","i":19,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"jt-4-1-flash-236b-a21b","_id":"a104"},{"n":"Gemini 4 Carbon","e":"low","c":"Google","color":"#34A853","i":54.2,"ct":7.1866,"tpt":null,"t":75.23,"ttft":4.44,"ttfat":4.44,"e2e":11.09,"cn":0,"o":0,"slug":"gemini-4-carbon-low","_id":"a105"},{"n":"Claude Opus 5","e":"max","c":"Anthropic","color":"#cc785c","i":44.2,"ct":11.8215,"tpt":null,"t":54.3,"ttft":47.58,"ttfat":47.58,"e2e":56.78,"cn":0,"o":0,"slug":"claude-opus-5","_id":"a106"},{"n":"Inkling","e":"high","c":"Thinking Machines","color":"#676767","i":11,"ct":0.617,"tpt":null,"t":155.33,"ttft":2.44,"ttfat":15.31,"e2e":18.53,"cn":0,"o":1,"slug":"inkling-high","_id":"a107"},{"n":"K2 Horizon 375B A23B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":17.8,"ct":0,"tpt":3.2,"t":1008.65,"ttft":2.18,"ttfat":4.16,"e2e":4.66,"cn":0,"o":1,"slug":"k2-horizon-375b-a23b","_id":"a108"},{"n":"Claude Sonnet 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":25.6,"ct":0.5113,"tpt":null,"t":105.32,"ttft":1.06,"ttfat":1.06,"e2e":5.81,"cn":0,"o":0,"slug":"claude-sonnet-5-5-low","_id":"a109"},{"n":"GPT-5.6 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":32.2,"ct":3.7349,"tpt":null,"t":108.03,"ttft":143.82,"ttfat":143.82,"e2e":148.44,"cn":0,"o":0,"slug":"gpt-5-6-terra","_id":"a110"},{"n":"GPT-6 Luna","e":"low","c":"OpenAI","color":"#1f1f1f","i":9.7,"ct":0.0051,"tpt":null,"t":150.53,"ttft":2.4,"ttfat":2.4,"e2e":5.72,"cn":0,"o":0,"slug":"gpt-6-luna-low","_id":"a111"},{"n":"DeepSeek V4.1 Flash 1017","e":"high","c":"DeepSeek","color":"#2243e6","i":28.7,"ct":0.4562,"tpt":null,"t":195.35,"ttft":0.81,"ttfat":11.05,"e2e":13.61,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-high","_id":"a112"},{"n":"GPT-6.1 Terra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":38.1,"ct":0.1688,"tpt":null,"t":66.08,"ttft":4.74,"ttfat":4.74,"e2e":12.31,"cn":0,"o":0,"slug":"gpt-6-1-terra-medium","_id":"a113"},{"n":"GPT-6 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":44.1,"ct":2.4658,"tpt":null,"t":151.88,"ttft":75.57,"ttfat":75.57,"e2e":78.86,"cn":0,"o":0,"slug":"gpt-6-sol","_id":"a114"},{"n":"LFM3-1.7B","e":"","c":"Liquid AI","color":"#7B3AED","i":6,"ct":0.1732,"tpt":4.9,"t":431.29,"ttft":0.22,"ttfat":4.85,"e2e":6.01,"cn":0,"o":0,"slug":"lfm3-1-7b","_id":"a115"},{"n":"GPT-6.1 Terra","e":"low","c":"OpenAI","color":"#1f1f1f","i":29.4,"ct":0.0713,"tpt":null,"t":67.38,"ttft":2.82,"ttfat":2.82,"e2e":10.24,"cn":0,"o":0,"slug":"gpt-6-1-terra-low","_id":"a116"},{"n":"GLM-5.3","e":"low","c":"Z AI","color":"#1c7ff8","i":23.1,"ct":1.5749,"tpt":null,"t":88.76,"ttft":1.39,"ttfat":23.92,"e2e":29.56,"cn":1,"o":1,"slug":"glm-5-3-low","_id":"a117"},{"n":"GPT-6.2 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":45.7,"ct":0.6617,"tpt":null,"t":38.07,"ttft":2.59,"ttfat":2.59,"e2e":15.73,"cn":0,"o":0,"slug":"gpt-6-2-astra-low","_id":"a118"},{"n":"Gemma 4 31B","e":"reasoning","c":"Google","color":"#34A853","i":4.4,"ct":null,"tpt":null,"t":35.59,"ttft":1.11,"ttfat":49.89,"e2e":63.94,"cn":0,"o":1,"slug":"gemma-4-31b","_id":"a119"},{"n":"GLM-5.3","e":"max","c":"Z AI","color":"#1c7ff8","i":31.6,"ct":5.0093,"tpt":25.2,"t":88.69,"ttft":1.08,"ttfat":23.63,"e2e":29.27,"cn":1,"o":1,"slug":"glm-5-3","_id":"a120"},{"n":"GPT-6.2 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.8,"ct":0.5636,"tpt":null,"t":55.94,"ttft":24.49,"ttfat":24.49,"e2e":33.43,"cn":0,"o":0,"slug":"gpt-6-2-sol-high","_id":"a121"},{"n":"Claude Fable 5.2","e":"low","c":"Anthropic","color":"#cc785c","i":53.9,"ct":3.0972,"tpt":null,"t":80.73,"ttft":7.69,"ttfat":7.69,"e2e":13.89,"cn":0,"o":0,"slug":"claude-fable-5-2-low","_id":"a122"},{"n":"Tencent Hy4","e":"","c":"Tencent","color":"#5CB9FF","i":34.6,"ct":1.0311,"tpt":13.2,"t":101.57,"ttft":2.52,"ttfat":22.21,"e2e":27.13,"cn":1,"o":0,"slug":"tencent-hy4","_id":"a123"},{"n":"Gemini 4 Argon","e":"high","c":"Google","color":"#34A853","i":50.5,"ct":7.0616,"tpt":24.8,"t":94.29,"ttft":51.72,"ttfat":51.72,"e2e":57.02,"cn":0,"o":0,"slug":"gemini-4-argon","_id":"a124"},{"n":"MiniMax-M3.1-Flash","e":"","c":"MiniMax","color":"#EB3568","i":29.1,"ct":0.492,"tpt":17.2,"t":130.22,"ttft":1.29,"ttfat":16.65,"e2e":20.49,"cn":1,"o":1,"slug":"minimax-m3-1-flash","_id":"a125"},{"n":"Agnes 2.5 Pro Theta","e":"","c":"Sapiens AI","color":"#1521a9","i":24.1,"ct":0.4515,"tpt":30.6,"t":179.46,"ttft":1.67,"ttfat":12.82,"e2e":15.61,"cn":0,"o":0,"slug":"agnes-2-5-pro-theta","_id":"a126"},{"n":"DeepSeek V4 Pro 0813","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":12.6,"ct":0.977,"tpt":null,"t":70.46,"ttft":1.55,"ttfat":1.55,"e2e":8.65,"cn":1,"o":1,"slug":"deepseek-v4-pro-non-reasoning","_id":"a127"},{"n":"Grok 4.6","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":31,"ct":4.68,"tpt":null,"t":72.33,"ttft":30.1,"ttfat":30.1,"e2e":37.02,"cn":0,"o":0,"slug":"grok-4-6-xhigh","_id":"a128"},{"n":"Gemma 4 E4B","e":"reasoning","c":"Google","color":"#34A853","i":4.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"gemma-4-e4b","_id":"a129"},{"n":"Inkling 2 Mini","e":"","c":"Thinking Machines","color":"#676767","i":20.1,"ct":0.5865,"tpt":15.2,"t":139.17,"ttft":2.27,"ttfat":16.64,"e2e":20.24,"cn":0,"o":1,"slug":"inkling-2-mini","_id":"a130"},{"n":"Gemini 4 Hydrogen","e":"xhigh","c":"Google","color":"#34A853","i":54.1,"ct":3.1602,"tpt":14.3,"t":216.18,"ttft":70.43,"ttfat":70.43,"e2e":72.75,"cn":0,"o":0,"slug":"gemini-4-hydrogen","_id":"a131"},{"n":"Gemini 4 Hydrogen","e":"high","c":"Google","color":"#34A853","i":51,"ct":1.8733,"tpt":null,"t":205.05,"ttft":17.78,"ttfat":17.78,"e2e":20.22,"cn":0,"o":0,"slug":"gemini-4-hydrogen-high","_id":"a132"},{"n":"Muse Ember","e":"max","c":"Meta","color":"#0089f4","i":36.1,"ct":0.1359,"tpt":3.9,"t":582.71,"ttft":7.94,"ttfat":11.37,"e2e":12.23,"cn":0,"o":0,"slug":"muse-ember","_id":"a133"},{"n":"Mistral Medium 3.5","e":"","c":"Mistral","color":"#f32e02","i":4.6,"ct":1.0391,"tpt":4.7,"t":179.51,"ttft":2.34,"ttfat":13.48,"e2e":16.26,"cn":0,"o":1,"slug":"mistral-medium-3-5","_id":"a134"},{"n":"Claude Opus 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":57.5,"ct":6.0472,"tpt":null,"t":87.49,"ttft":134.46,"ttfat":134.46,"e2e":140.18,"cn":0,"o":0,"slug":"claude-opus-5-5-xhigh","_id":"a135"},{"n":"GPT-6 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.9,"ct":3.2386,"tpt":null,"t":56.52,"ttft":70.15,"ttfat":70.15,"e2e":79,"cn":0,"o":0,"slug":"gpt-6-astra-high","_id":"a136"},{"n":"Nemotron 3.5 Super VL","e":"","c":"NVIDIA","color":"#76b900","i":13.6,"ct":0.5453,"tpt":3.6,"t":432.1,"ttft":0.67,"ttfat":5.3,"e2e":6.45,"cn":0,"o":1,"slug":"nemotron-3-5-super-vl","_id":"a137"},{"n":"Inkling 2 Small","e":"","c":"Thinking Machines","color":"#676767","i":30.7,"ct":1.1784,"tpt":23.2,"t":93.59,"ttft":1.66,"ttfat":23.03,"e2e":28.37,"cn":0,"o":1,"slug":"inkling-2-small","_id":"a138"},{"n":"GPT-6.1 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":34.8,"ct":0.1615,"tpt":null,"t":52.23,"ttft":3.22,"ttfat":3.22,"e2e":12.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-low","_id":"a139"},{"n":"GPT-6.1 Terra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":45.3,"ct":0.4007,"tpt":null,"t":66.32,"ttft":74.13,"ttfat":74.13,"e2e":81.67,"cn":0,"o":0,"slug":"gpt-6-1-terra-xhigh","_id":"a140"},{"n":"DeepSeek V4 Pro 0813","e":"high","c":"DeepSeek","color":"#2243e6","i":20.8,"ct":0.8485,"tpt":null,"t":68.52,"ttft":1.62,"ttfat":30.81,"e2e":38.11,"cn":1,"o":1,"slug":"deepseek-v4-pro-high","_id":"a141"},{"n":"GPT-6 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":51.7,"ct":2.7324,"tpt":null,"t":55.33,"ttft":6.47,"ttfat":6.47,"e2e":15.5,"cn":0,"o":0,"slug":"gpt-6-astra-medium","_id":"a142"},{"n":"Muse Wonder Full","e":"max","c":"Meta","color":"#0089f4","i":49.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"muse-wonder-full","_id":"a143"},{"n":"GPT-6.1 Terra","e":"high","c":"OpenAI","color":"#1f1f1f","i":42.5,"ct":0.2593,"tpt":null,"t":65.75,"ttft":17.39,"ttfat":17.39,"e2e":24.99,"cn":0,"o":0,"slug":"gpt-6-1-terra-high","_id":"a144"},{"n":"Mistral Large 4","e":"high","c":"Mistral","color":"#f32e02","i":26.1,"ct":2.0617,"tpt":14.5,"t":90.04,"ttft":1.54,"ttfat":23.76,"e2e":29.31,"cn":0,"o":1,"slug":"mistral-large-4","_id":"a145"},{"n":"Claude Opus 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":48.3,"ct":2.4511,"tpt":null,"t":81.51,"ttft":15.81,"ttfat":15.81,"e2e":21.94,"cn":0,"o":0,"slug":"claude-opus-5-5-medium","_id":"a146"},{"n":"gpt-oss-120b","e":"high","c":"OpenAI","color":"#1f1f1f","i":3.8,"ct":0.3453,"tpt":6.0,"t":246.33,"ttft":0.79,"ttfat":8.91,"e2e":10.94,"cn":0,"o":1,"slug":"gpt-oss-120b","_id":"a147"},{"n":"Gemini 4 Hydrogen","e":"medium","c":"Google","color":"#34A853","i":41.1,"ct":0.798,"tpt":null,"t":226.23,"ttft":12.46,"ttfat":12.46,"e2e":14.67,"cn":0,"o":0,"slug":"gemini-4-hydrogen-medium","_id":"a148"},{"n":"DeepSeek V4.1 Flash 1017","e":"max","c":"DeepSeek","color":"#2243e6","i":32.4,"ct":0.6021,"tpt":13.1,"t":191.51,"ttft":0.88,"ttfat":11.32,"e2e":13.93,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017","_id":"a149"},{"n":"Ling-3.2-air","e":"","c":"InclusionAI","color":"#4fb5ff","i":23.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":0,"slug":"ling-3-2-air","_id":"a150"},{"n":"Claude Opus 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":51.8,"ct":3.4647,"tpt":null,"t":81.12,"ttft":37.38,"ttfat":37.38,"e2e":43.54,"cn":0,"o":0,"slug":"claude-opus-5-5-high","_id":"a151"},{"n":"Inkling Small","e":"high","c":"Thinking Machines","color":"#676767","i":9.6,"ct":0.0614,"tpt":null,"t":161.49,"ttft":2.18,"ttfat":14.57,"e2e":17.67,"cn":0,"o":1,"slug":"inkling-small-high","_id":"a152"},{"n":"Gemini 3.8 Flash","e":"low","c":"Google","color":"#34A853","i":22.5,"ct":null,"tpt":null,"t":118.63,"ttft":1.61,"ttfat":1.61,"e2e":5.83,"cn":0,"o":0,"slug":"gemini-3-8-flash-low","_id":"a153"},{"n":"Claude Fable 5.2","e":"high","c":"Anthropic","color":"#cc785c","i":61.9,"ct":9.0784,"tpt":null,"t":82.76,"ttft":28.84,"ttfat":28.84,"e2e":34.88,"cn":0,"o":0,"slug":"claude-fable-5-2-high","_id":"a154"},{"n":"GPT-6.2 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":60.3,"ct":2.0739,"tpt":null,"t":42.92,"ttft":22.29,"ttfat":22.29,"e2e":33.94,"cn":0,"o":0,"slug":"gpt-6-2-astra-high","_id":"a155"},{"n":"Qwen4","e":"max","c":"Alibaba","color":"#ff7018","i":42.8,"ct":3.2681,"tpt":15.3,"t":99.68,"ttft":2.71,"ttfat":22.77,"e2e":27.79,"cn":1,"o":1,"slug":"qwen4-max","_id":"a156"},{"n":"Muse Wonder","e":"max","c":"Meta","color":"#0089f4","i":43.7,"ct":6.952,"tpt":20.1,"t":93.91,"ttft":40.21,"ttfat":61.5,"e2e":66.83,"cn":0,"o":0,"slug":"muse-wonder","_id":"a157"}],"aihot":[{"n":"Claude Fable 5.2","c":"Anthropic","sc":78.3,"cache":1.33,"inp":53.24,"out":266.18,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-2","_id":"h0"},{"n":"Gemini 4 Neon","c":"Google","sc":77.3,"cache":1.0,"inp":19.96,"out":99.82,"cov":33,"cn":0,"o":0,"slug":"gemini-4-neon","_id":"h1"},{"n":"Gemini 4 Carbon","c":"Google","sc":76.6,"cache":1.33,"inp":26.62,"out":133.09,"cov":31,"cn":0,"o":0,"slug":"gemini-4-carbon","_id":"h2"},{"n":"Claude Opus 5.5","c":"Anthropic","sc":74.9,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"claude-opus-5-5","_id":"h3"},{"n":"gpt-6.2-astra","c":"OpenAI","sc":74.8,"cache":2.66,"inp":53.24,"out":266.18,"cov":30,"cn":0,"o":0,"slug":"gpt-6-2-astra","_id":"h4"},{"n":"GPT-6 Astra","c":"OpenAI","sc":73.5,"cache":6.65,"inp":66.54,"out":332.72,"cov":41,"cn":0,"o":0,"slug":"gpt-6-astra","_id":"h5"},{"n":"Gemini 4 Hydrogen","c":"Google","sc":73.1,"cache":0.5,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-4-hydrogen","_id":"h6"},{"n":"Claude Fable 5.1","c":"Anthropic","sc":72.7,"cache":1.66,"inp":66.54,"out":332.72,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-1","_id":"h7"},{"n":"Gemini 4 Argon","c":"Google","sc":72.5,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"gemini-4-argon","_id":"h8"},{"n":"gpt-6.2-sol","c":"OpenAI","sc":72.2,"cache":0.67,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"gpt-6-2-sol","_id":"h9"},{"n":"Claude Sonnet 5.5","c":"Anthropic","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":41,"cn":0,"o":0,"slug":"claude-sonnet-5-5","_id":"h10"},{"n":"GPT-6.1 Sol","c":"OpenAI","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":40,"cn":0,"o":0,"slug":"gpt-6-1-sol","_id":"h11"},{"n":"Claude Opus 5","c":"Anthropic","sc":70.4,"cache":3.33,"inp":33.27,"out":166.36,"cov":35,"cn":0,"o":0,"slug":"claude-opus-5","_id":"h12"},{"n":"Qwen4 Max","c":"Alibaba","sc":68.9,"cache":0.5,"inp":10.0,"out":30.0,"cov":28,"cn":1,"o":0,"slug":"qwen-4-max","_id":"h13"},{"n":"Claude Fable 5","c":"Anthropic","sc":68.8,"cache":6.65,"inp":66.54,"out":332.72,"cov":27,"cn":0,"o":0,"slug":"claude-fable-5","_id":"h14"},{"n":"GPT-6.1 Terra","c":"OpenAI","sc":68.4,"cache":0.33,"inp":6.65,"out":33.27,"cov":34,"cn":0,"o":0,"slug":"gpt-6-1-terra","_id":"h15"},{"n":"Kimi K3.1 Pro","c":"Moonshot AI","sc":67.9,"cache":1.3,"inp":13.0,"out":68.0,"cov":34,"cn":1,"o":1,"slug":"kimi-k-3-1-pro","_id":"h16"},{"n":"Muse Wonder","c":"Meta","sc":67.8,"cache":1.33,"inp":26.62,"out":133.09,"cov":36,"cn":0,"o":0,"slug":"muse-wonder","_id":"h17"},{"n":"GPT-5.6 Sol","c":"OpenAI","sc":66.6,"cache":3.33,"inp":33.27,"out":199.63,"cov":31,"cn":0,"o":0,"slug":"gpt-5-6-sol","_id":"h18"},{"n":"Hy4","c":"Tencent","sc":66.4,"cache":0.3,"inp":6.0,"out":18.0,"cov":22,"cn":1,"o":0,"slug":"hy-4","_id":"h19"},{"n":"GPT-6 Sol","c":"OpenAI","sc":66.1,"cache":1.33,"inp":13.31,"out":66.54,"cov":36,"cn":0,"o":0,"slug":"gpt-6-sol","_id":"h20"},{"n":"Muse Ember","c":"Meta","sc":66.0,"cache":0.0266,"inp":0.67,"out":3.33,"cov":21,"cn":0,"o":0,"slug":"muse-ember","_id":"h21"},{"n":"DeepSeek V4.1 Flash 1017","c":"DeepSeek","sc":65.3,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash-1017","_id":"h22"},{"n":"Muse Spark 1.3","c":"Meta","sc":64.7,"cache":1.0,"inp":8.32,"out":28.28,"cov":32,"cn":0,"o":0,"slug":"muse-spark-1-3","_id":"h23"},{"n":"Grok 4.7","c":"xAI","sc":64.1,"cache":3.33,"inp":13.31,"out":39.93,"cov":41,"cn":0,"o":0,"slug":"grok-4-7","_id":"h24"},{"n":"Gemini 3.8 Flash","c":"Google","sc":64.0,"cache":1.0,"inp":9.98,"out":49.91,"cov":38,"cn":0,"o":0,"slug":"gemini-3-8-flash","_id":"h25"},{"n":"Kimi K3","c":"Moonshot AI","sc":63.8,"cache":2.0,"inp":20.0,"out":100.0,"cov":39,"cn":1,"o":1,"slug":"kimi-k-3","_id":"h26"},{"n":"Claude Haiku 5.5","c":"Anthropic","sc":63.6,"cache":0.0665,"inp":0.67,"out":3.33,"cov":41,"cn":0,"o":0,"slug":"claude-haiku-5-5","_id":"h27"},{"n":"GLM-5.3","c":"Z.ai","sc":63.4,"cache":2.0,"inp":8.0,"out":28.0,"cov":38,"cn":1,"o":1,"slug":"glm-5-3","_id":"h28"},{"n":"Claude Opus 4.8","c":"Anthropic","sc":63.2,"cache":3.33,"inp":33.27,"out":166.36,"cov":26,"cn":0,"o":0,"slug":"claude-opus-4-8","_id":"h29"},{"n":"Qwen3.8 Max 0902","c":"Alibaba","sc":63.0,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max-0902","_id":"h30"},{"n":"GPT-5.5","c":"OpenAI","sc":62.8,"cache":3.33,"inp":33.27,"out":199.63,"cov":22,"cn":0,"o":0,"slug":"gpt-5-5","_id":"h31"},{"n":"MiMo-V2.6-Pro","c":"Xiaomi","sc":62.7,"cache":0.025,"inp":3.0,"out":6.0,"cov":27,"cn":1,"o":1,"slug":"mimo-v-2-6-pro","_id":"h32"},{"n":"GPT-5.6 Terra","c":"OpenAI","sc":62.4,"cache":1.33,"inp":13.31,"out":79.85,"cov":30,"cn":0,"o":0,"slug":"gpt-5-6-terra","_id":"h33"},{"n":"Grok 4.6","c":"xAI","sc":62.3,"cache":3.33,"inp":13.31,"out":39.93,"cov":33,"cn":0,"o":0,"slug":"grok-4-6","_id":"h34"},{"n":"Inkling 2 Small","c":"Thinking Machines Lab","sc":62.1,"cache":0.2,"inp":2.0,"out":6.65,"cov":26,"cn":0,"o":1,"slug":"inkling-2-small","_id":"h35"},{"n":"Qwen3.8 Max","c":"Alibaba","sc":62.1,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max","_id":"h36"},{"n":"DeepSeek V4.1 Flash","c":"DeepSeek","sc":62.0,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash","_id":"h37"},{"n":"Gemini 3.7 Flash","c":"Google","sc":61.7,"cache":1.0,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-3-7-flash","_id":"h38"},{"n":"Step 5 Preview","c":"StepFun","sc":60.9,"cache":0.7,"inp":7.0,"out":20.0,"cov":27,"cn":1,"o":0,"slug":"step-5-preview","_id":"h39"},{"n":"MiniMax-M3.1-Flash","c":"MiniMax","sc":60.0,"cache":0.1,"inp":1.0,"out":4.0,"cov":23,"cn":1,"o":1,"slug":"minimax-m-3-1-flash","_id":"h40"},{"n":"Qwen3.8 Flash Next","c":"Alibaba","sc":59.9,"cache":0.1,"inp":0.8,"out":2.7,"cov":14,"cn":1,"o":1,"slug":"qwen-3-8-flash-next","_id":"h41"},{"n":"Claude Sonnet 5","c":"Anthropic","sc":59.8,"cache":1.33,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"claude-sonnet-5","_id":"h42"},{"n":"MiMo V 2.6 Flash","c":"Xiaomi","sc":59.2,"cache":0.02,"inp":1.0,"out":2.0,"cov":26,"cn":1,"o":1,"slug":"mimo-v-2-6-flash","_id":"h43"},{"n":"Muse Spark 1.2","c":"Meta","sc":59.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":22,"cn":0,"o":0,"slug":"muse-spark-1-2","_id":"h44"},{"n":"GPT-6 Luna","c":"OpenAI","sc":59.1,"cache":0.0665,"inp":0.67,"out":3.33,"cov":40,"cn":0,"o":0,"slug":"gpt-6-luna","_id":"h45"},{"n":"Grok 4.5","c":"xAI","sc":58.8,"cache":2.0,"inp":13.31,"out":39.93,"cov":24,"cn":0,"o":0,"slug":"grok-4-5","_id":"h46"},{"n":"DeepSeek V4 Pro 0813","c":"DeepSeek","sc":58.7,"cache":0.15,"inp":4.5,"out":13.5,"cov":31,"cn":1,"o":1,"slug":"deepseek-v-4-pro-20260813","_id":"h47"},{"n":"GLM-5.3 Flash","c":"Z.ai","sc":58.5,"cache":0.23,"inp":0.8,"out":2.8,"cov":34,"cn":1,"o":1,"slug":"glm-5-3-flash","_id":"h48"},{"n":"Muse Spark 1.1","c":"Meta","sc":58.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":17,"cn":0,"o":0,"slug":"muse-spark-1-1","_id":"h49"}]};</script>
 <script type="module">
+window.__DATA__ = {"meta":{"fetched_at":"20261128T025722Z","sources":{"aa_api":{"url":"https://artificialanalysis.ai/api/v2/language/models/free","configs":768},"aa_board":{"url":"https://artificialanalysis.ai/leaderboards/models","index_version":"5.0.2"},"aihot":{"url":"https://aihot.news/leaderboard","bytes":342001}},"stamp":"20261128T025722Z","counts":{"aa_board":55,"aa_matched":55,"aa_universe":158,"aa_unique_models":86,"aihot":50,"api_configs":768},"fallback":{"i":0,"ct":0},"missed":[]},"aa":[{"n":"Claude Sonnet 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":30.9,"ct":0.7807,"tpt":null,"t":106.38,"ttft":1.48,"ttfat":1.48,"e2e":6.18,"cn":0,"o":0,"slug":"claude-sonnet-5-5-medium","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a0"},{"n":"Claude Fable 5.1","e":"low","c":"Anthropic","color":"#cc785c","i":38.7,"ct":4.4711,"tpt":null,"t":55.43,"ttft":2.05,"ttfat":2.05,"e2e":11.07,"cn":0,"o":0,"slug":"claude-fable-5-1-low","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a1"},{"n":"Apodex 1.1","e":"","c":"Apodex","color":"#0FD9D2","i":13.7,"ct":0.7642,"tpt":13.4,"t":176.42,"ttft":1.26,"ttfat":12.6,"e2e":15.43,"cn":0,"o":0,"slug":"apodex-1-1","logo":null,"logoDark":0,"_id":"a2"},{"n":"GPT-6.1 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.764,"tpt":null,"t":68.3,"ttft":142.48,"ttfat":142.48,"e2e":149.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a3"},{"n":"Gemini 3.5 Flash-Lite","e":"","c":"Google","color":"#34A853","i":11.7,"ct":0.6929,"tpt":1.7,"t":421.37,"ttft":6.46,"ttfat":6.46,"e2e":7.65,"cn":0,"o":0,"slug":"gemini-3-5-flash-lite","logo":"assets/logos/google.svg","logoDark":0,"_id":"a4"},{"n":"Step 5 Preview","e":"","c":"StepFun","color":"#00F5E7","i":28.5,"ct":3.9376,"tpt":24.3,"t":105.71,"ttft":3.3,"ttfat":22.22,"e2e":26.95,"cn":1,"o":1,"slug":"step-5","logo":"assets/logos/stepfun.svg","logoDark":0,"_id":"a5"},{"n":"Gemini 4 Neon","e":"low","c":"Google","color":"#34A853","i":44.1,"ct":0.8819,"tpt":null,"t":117.9,"ttft":19.22,"ttfat":19.22,"e2e":23.46,"cn":0,"o":0,"slug":"gemini-4-neon-low","logo":"assets/logos/google.svg","logoDark":0,"_id":"a6"},{"n":"Claude Fable 5.2","e":"medium","c":"Anthropic","color":"#cc785c","i":56.3,"ct":3.8026,"tpt":null,"t":81.07,"ttft":10.63,"ttfat":10.63,"e2e":16.8,"cn":0,"o":0,"slug":"claude-fable-5-2-medium","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a7"},{"n":"ERNIE 5.5 Flash Preview","e":"","c":"Baidu","color":"#2436d8","i":31.3,"ct":1.1432,"tpt":12.9,"t":236.52,"ttft":2.84,"ttfat":11.3,"e2e":13.41,"cn":1,"o":0,"slug":"ernie-5-5-flash","logo":"assets/logos/ernie.svg","logoDark":0,"_id":"a8"},{"n":"GPT-6.1 Terra","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":30.5,"ct":0.2259,"tpt":null,"t":63.5,"ttft":1.88,"ttfat":1.88,"e2e":9.76,"cn":0,"o":0,"slug":"gpt-6-1-terra-non-reasoning","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a9"},{"n":"Gemini 4 Carbon","e":"medium","c":"Google","color":"#34A853","i":58.4,"ct":6.5858,"tpt":null,"t":68.4,"ttft":39.95,"ttfat":39.95,"e2e":47.26,"cn":0,"o":0,"slug":"gemini-4-carbon-medium","logo":"assets/logos/google.svg","logoDark":0,"_id":"a10"},{"n":"Inkling","e":"xhigh","c":"Thinking Machines","color":"#676767","i":12.5,"ct":1.352,"tpt":8.5,"t":157.9,"ttft":2.3,"ttfat":14.96,"e2e":18.13,"cn":0,"o":1,"slug":"inkling","logo":null,"logoDark":0,"_id":"a11"},{"n":"K2 Horizon 7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":10.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-7b","logo":null,"logoDark":0,"_id":"a12"},{"n":"MiMo-V2.6-Flash","e":"","c":"Xiaomi","color":"#ff6900","i":26.8,"ct":0.1285,"tpt":58.6,"t":37.15,"ttft":2.51,"ttfat":56.35,"e2e":69.81,"cn":1,"o":1,"slug":"mimo-v2-6-flash","logo":"assets/logos/xiaomi-mimo.svg","logoDark":0,"_id":"a13"},{"n":"Solar Pro 4","e":"","c":"Upstage","color":"#7c59f5","i":14.2,"ct":1.3347,"tpt":59.7,"t":94.61,"ttft":1.94,"ttfat":23.08,"e2e":28.37,"cn":0,"o":0,"slug":"solar-pro4","logo":"assets/logos/upstage.svg","logoDark":0,"_id":"a14"},{"n":"Quasar 1.2 358B","e":"max, based on glm-5.3","c":"Multiverse Computing","color":"#f11338","i":23.1,"ct":0.131,"tpt":17.5,"t":144.49,"ttft":1.47,"ttfat":15.31,"e2e":18.77,"cn":0,"o":0,"slug":"quasar-1-2-358b","logo":null,"logoDark":0,"_id":"a15"},{"n":"K-EXAONE 2.0","e":"","c":"LG AI Research","color":"#df3b8a","i":7.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"k-exaone-2-0","logo":null,"logoDark":0,"_id":"a16"},{"n":"GLM-5.3-Flash","e":"max","c":"Z AI","color":"#1c7ff8","i":27.7,"ct":0.5833,"tpt":43.2,"t":57.8,"ttft":1.63,"ttfat":36.23,"e2e":44.88,"cn":1,"o":1,"slug":"glm-5-3-flash","logo":"assets/logos/z-ai.svg","logoDark":0,"_id":"a17"},{"n":"GPT-6 Luna","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":23.5,"ct":0.1041,"tpt":null,"t":156.85,"ttft":19.18,"ttfat":19.18,"e2e":22.37,"cn":0,"o":0,"slug":"gpt-6-luna-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a18"},{"n":"North Mini Code","e":"","c":"Cohere","color":"#D18EE2","i":3.4,"ct":0,"tpt":1.8,"t":322.7,"ttft":0.33,"ttfat":6.53,"e2e":8.08,"cn":0,"o":0,"slug":"north-mini-code","logo":null,"logoDark":0,"_id":"a19"},{"n":"GPT-6 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.4,"ct":3.6589,"tpt":null,"t":56.55,"ttft":187.77,"ttfat":187.77,"e2e":196.61,"cn":0,"o":0,"slug":"gpt-6-astra-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a20"},{"n":"Claude Haiku 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":30,"ct":0.1586,"tpt":null,"t":174.19,"ttft":25.9,"ttfat":25.9,"e2e":28.77,"cn":0,"o":0,"slug":"claude-haiku-5-5-high","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a21"},{"n":"Grok 4.7","e":"low","c":"SpaceXAI","color":"#736cd3","i":31.1,"ct":2.9222,"tpt":null,"t":68.82,"ttft":4.18,"ttfat":4.18,"e2e":11.45,"cn":0,"o":0,"slug":"grok-4-7-low","logo":"assets/logos/xai.svg","logoDark":0,"_id":"a22"},{"n":"MiMo-V2.6-Pro","e":"","c":"Xiaomi","color":"#ff6900","i":29.9,"ct":0.2572,"tpt":46.8,"t":44.04,"ttft":4.35,"ttfat":49.77,"e2e":61.12,"cn":1,"o":1,"slug":"mimo-v2-6-pro","logo":"assets/logos/xiaomi-mimo.svg","logoDark":0,"_id":"a23"},{"n":"Claude Sonnet 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":41.5,"ct":1.6361,"tpt":null,"t":109.91,"ttft":11.57,"ttfat":11.57,"e2e":16.12,"cn":0,"o":0,"slug":"claude-sonnet-5-5-high","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a24"},{"n":"Grok 4.7","e":"high","c":"SpaceXAI","color":"#736cd3","i":35.2,"ct":6.1836,"tpt":null,"t":83.47,"ttft":24.26,"ttfat":24.26,"e2e":30.26,"cn":0,"o":0,"slug":"grok-4-7-high","logo":"assets/logos/xai.svg","logoDark":0,"_id":"a25"},{"n":"MiniMax-M3","e":"","c":"MiniMax","color":"#EB3568","i":19,"ct":1.291,"tpt":14.2,"t":101.35,"ttft":1.7,"ttfat":21.43,"e2e":26.36,"cn":1,"o":1,"slug":"minimax-m3","logo":"assets/logos/minimax.svg","logoDark":0,"_id":"a26"},{"n":"Mistral Large 4","e":"medium","c":"Mistral","color":"#f32e02","i":23.1,"ct":1.4121,"tpt":null,"t":95.92,"ttft":1.56,"ttfat":22.41,"e2e":27.63,"cn":0,"o":1,"slug":"mistral-large-4-medium","logo":"assets/logos/mistral.svg","logoDark":0,"_id":"a27"},{"n":"GPT-6.2 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.6,"ct":0.648,"tpt":null,"t":70.63,"ttft":87.87,"ttfat":87.87,"e2e":94.95,"cn":0,"o":0,"slug":"gpt-6-2-sol-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a28"},{"n":"Nemotron 3.5 Lightning","e":"","c":"NVIDIA","color":"#76b900","i":5.5,"ct":0.2377,"tpt":3.5,"t":368.63,"ttft":0.53,"ttfat":5.96,"e2e":7.31,"cn":0,"o":1,"slug":"nemotron-3-5-lightning","logo":"assets/logos/nvidia.svg","logoDark":0,"_id":"a29"},{"n":"LFM3-VL-2B","e":"","c":"Liquid AI","color":"#7B3AED","i":1.7,"ct":0.1237,"tpt":2.0,"t":434.56,"ttft":0.28,"ttfat":4.89,"e2e":6.04,"cn":0,"o":0,"slug":"lfm3-vl-2b","logo":null,"logoDark":0,"_id":"a30"},{"n":"Gemini 4 Neon","e":"medium","c":"Google","color":"#34A853","i":54.9,"ct":1.9046,"tpt":null,"t":121.52,"ttft":26.24,"ttfat":26.24,"e2e":30.36,"cn":0,"o":0,"slug":"gemini-4-neon-medium","logo":"assets/logos/google.svg","logoDark":0,"_id":"a31"},{"n":"Command A+","e":"","c":"Cohere","color":"#D18EE2","i":6.2,"ct":0,"tpt":3.1,"t":222,"ttft":0.49,"ttfat":9.49,"e2e":11.75,"cn":0,"o":0,"slug":"command-a-plus","logo":null,"logoDark":0,"_id":"a32"},{"n":"GPT-6 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":56.9,"ct":6.2447,"tpt":null,"t":62.03,"ttft":310.43,"ttfat":310.43,"e2e":318.49,"cn":0,"o":0,"slug":"gpt-6-astra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a33"},{"n":"Claude Opus 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":59.1,"ct":10.0364,"tpt":24.7,"t":97.96,"ttft":716.35,"ttfat":716.35,"e2e":721.46,"cn":0,"o":0,"slug":"claude-opus-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a34"},{"n":"K2 Horizon 3.7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-3-7b","logo":null,"logoDark":0,"_id":"a35"},{"n":"Mistral Large 4 Preview","e":"","c":"Mistral","color":"#f32e02","i":25.2,"ct":4.2089,"tpt":null,"t":101.52,"ttft":1.66,"ttfat":21.36,"e2e":26.28,"cn":0,"o":1,"slug":"mistral-large-4-preview","logo":"assets/logos/mistral.svg","logoDark":0,"_id":"a36"},{"n":"Qwen3.8 27B","e":"non-reasoning","c":"Alibaba","color":"#ff7018","i":10,"ct":4.6287,"tpt":null,"t":61.77,"ttft":3.27,"ttfat":3.27,"e2e":11.36,"cn":1,"o":1,"slug":"qwen3-8-27b-non-reasoning","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a37"},{"n":"Muse Spark Open","e":"xhigh","c":"Meta","color":"#0089f4","i":24.9,"ct":1.7657,"tpt":5.6,"t":219.88,"ttft":0.57,"ttfat":9.66,"e2e":11.94,"cn":0,"o":1,"slug":"muse-spark-open","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a38"},{"n":"GPT-6 Luna","e":"medium","c":"OpenAI","color":"#1f1f1f","i":18.5,"ct":0.0422,"tpt":null,"t":152.82,"ttft":4.95,"ttfat":4.95,"e2e":8.23,"cn":0,"o":0,"slug":"gpt-6-luna-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a39"},{"n":"Muse Wonder","e":"high","c":"Meta","color":"#0089f4","i":40.5,"ct":4.5605,"tpt":null,"t":84.41,"ttft":17.46,"ttfat":41.16,"e2e":47.08,"cn":0,"o":0,"slug":"muse-wonder-high","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a40"},{"n":"Claude Fable 5.1","e":"medium","c":"Anthropic","color":"#cc785c","i":43.2,"ct":5.5643,"tpt":null,"t":55.67,"ttft":2.91,"ttfat":2.91,"e2e":11.89,"cn":0,"o":0,"slug":"claude-fable-5-1-medium","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a41"},{"n":"GPT-6.1 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":50.3,"ct":0.591,"tpt":null,"t":60.72,"ttft":54.96,"ttfat":54.96,"e2e":63.2,"cn":0,"o":0,"slug":"gpt-6-1-sol-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a42"},{"n":"Claude Fable 5.1","e":"max","c":"Anthropic","color":"#cc785c","i":49.3,"ct":12.994,"tpt":null,"t":68.94,"ttft":260.61,"ttfat":260.61,"e2e":267.87,"cn":0,"o":0,"slug":"claude-fable-5-1","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a43"},{"n":"Mistral Small 4","e":"reasoning","c":"Mistral","color":"#f32e02","i":4.3,"ct":0.0399,"tpt":1.6,"t":171.15,"ttft":0.8,"ttfat":12.48,"e2e":15.41,"cn":0,"o":1,"slug":"mistral-small-4","logo":"assets/logos/mistral.svg","logoDark":0,"_id":"a44"},{"n":"Claude Haiku 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":34.6,"ct":0.2484,"tpt":null,"t":184.28,"ttft":61.19,"ttfat":61.19,"e2e":63.91,"cn":0,"o":0,"slug":"claude-haiku-5-5-xhigh","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a45"},{"n":"GPT-5.6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":23.8,"ct":0.3313,"tpt":null,"t":123.49,"ttft":104.65,"ttfat":104.65,"e2e":108.7,"cn":0,"o":0,"slug":"gpt-5-6-luna","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a46"},{"n":"Claude Haiku 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":18.6,"ct":0.0438,"tpt":null,"t":155.9,"ttft":8.2,"ttfat":8.2,"e2e":11.41,"cn":0,"o":0,"slug":"claude-haiku-5-5-low","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a47"},{"n":"Claude Opus 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":34.8,"ct":0.9755,"tpt":null,"t":83.38,"ttft":6.9,"ttfat":6.9,"e2e":12.9,"cn":0,"o":0,"slug":"claude-opus-5-5-low","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a48"},{"n":"Gemini 4 Argon","e":"medium","c":"Google","color":"#34A853","i":47.7,"ct":8.6292,"tpt":null,"t":92.44,"ttft":5.08,"ttfat":5.08,"e2e":10.49,"cn":0,"o":0,"slug":"gemini-4-argon-medium","logo":"assets/logos/google.svg","logoDark":0,"_id":"a49"},{"n":"Nanbeige4.3-33B","e":"","c":"Nanbeige","color":"#023c3e","i":20.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nanbeige4-3-33b","logo":null,"logoDark":0,"_id":"a50"},{"n":"Kimi K3","e":"low","c":"Kimi","color":"#047AFE","i":17.4,"ct":2.3688,"tpt":null,"t":46.21,"ttft":3.65,"ttfat":46.93,"e2e":57.75,"cn":1,"o":0,"slug":"kimi-k3-low","logo":"assets/logos/moonshot.svg","logoDark":1,"_id":"a51"},{"n":"Ling 3.1 Flash 1019","e":"","c":"InclusionAI","color":"#4fb5ff","i":29.7,"ct":3.1851,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":1,"slug":"ling-3-1-flash","logo":null,"logoDark":0,"_id":"a52"},{"n":"K2 Horizon MoVA 36B A4B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-mova-36b-a4b","logo":null,"logoDark":0,"_id":"a53"},{"n":"DeepSeek V4.1 Flash 1017","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":18.5,"ct":0.4254,"tpt":null,"t":176.01,"ttft":0.96,"ttfat":0.96,"e2e":3.8,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-non-reasoning","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a54"},{"n":"Muse Glimmer","e":"high","c":"Meta","color":"#0089f4","i":6.3,"ct":0.1494,"tpt":4.7,"t":97.02,"ttft":0.76,"ttfat":21.37,"e2e":26.53,"cn":0,"o":0,"slug":"muse-glimmer","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a55"},{"n":"GPT-6.2 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":61.8,"ct":2.5211,"tpt":null,"t":42.97,"ttft":78.31,"ttfat":78.31,"e2e":89.95,"cn":0,"o":0,"slug":"gpt-6-2-astra-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a56"},{"n":"Claude Fable 5.2","e":"max","c":"Anthropic","color":"#cc785c","i":64.8,"ct":26.5386,"tpt":40.4,"t":90.33,"ttft":210.52,"ttfat":210.52,"e2e":216.06,"cn":0,"o":0,"slug":"claude-fable-5-2","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a57"},{"n":"Grok 4.7","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":35.4,"ct":7.7715,"tpt":22.5,"t":93.12,"ttft":36.08,"ttfat":36.08,"e2e":41.45,"cn":0,"o":0,"slug":"grok-4-7","logo":"assets/logos/xai.svg","logoDark":0,"_id":"a58"},{"n":"Gemini 3.1 Flash-Lite","e":"","c":"Google","color":"#34A853","i":6.2,"ct":0.2065,"tpt":null,"t":329.38,"ttft":4.96,"ttfat":4.96,"e2e":6.48,"cn":0,"o":0,"slug":"gemini-3-1-flash-lite-preview","logo":"assets/logos/google.svg","logoDark":0,"_id":"a59"},{"n":"Nemotron 3 Ultra 550B A55B","e":"reasoning","c":"NVIDIA","color":"#76b900","i":11.8,"ct":2.5044,"tpt":4.4,"t":281.03,"ttft":1.17,"ttfat":9.26,"e2e":11.04,"cn":0,"o":1,"slug":"nvidia-nemotron-3-ultra-550b-a55b","logo":"assets/logos/nvidia.svg","logoDark":0,"_id":"a60"},{"n":"JoyAI-VL-Preview","e":"","c":"Joy Future Academy","color":"#E1251B","i":27.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"joyai-vl","logo":null,"logoDark":0,"_id":"a61"},{"n":"GPT-6 Luna","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":9.4,"ct":0.0714,"tpt":null,"t":150.73,"ttft":1.59,"ttfat":1.59,"e2e":4.9,"cn":0,"o":0,"slug":"gpt-6-luna-non-reasoning","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a62"},{"n":"Qwen3.8 27B","e":"medium","c":"Alibaba","color":"#ff7018","i":17.5,"ct":2.5081,"tpt":null,"t":57.39,"ttft":3.28,"ttfat":38.13,"e2e":46.84,"cn":1,"o":1,"slug":"qwen3-8-27b-medium","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a63"},{"n":"Kimi K3.1 Pro","e":"","c":"Kimi","color":"#047AFE","i":46.6,"ct":3.6812,"tpt":32.8,"t":31.73,"ttft":3.04,"ttfat":66.08,"e2e":81.84,"cn":1,"o":0,"slug":"kimi-k3-1-pro","logo":"assets/logos/moonshot.svg","logoDark":1,"_id":"a64"},{"n":"Beam 1.0","e":"","c":"Reflection","color":"#195428","i":17.7,"ct":0.2844,"tpt":1.5,"t":409.03,"ttft":0.48,"ttfat":5.36,"e2e":6.59,"cn":0,"o":1,"slug":"reflection-beam","logo":null,"logoDark":0,"_id":"a65"},{"n":"Gemma 4 26B A4B","e":"reasoning","c":"Google","color":"#34A853","i":4,"ct":0.1927,"tpt":21.7,"t":108.93,"ttft":0.85,"ttfat":19.21,"e2e":23.8,"cn":0,"o":1,"slug":"gemma-4-26b-a4b","logo":"assets/logos/google.svg","logoDark":0,"_id":"a66"},{"n":"GPT-6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":27.9,"ct":0.152,"tpt":9.5,"t":164.21,"ttft":79.91,"ttfat":79.91,"e2e":82.96,"cn":0,"o":0,"slug":"gpt-6-luna","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a67"},{"n":"Inkling Small","e":"","c":"Thinking Machines","color":"#676767","i":12.9,"ct":0.2032,"tpt":null,"t":166.55,"ttft":2.26,"ttfat":14.27,"e2e":17.28,"cn":0,"o":1,"slug":"inkling-small","logo":null,"logoDark":0,"_id":"a68"},{"n":"Gemini 3.8 Flash","e":"medium","c":"Google","color":"#34A853","i":30.1,"ct":2.6064,"tpt":null,"t":115.84,"ttft":12.57,"ttfat":12.57,"e2e":16.89,"cn":0,"o":0,"slug":"gemini-3-8-flash-medium","logo":"assets/logos/google.svg","logoDark":0,"_id":"a69"},{"n":"GPT-6.2 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":62.2,"ct":3.9979,"tpt":16.8,"t":57.93,"ttft":351.18,"ttfat":351.18,"e2e":359.81,"cn":0,"o":0,"slug":"gpt-6-2-astra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a70"},{"n":"Claude Fable 5.2","e":"xhigh","c":"Anthropic","color":"#cc785c","i":62.2,"ct":14.8286,"tpt":null,"t":86,"ttft":87.32,"ttfat":87.32,"e2e":93.13,"cn":0,"o":0,"slug":"claude-fable-5-2-xhigh","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a71"},{"n":"Muse Ember","e":"xhigh","c":"Meta","color":"#0089f4","i":34.2,"ct":0.1162,"tpt":null,"t":561.59,"ttft":6.45,"ttfat":10.01,"e2e":10.9,"cn":0,"o":0,"slug":"muse-ember-xhigh","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a72"},{"n":"Gemini 4 Neon","e":"xhigh","c":"Google","color":"#34A853","i":61.5,"ct":6.4448,"tpt":26.2,"t":123.61,"ttft":98.18,"ttfat":98.18,"e2e":102.22,"cn":0,"o":0,"slug":"gemini-4-neon","logo":"assets/logos/google.svg","logoDark":0,"_id":"a73"},{"n":"Claude Haiku 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":36.5,"ct":0.411,"tpt":15.4,"t":228.19,"ttft":321.35,"ttfat":321.35,"e2e":323.54,"cn":0,"o":0,"slug":"claude-haiku-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a74"},{"n":"GPT-6 Luna","e":"high","c":"OpenAI","color":"#1f1f1f","i":21.5,"ct":0.0729,"tpt":null,"t":159.56,"ttft":11.61,"ttfat":11.61,"e2e":14.74,"cn":0,"o":0,"slug":"gpt-6-luna-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a75"},{"n":"Qwen3.8 27B","e":"low","c":"Alibaba","color":"#ff7018","i":15.7,"ct":1.9059,"tpt":null,"t":57.76,"ttft":3.3,"ttfat":37.92,"e2e":46.58,"cn":1,"o":1,"slug":"qwen3-8-27b-low","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a76"},{"n":"A.X-K2","e":"","c":"SK Telecom","color":"#E1002A","i":9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"a-x-k2","logo":null,"logoDark":0,"_id":"a77"},{"n":"GPT-6.2 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.4061,"tpt":null,"t":54.32,"ttft":3.66,"ttfat":3.66,"e2e":12.86,"cn":0,"o":0,"slug":"gpt-6-2-sol-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a78"},{"n":"DeepSeek V4 Pro 0813","e":"max","c":"DeepSeek","color":"#2243e6","i":23.1,"ct":1.7691,"tpt":21.5,"t":73.49,"ttft":1.71,"ttfat":28.93,"e2e":35.73,"cn":1,"o":1,"slug":"deepseek-v4-pro","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a79"},{"n":"Gemini 4 Hydrogen","e":"low","c":"Google","color":"#34A853","i":26.9,"ct":0.3674,"tpt":null,"t":232.7,"ttft":8.45,"ttfat":8.45,"e2e":10.6,"cn":0,"o":0,"slug":"gemini-4-hydrogen-low","logo":"assets/logos/google.svg","logoDark":0,"_id":"a80"},{"n":"Gemini 3.8 Flash","e":"high","c":"Google","color":"#34A853","i":30.7,"ct":3.0217,"tpt":null,"t":120.71,"ttft":27.65,"ttfat":27.65,"e2e":31.79,"cn":0,"o":0,"slug":"gemini-3-8-flash","logo":"assets/logos/google.svg","logoDark":0,"_id":"a81"},{"n":"GPT-6.2 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":57,"ct":1.6177,"tpt":null,"t":37.62,"ttft":2.92,"ttfat":2.92,"e2e":16.21,"cn":0,"o":0,"slug":"gpt-6-2-astra-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a82"},{"n":"K2 Horizon 32B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-32b","logo":null,"logoDark":0,"_id":"a83"},{"n":"Gemini 4 Carbon","e":"high","c":"Google","color":"#34A853","i":60.1,"ct":7.7555,"tpt":41.3,"t":73.91,"ttft":124.17,"ttfat":124.17,"e2e":130.93,"cn":0,"o":0,"slug":"gemini-4-carbon","logo":"assets/logos/google.svg","logoDark":0,"_id":"a84"},{"n":"Claude Sonnet 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":49.9,"ct":4.092,"tpt":null,"t":108.02,"ttft":32.31,"ttfat":32.31,"e2e":36.93,"cn":0,"o":0,"slug":"claude-sonnet-5-5-xhigh","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a85"},{"n":"Muse Spark 1.3","e":"max","c":"Meta","color":"#0089f4","i":36.6,"ct":2.3858,"tpt":null,"t":113.73,"ttft":30.37,"ttfat":47.96,"e2e":52.36,"cn":0,"o":0,"slug":"muse-spark-1-3","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a86"},{"n":"Qwen3.8-Flash-Next","e":"","c":"Alibaba","color":"#ff7018","i":28.5,"ct":0.5716,"tpt":27.3,"t":87,"ttft":2.17,"ttfat":25.15,"e2e":30.9,"cn":1,"o":1,"slug":"qwen3-8-flash-next","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a87"},{"n":"Claude Fable 5.1","e":"xhigh","c":"Anthropic","color":"#cc785c","i":50,"ct":10.8475,"tpt":null,"t":64.75,"ttft":79.81,"ttfat":79.81,"e2e":87.53,"cn":0,"o":0,"slug":"claude-fable-5-1-xhigh","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a88"},{"n":"Gemini 4 Neon","e":"high","c":"Google","color":"#34A853","i":59.8,"ct":3.7427,"tpt":null,"t":116.78,"ttft":35.28,"ttfat":35.28,"e2e":39.56,"cn":0,"o":0,"slug":"gemini-4-neon-high","logo":"assets/logos/google.svg","logoDark":0,"_id":"a89"},{"n":"Claude Fable 5.1","e":"high","c":"Anthropic","color":"#cc785c","i":47.2,"ct":7.54,"tpt":null,"t":56.25,"ttft":15.64,"ttfat":15.64,"e2e":24.53,"cn":0,"o":0,"slug":"claude-fable-5-1-high","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a90"},{"n":"K2 Horizon 0.9B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":2.7,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-0-9b","logo":null,"logoDark":0,"_id":"a91"},{"n":"NVIDIA Nemotron 3 Nano 4B","e":"","c":"NVIDIA","color":"#76b900","i":1.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nvidia-nemotron-3-nano-4b","logo":"assets/logos/nvidia.svg","logoDark":0,"_id":"a92"},{"n":"GPT-6.2 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":57.3,"ct":1.0144,"tpt":11.7,"t":68.19,"ttft":245.7,"ttfat":245.7,"e2e":253.03,"cn":0,"o":0,"slug":"gpt-6-2-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a93"},{"n":"GPT-6.1 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":46.3,"ct":0.3594,"tpt":null,"t":48.46,"ttft":5.35,"ttfat":5.35,"e2e":15.67,"cn":0,"o":0,"slug":"gpt-6-1-sol-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a94"},{"n":"GPT-6 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":43.5,"ct":1.4237,"tpt":null,"t":51.71,"ttft":3.8,"ttfat":3.8,"e2e":13.47,"cn":0,"o":0,"slug":"gpt-6-astra-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a95"},{"n":"Claude 4.5 Haiku","e":"reasoning","c":"Anthropic","color":"#cc785c","i":7.4,"ct":0.5318,"tpt":null,"t":91.53,"ttft":22.97,"ttfat":22.97,"e2e":28.43,"cn":0,"o":0,"slug":"claude-4-5-haiku-reasoning","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a96"},{"n":"GPT-6.2 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":40.6,"ct":0.1836,"tpt":null,"t":56.39,"ttft":1.88,"ttfat":1.88,"e2e":10.75,"cn":0,"o":0,"slug":"gpt-6-2-sol-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a97"},{"n":"Claude Haiku 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":24.6,"ct":0.0918,"tpt":null,"t":159.57,"ttft":11.7,"ttfat":11.7,"e2e":14.84,"cn":0,"o":0,"slug":"claude-haiku-5-5-medium","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a98"},{"n":"Qwen3.8 27B","e":"xhigh","c":"Alibaba","color":"#ff7018","i":20.1,"ct":3.5323,"tpt":31.8,"t":56.85,"ttft":3.27,"ttfat":38.45,"e2e":47.24,"cn":1,"o":1,"slug":"qwen3-8-27b","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a99"},{"n":"GPT-6.1 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":51.4,"ct":0.9611,"tpt":16.3,"t":82.01,"ttft":400.02,"ttfat":400.02,"e2e":406.12,"cn":0,"o":0,"slug":"gpt-6-1-terra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a100"},{"n":"Qwen3.8 Max","e":"0902","c":"Alibaba","color":"#ff7018","i":33.7,"ct":10.0285,"tpt":null,"t":40.97,"ttft":2.95,"ttfat":51.77,"e2e":63.97,"cn":1,"o":1,"slug":"qwen3-8-max","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a101"},{"n":"Claude Sonnet 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":54.7,"ct":10.0206,"tpt":31.1,"t":129.86,"ttft":435.77,"ttfat":435.77,"e2e":439.62,"cn":0,"o":0,"slug":"claude-sonnet-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a102"},{"n":"GPT-6.1 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":54.7,"ct":1.2721,"tpt":null,"t":66.51,"ttft":269.83,"ttfat":269.83,"e2e":277.34,"cn":0,"o":0,"slug":"gpt-6-1-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a103"},{"n":"JT-4.1 Flash 236B A21B","e":"","c":"China Mobile","color":"#00b8ea","i":19,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"jt-4-1-flash-236b-a21b","logo":null,"logoDark":0,"_id":"a104"},{"n":"Gemini 4 Carbon","e":"low","c":"Google","color":"#34A853","i":54.2,"ct":7.1866,"tpt":null,"t":75.23,"ttft":4.44,"ttfat":4.44,"e2e":11.09,"cn":0,"o":0,"slug":"gemini-4-carbon-low","logo":"assets/logos/google.svg","logoDark":0,"_id":"a105"},{"n":"Claude Opus 5","e":"max","c":"Anthropic","color":"#cc785c","i":44.2,"ct":11.8215,"tpt":null,"t":54.3,"ttft":47.58,"ttfat":47.58,"e2e":56.78,"cn":0,"o":0,"slug":"claude-opus-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a106"},{"n":"Inkling","e":"high","c":"Thinking Machines","color":"#676767","i":11,"ct":0.617,"tpt":null,"t":155.33,"ttft":2.44,"ttfat":15.31,"e2e":18.53,"cn":0,"o":1,"slug":"inkling-high","logo":null,"logoDark":0,"_id":"a107"},{"n":"K2 Horizon 375B A23B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":17.8,"ct":0,"tpt":3.2,"t":1008.65,"ttft":2.18,"ttfat":4.16,"e2e":4.66,"cn":0,"o":1,"slug":"k2-horizon-375b-a23b","logo":null,"logoDark":0,"_id":"a108"},{"n":"Claude Sonnet 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":25.6,"ct":0.5113,"tpt":null,"t":105.32,"ttft":1.06,"ttfat":1.06,"e2e":5.81,"cn":0,"o":0,"slug":"claude-sonnet-5-5-low","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a109"},{"n":"GPT-5.6 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":32.2,"ct":3.7349,"tpt":null,"t":108.03,"ttft":143.82,"ttfat":143.82,"e2e":148.44,"cn":0,"o":0,"slug":"gpt-5-6-terra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a110"},{"n":"GPT-6 Luna","e":"low","c":"OpenAI","color":"#1f1f1f","i":9.7,"ct":0.0051,"tpt":null,"t":150.53,"ttft":2.4,"ttfat":2.4,"e2e":5.72,"cn":0,"o":0,"slug":"gpt-6-luna-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a111"},{"n":"DeepSeek V4.1 Flash 1017","e":"high","c":"DeepSeek","color":"#2243e6","i":28.7,"ct":0.4562,"tpt":null,"t":195.35,"ttft":0.81,"ttfat":11.05,"e2e":13.61,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-high","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a112"},{"n":"GPT-6.1 Terra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":38.1,"ct":0.1688,"tpt":null,"t":66.08,"ttft":4.74,"ttfat":4.74,"e2e":12.31,"cn":0,"o":0,"slug":"gpt-6-1-terra-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a113"},{"n":"GPT-6 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":44.1,"ct":2.4658,"tpt":null,"t":151.88,"ttft":75.57,"ttfat":75.57,"e2e":78.86,"cn":0,"o":0,"slug":"gpt-6-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a114"},{"n":"LFM3-1.7B","e":"","c":"Liquid AI","color":"#7B3AED","i":6,"ct":0.1732,"tpt":4.9,"t":431.29,"ttft":0.22,"ttfat":4.85,"e2e":6.01,"cn":0,"o":0,"slug":"lfm3-1-7b","logo":null,"logoDark":0,"_id":"a115"},{"n":"GPT-6.1 Terra","e":"low","c":"OpenAI","color":"#1f1f1f","i":29.4,"ct":0.0713,"tpt":null,"t":67.38,"ttft":2.82,"ttfat":2.82,"e2e":10.24,"cn":0,"o":0,"slug":"gpt-6-1-terra-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a116"},{"n":"GLM-5.3","e":"low","c":"Z AI","color":"#1c7ff8","i":23.1,"ct":1.5749,"tpt":null,"t":88.76,"ttft":1.39,"ttfat":23.92,"e2e":29.56,"cn":1,"o":1,"slug":"glm-5-3-low","logo":"assets/logos/z-ai.svg","logoDark":0,"_id":"a117"},{"n":"GPT-6.2 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":45.7,"ct":0.6617,"tpt":null,"t":38.07,"ttft":2.59,"ttfat":2.59,"e2e":15.73,"cn":0,"o":0,"slug":"gpt-6-2-astra-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a118"},{"n":"Gemma 4 31B","e":"reasoning","c":"Google","color":"#34A853","i":4.4,"ct":null,"tpt":null,"t":35.59,"ttft":1.11,"ttfat":49.89,"e2e":63.94,"cn":0,"o":1,"slug":"gemma-4-31b","logo":"assets/logos/google.svg","logoDark":0,"_id":"a119"},{"n":"GLM-5.3","e":"max","c":"Z AI","color":"#1c7ff8","i":31.6,"ct":5.0093,"tpt":25.2,"t":88.69,"ttft":1.08,"ttfat":23.63,"e2e":29.27,"cn":1,"o":1,"slug":"glm-5-3","logo":"assets/logos/z-ai.svg","logoDark":0,"_id":"a120"},{"n":"GPT-6.2 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.8,"ct":0.5636,"tpt":null,"t":55.94,"ttft":24.49,"ttfat":24.49,"e2e":33.43,"cn":0,"o":0,"slug":"gpt-6-2-sol-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a121"},{"n":"Claude Fable 5.2","e":"low","c":"Anthropic","color":"#cc785c","i":53.9,"ct":3.0972,"tpt":null,"t":80.73,"ttft":7.69,"ttfat":7.69,"e2e":13.89,"cn":0,"o":0,"slug":"claude-fable-5-2-low","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a122"},{"n":"Tencent Hy4","e":"","c":"Tencent","color":"#5CB9FF","i":34.6,"ct":1.0311,"tpt":13.2,"t":101.57,"ttft":2.52,"ttfat":22.21,"e2e":27.13,"cn":1,"o":0,"slug":"tencent-hy4","logo":"assets/logos/tencent.svg","logoDark":0,"_id":"a123"},{"n":"Gemini 4 Argon","e":"high","c":"Google","color":"#34A853","i":50.5,"ct":7.0616,"tpt":24.8,"t":94.29,"ttft":51.72,"ttfat":51.72,"e2e":57.02,"cn":0,"o":0,"slug":"gemini-4-argon","logo":"assets/logos/google.svg","logoDark":0,"_id":"a124"},{"n":"MiniMax-M3.1-Flash","e":"","c":"MiniMax","color":"#EB3568","i":29.1,"ct":0.492,"tpt":17.2,"t":130.22,"ttft":1.29,"ttfat":16.65,"e2e":20.49,"cn":1,"o":1,"slug":"minimax-m3-1-flash","logo":"assets/logos/minimax.svg","logoDark":0,"_id":"a125"},{"n":"Agnes 2.5 Pro Theta","e":"","c":"Sapiens AI","color":"#1521a9","i":24.1,"ct":0.4515,"tpt":30.6,"t":179.46,"ttft":1.67,"ttfat":12.82,"e2e":15.61,"cn":0,"o":0,"slug":"agnes-2-5-pro-theta","logo":null,"logoDark":0,"_id":"a126"},{"n":"DeepSeek V4 Pro 0813","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":12.6,"ct":0.977,"tpt":null,"t":70.46,"ttft":1.55,"ttfat":1.55,"e2e":8.65,"cn":1,"o":1,"slug":"deepseek-v4-pro-non-reasoning","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a127"},{"n":"Grok 4.6","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":31,"ct":4.68,"tpt":null,"t":72.33,"ttft":30.1,"ttfat":30.1,"e2e":37.02,"cn":0,"o":0,"slug":"grok-4-6-xhigh","logo":"assets/logos/xai.svg","logoDark":0,"_id":"a128"},{"n":"Gemma 4 E4B","e":"reasoning","c":"Google","color":"#34A853","i":4.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"gemma-4-e4b","logo":"assets/logos/google.svg","logoDark":0,"_id":"a129"},{"n":"Inkling 2 Mini","e":"","c":"Thinking Machines","color":"#676767","i":20.1,"ct":0.5865,"tpt":15.2,"t":139.17,"ttft":2.27,"ttfat":16.64,"e2e":20.24,"cn":0,"o":1,"slug":"inkling-2-mini","logo":null,"logoDark":0,"_id":"a130"},{"n":"Gemini 4 Hydrogen","e":"xhigh","c":"Google","color":"#34A853","i":54.1,"ct":3.1602,"tpt":14.3,"t":216.18,"ttft":70.43,"ttfat":70.43,"e2e":72.75,"cn":0,"o":0,"slug":"gemini-4-hydrogen","logo":"assets/logos/google.svg","logoDark":0,"_id":"a131"},{"n":"Gemini 4 Hydrogen","e":"high","c":"Google","color":"#34A853","i":51,"ct":1.8733,"tpt":null,"t":205.05,"ttft":17.78,"ttfat":17.78,"e2e":20.22,"cn":0,"o":0,"slug":"gemini-4-hydrogen-high","logo":"assets/logos/google.svg","logoDark":0,"_id":"a132"},{"n":"Muse Ember","e":"max","c":"Meta","color":"#0089f4","i":36.1,"ct":0.1359,"tpt":3.9,"t":582.71,"ttft":7.94,"ttfat":11.37,"e2e":12.23,"cn":0,"o":0,"slug":"muse-ember","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a133"},{"n":"Mistral Medium 3.5","e":"","c":"Mistral","color":"#f32e02","i":4.6,"ct":1.0391,"tpt":4.7,"t":179.51,"ttft":2.34,"ttfat":13.48,"e2e":16.26,"cn":0,"o":1,"slug":"mistral-medium-3-5","logo":"assets/logos/mistral.svg","logoDark":0,"_id":"a134"},{"n":"Claude Opus 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":57.5,"ct":6.0472,"tpt":null,"t":87.49,"ttft":134.46,"ttfat":134.46,"e2e":140.18,"cn":0,"o":0,"slug":"claude-opus-5-5-xhigh","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a135"},{"n":"GPT-6 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.9,"ct":3.2386,"tpt":null,"t":56.52,"ttft":70.15,"ttfat":70.15,"e2e":79,"cn":0,"o":0,"slug":"gpt-6-astra-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a136"},{"n":"Nemotron 3.5 Super VL","e":"","c":"NVIDIA","color":"#76b900","i":13.6,"ct":0.5453,"tpt":3.6,"t":432.1,"ttft":0.67,"ttfat":5.3,"e2e":6.45,"cn":0,"o":1,"slug":"nemotron-3-5-super-vl","logo":"assets/logos/nvidia.svg","logoDark":0,"_id":"a137"},{"n":"Inkling 2 Small","e":"","c":"Thinking Machines","color":"#676767","i":30.7,"ct":1.1784,"tpt":23.2,"t":93.59,"ttft":1.66,"ttfat":23.03,"e2e":28.37,"cn":0,"o":1,"slug":"inkling-2-small","logo":null,"logoDark":0,"_id":"a138"},{"n":"GPT-6.1 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":34.8,"ct":0.1615,"tpt":null,"t":52.23,"ttft":3.22,"ttfat":3.22,"e2e":12.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-low","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a139"},{"n":"GPT-6.1 Terra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":45.3,"ct":0.4007,"tpt":null,"t":66.32,"ttft":74.13,"ttfat":74.13,"e2e":81.67,"cn":0,"o":0,"slug":"gpt-6-1-terra-xhigh","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a140"},{"n":"DeepSeek V4 Pro 0813","e":"high","c":"DeepSeek","color":"#2243e6","i":20.8,"ct":0.8485,"tpt":null,"t":68.52,"ttft":1.62,"ttfat":30.81,"e2e":38.11,"cn":1,"o":1,"slug":"deepseek-v4-pro-high","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a141"},{"n":"GPT-6 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":51.7,"ct":2.7324,"tpt":null,"t":55.33,"ttft":6.47,"ttfat":6.47,"e2e":15.5,"cn":0,"o":0,"slug":"gpt-6-astra-medium","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a142"},{"n":"Muse Wonder Full","e":"max","c":"Meta","color":"#0089f4","i":49.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"muse-wonder-full","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a143"},{"n":"GPT-6.1 Terra","e":"high","c":"OpenAI","color":"#1f1f1f","i":42.5,"ct":0.2593,"tpt":null,"t":65.75,"ttft":17.39,"ttfat":17.39,"e2e":24.99,"cn":0,"o":0,"slug":"gpt-6-1-terra-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a144"},{"n":"Mistral Large 4","e":"high","c":"Mistral","color":"#f32e02","i":26.1,"ct":2.0617,"tpt":14.5,"t":90.04,"ttft":1.54,"ttfat":23.76,"e2e":29.31,"cn":0,"o":1,"slug":"mistral-large-4","logo":"assets/logos/mistral.svg","logoDark":0,"_id":"a145"},{"n":"Claude Opus 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":48.3,"ct":2.4511,"tpt":null,"t":81.51,"ttft":15.81,"ttfat":15.81,"e2e":21.94,"cn":0,"o":0,"slug":"claude-opus-5-5-medium","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a146"},{"n":"gpt-oss-120b","e":"high","c":"OpenAI","color":"#1f1f1f","i":3.8,"ct":0.3453,"tpt":6.0,"t":246.33,"ttft":0.79,"ttfat":8.91,"e2e":10.94,"cn":0,"o":1,"slug":"gpt-oss-120b","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a147"},{"n":"Gemini 4 Hydrogen","e":"medium","c":"Google","color":"#34A853","i":41.1,"ct":0.798,"tpt":null,"t":226.23,"ttft":12.46,"ttfat":12.46,"e2e":14.67,"cn":0,"o":0,"slug":"gemini-4-hydrogen-medium","logo":"assets/logos/google.svg","logoDark":0,"_id":"a148"},{"n":"DeepSeek V4.1 Flash 1017","e":"max","c":"DeepSeek","color":"#2243e6","i":32.4,"ct":0.6021,"tpt":13.1,"t":191.51,"ttft":0.88,"ttfat":11.32,"e2e":13.93,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"a149"},{"n":"Ling-3.2-air","e":"","c":"InclusionAI","color":"#4fb5ff","i":23.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":0,"slug":"ling-3-2-air","logo":null,"logoDark":0,"_id":"a150"},{"n":"Claude Opus 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":51.8,"ct":3.4647,"tpt":null,"t":81.12,"ttft":37.38,"ttfat":37.38,"e2e":43.54,"cn":0,"o":0,"slug":"claude-opus-5-5-high","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a151"},{"n":"Inkling Small","e":"high","c":"Thinking Machines","color":"#676767","i":9.6,"ct":0.0614,"tpt":null,"t":161.49,"ttft":2.18,"ttfat":14.57,"e2e":17.67,"cn":0,"o":1,"slug":"inkling-small-high","logo":null,"logoDark":0,"_id":"a152"},{"n":"Gemini 3.8 Flash","e":"low","c":"Google","color":"#34A853","i":22.5,"ct":null,"tpt":null,"t":118.63,"ttft":1.61,"ttfat":1.61,"e2e":5.83,"cn":0,"o":0,"slug":"gemini-3-8-flash-low","logo":"assets/logos/google.svg","logoDark":0,"_id":"a153"},{"n":"Claude Fable 5.2","e":"high","c":"Anthropic","color":"#cc785c","i":61.9,"ct":9.0784,"tpt":null,"t":82.76,"ttft":28.84,"ttfat":28.84,"e2e":34.88,"cn":0,"o":0,"slug":"claude-fable-5-2-high","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"a154"},{"n":"GPT-6.2 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":60.3,"ct":2.0739,"tpt":null,"t":42.92,"ttft":22.29,"ttfat":22.29,"e2e":33.94,"cn":0,"o":0,"slug":"gpt-6-2-astra-high","logo":"assets/logos/openai.svg","logoDark":0,"_id":"a155"},{"n":"Qwen4","e":"max","c":"Alibaba","color":"#ff7018","i":42.8,"ct":3.2681,"tpt":15.3,"t":99.68,"ttft":2.71,"ttfat":22.77,"e2e":27.79,"cn":1,"o":1,"slug":"qwen4-max","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"a156"},{"n":"Muse Wonder","e":"max","c":"Meta","color":"#0089f4","i":43.7,"ct":6.952,"tpt":20.1,"t":93.91,"ttft":40.21,"ttfat":61.5,"e2e":66.83,"cn":0,"o":0,"slug":"muse-wonder","logo":"assets/logos/meta.svg","logoDark":0,"_id":"a157"}],"aihot":[{"n":"Claude Fable 5.2","c":"Anthropic","sc":78.3,"cache":1.33,"inp":53.24,"out":266.18,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-2","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h0"},{"n":"Gemini 4 Neon","c":"Google","sc":77.3,"cache":1.0,"inp":19.96,"out":99.82,"cov":33,"cn":0,"o":0,"slug":"gemini-4-neon","logo":"assets/logos/google.svg","logoDark":0,"_id":"h1"},{"n":"Gemini 4 Carbon","c":"Google","sc":76.6,"cache":1.33,"inp":26.62,"out":133.09,"cov":31,"cn":0,"o":0,"slug":"gemini-4-carbon","logo":"assets/logos/google.svg","logoDark":0,"_id":"h2"},{"n":"Claude Opus 5.5","c":"Anthropic","sc":74.9,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"claude-opus-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h3"},{"n":"gpt-6.2-astra","c":"OpenAI","sc":74.8,"cache":2.66,"inp":53.24,"out":266.18,"cov":30,"cn":0,"o":0,"slug":"gpt-6-2-astra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h4"},{"n":"GPT-6 Astra","c":"OpenAI","sc":73.5,"cache":6.65,"inp":66.54,"out":332.72,"cov":41,"cn":0,"o":0,"slug":"gpt-6-astra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h5"},{"n":"Gemini 4 Hydrogen","c":"Google","sc":73.1,"cache":0.5,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-4-hydrogen","logo":"assets/logos/google.svg","logoDark":0,"_id":"h6"},{"n":"Claude Fable 5.1","c":"Anthropic","sc":72.7,"cache":1.66,"inp":66.54,"out":332.72,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-1","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h7"},{"n":"Gemini 4 Argon","c":"Google","sc":72.5,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"gemini-4-argon","logo":"assets/logos/google.svg","logoDark":0,"_id":"h8"},{"n":"gpt-6.2-sol","c":"OpenAI","sc":72.2,"cache":0.67,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"gpt-6-2-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h9"},{"n":"Claude Sonnet 5.5","c":"Anthropic","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":41,"cn":0,"o":0,"slug":"claude-sonnet-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h10"},{"n":"GPT-6.1 Sol","c":"OpenAI","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":40,"cn":0,"o":0,"slug":"gpt-6-1-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h11"},{"n":"Claude Opus 5","c":"Anthropic","sc":70.4,"cache":3.33,"inp":33.27,"out":166.36,"cov":35,"cn":0,"o":0,"slug":"claude-opus-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h12"},{"n":"Qwen4 Max","c":"Alibaba","sc":68.9,"cache":0.5,"inp":10.0,"out":30.0,"cov":28,"cn":1,"o":0,"slug":"qwen-4-max","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"h13"},{"n":"Claude Fable 5","c":"Anthropic","sc":68.8,"cache":6.65,"inp":66.54,"out":332.72,"cov":27,"cn":0,"o":0,"slug":"claude-fable-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h14"},{"n":"GPT-6.1 Terra","c":"OpenAI","sc":68.4,"cache":0.33,"inp":6.65,"out":33.27,"cov":34,"cn":0,"o":0,"slug":"gpt-6-1-terra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h15"},{"n":"Kimi K3.1 Pro","c":"Moonshot AI","sc":67.9,"cache":1.3,"inp":13.0,"out":68.0,"cov":34,"cn":1,"o":1,"slug":"kimi-k-3-1-pro","logo":"assets/logos/moonshot.svg","logoDark":1,"_id":"h16"},{"n":"Muse Wonder","c":"Meta","sc":67.8,"cache":1.33,"inp":26.62,"out":133.09,"cov":36,"cn":0,"o":0,"slug":"muse-wonder","logo":"assets/logos/meta.svg","logoDark":0,"_id":"h17"},{"n":"GPT-5.6 Sol","c":"OpenAI","sc":66.6,"cache":3.33,"inp":33.27,"out":199.63,"cov":31,"cn":0,"o":0,"slug":"gpt-5-6-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h18"},{"n":"Hy4","c":"Tencent","sc":66.4,"cache":0.3,"inp":6.0,"out":18.0,"cov":22,"cn":1,"o":0,"slug":"hy-4","logo":"assets/logos/tencent.svg","logoDark":0,"_id":"h19"},{"n":"GPT-6 Sol","c":"OpenAI","sc":66.1,"cache":1.33,"inp":13.31,"out":66.54,"cov":36,"cn":0,"o":0,"slug":"gpt-6-sol","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h20"},{"n":"Muse Ember","c":"Meta","sc":66.0,"cache":0.0266,"inp":0.67,"out":3.33,"cov":21,"cn":0,"o":0,"slug":"muse-ember","logo":"assets/logos/meta.svg","logoDark":0,"_id":"h21"},{"n":"DeepSeek V4.1 Flash 1017","c":"DeepSeek","sc":65.3,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash-1017","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"h22"},{"n":"Muse Spark 1.3","c":"Meta","sc":64.7,"cache":1.0,"inp":8.32,"out":28.28,"cov":32,"cn":0,"o":0,"slug":"muse-spark-1-3","logo":"assets/logos/meta.svg","logoDark":0,"_id":"h23"},{"n":"Grok 4.7","c":"xAI","sc":64.1,"cache":3.33,"inp":13.31,"out":39.93,"cov":41,"cn":0,"o":0,"slug":"grok-4-7","logo":"assets/logos/xai.svg","logoDark":0,"_id":"h24"},{"n":"Gemini 3.8 Flash","c":"Google","sc":64.0,"cache":1.0,"inp":9.98,"out":49.91,"cov":38,"cn":0,"o":0,"slug":"gemini-3-8-flash","logo":"assets/logos/google.svg","logoDark":0,"_id":"h25"},{"n":"Kimi K3","c":"Moonshot AI","sc":63.8,"cache":2.0,"inp":20.0,"out":100.0,"cov":39,"cn":1,"o":1,"slug":"kimi-k-3","logo":"assets/logos/moonshot.svg","logoDark":1,"_id":"h26"},{"n":"Claude Haiku 5.5","c":"Anthropic","sc":63.6,"cache":0.0665,"inp":0.67,"out":3.33,"cov":41,"cn":0,"o":0,"slug":"claude-haiku-5-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h27"},{"n":"GLM-5.3","c":"Z.ai","sc":63.4,"cache":2.0,"inp":8.0,"out":28.0,"cov":38,"cn":1,"o":1,"slug":"glm-5-3","logo":"assets/logos/z-ai.svg","logoDark":0,"_id":"h28"},{"n":"Claude Opus 4.8","c":"Anthropic","sc":63.2,"cache":3.33,"inp":33.27,"out":166.36,"cov":26,"cn":0,"o":0,"slug":"claude-opus-4-8","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h29"},{"n":"Qwen3.8 Max 0902","c":"Alibaba","sc":63.0,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max-0902","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"h30"},{"n":"GPT-5.5","c":"OpenAI","sc":62.8,"cache":3.33,"inp":33.27,"out":199.63,"cov":22,"cn":0,"o":0,"slug":"gpt-5-5","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h31"},{"n":"MiMo-V2.6-Pro","c":"Xiaomi","sc":62.7,"cache":0.025,"inp":3.0,"out":6.0,"cov":27,"cn":1,"o":1,"slug":"mimo-v-2-6-pro","logo":"assets/logos/xiaomi-mimo.svg","logoDark":0,"_id":"h32"},{"n":"GPT-5.6 Terra","c":"OpenAI","sc":62.4,"cache":1.33,"inp":13.31,"out":79.85,"cov":30,"cn":0,"o":0,"slug":"gpt-5-6-terra","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h33"},{"n":"Grok 4.6","c":"xAI","sc":62.3,"cache":3.33,"inp":13.31,"out":39.93,"cov":33,"cn":0,"o":0,"slug":"grok-4-6","logo":"assets/logos/xai.svg","logoDark":0,"_id":"h34"},{"n":"Inkling 2 Small","c":"Thinking Machines Lab","sc":62.1,"cache":0.2,"inp":2.0,"out":6.65,"cov":26,"cn":0,"o":1,"slug":"inkling-2-small","logo":null,"logoDark":0,"_id":"h35"},{"n":"Qwen3.8 Max","c":"Alibaba","sc":62.1,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"h36"},{"n":"DeepSeek V4.1 Flash","c":"DeepSeek","sc":62.0,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"h37"},{"n":"Gemini 3.7 Flash","c":"Google","sc":61.7,"cache":1.0,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-3-7-flash","logo":"assets/logos/google.svg","logoDark":0,"_id":"h38"},{"n":"Step 5 Preview","c":"StepFun","sc":60.9,"cache":0.7,"inp":7.0,"out":20.0,"cov":27,"cn":1,"o":0,"slug":"step-5-preview","logo":"assets/logos/stepfun.svg","logoDark":0,"_id":"h39"},{"n":"MiniMax-M3.1-Flash","c":"MiniMax","sc":60.0,"cache":0.1,"inp":1.0,"out":4.0,"cov":23,"cn":1,"o":1,"slug":"minimax-m-3-1-flash","logo":"assets/logos/minimax.svg","logoDark":0,"_id":"h40"},{"n":"Qwen3.8 Flash Next","c":"Alibaba","sc":59.9,"cache":0.1,"inp":0.8,"out":2.7,"cov":14,"cn":1,"o":1,"slug":"qwen-3-8-flash-next","logo":"assets/logos/qianwen.svg","logoDark":0,"_id":"h41"},{"n":"Claude Sonnet 5","c":"Anthropic","sc":59.8,"cache":1.33,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"claude-sonnet-5","logo":"assets/logos/anthropic.svg","logoDark":0,"_id":"h42"},{"n":"MiMo V 2.6 Flash","c":"Xiaomi","sc":59.2,"cache":0.02,"inp":1.0,"out":2.0,"cov":26,"cn":1,"o":1,"slug":"mimo-v-2-6-flash","logo":"assets/logos/xiaomi-mimo.svg","logoDark":0,"_id":"h43"},{"n":"Muse Spark 1.2","c":"Meta","sc":59.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":22,"cn":0,"o":0,"slug":"muse-spark-1-2","logo":"assets/logos/meta.svg","logoDark":0,"_id":"h44"},{"n":"GPT-6 Luna","c":"OpenAI","sc":59.1,"cache":0.0665,"inp":0.67,"out":3.33,"cov":40,"cn":0,"o":0,"slug":"gpt-6-luna","logo":"assets/logos/openai.svg","logoDark":0,"_id":"h45"},{"n":"Grok 4.5","c":"xAI","sc":58.8,"cache":2.0,"inp":13.31,"out":39.93,"cov":24,"cn":0,"o":0,"slug":"grok-4-5","logo":"assets/logos/xai.svg","logoDark":0,"_id":"h46"},{"n":"DeepSeek V4 Pro 0813","c":"DeepSeek","sc":58.7,"cache":0.15,"inp":4.5,"out":13.5,"cov":31,"cn":1,"o":1,"slug":"deepseek-v-4-pro-20260813","logo":"assets/logos/deepseek.svg","logoDark":0,"_id":"h47"},{"n":"GLM-5.3 Flash","c":"Z.ai","sc":58.5,"cache":0.23,"inp":0.8,"out":2.8,"cov":34,"cn":1,"o":1,"slug":"glm-5-3-flash","logo":"assets/logos/z-ai.svg","logoDark":0,"_id":"h48"},{"n":"Muse Spark 1.1","c":"Meta","sc":58.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":17,"cn":0,"o":0,"slug":"muse-spark-1-1","logo":"assets/logos/meta.svg","logoDark":0,"_id":"h49"}]};
 /* 模型斩杀线 v2 · 核心算法（纯函数，node --test 可测） */
 
 export const RATIOS = {
@@ -303,6 +299,18 @@ export function topN(arr, val, dir = 'desc', n = 30) {
   return ok.slice(0, n);
 }
 
+/* 标签分度：按分数每 bin 分一档只标一个（取档内最高分），避免密集区文字堆叠 */
+export function labelBins(pts, scoreOf, bin = 2) {
+  const sorted = [...pts].sort((a, b) => scoreOf(b) - scoreOf(a));
+  const seen = new Set(), out = [];
+  for (const p of sorted) {
+    const b = Math.floor(scoreOf(p) / bin);
+    if (seen.has(b)) continue;
+    seen.add(b); out.push(p);
+  }
+  return out;
+}
+
 export function unionBy(a, b, key = '_id') {
   const m = new Map(a.map(d => [d[key], d]));
   b.forEach(d => { if (!m.has(d[key])) m.set(d[key], d); });
@@ -338,11 +346,11 @@ export const fmt = {
   min: v => v >= 100 ? v.toFixed(0) : v.toFixed(1),
   score: v => v.toFixed(1)
 };
-/* 模型斩杀线 v2 · 渲染层（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
-const state = { q: '', cn: false, open: false, pm: 'p80', ds: 'aa',
-                sort: { aa: { k: 'i', dir: -1 }, aihot: { k: 'sc', dir: -1 } } };
+const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost',
+                sort: { k: 'i', dir: -1 } };
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -355,7 +363,7 @@ const CHARTS = [
   { id: 'price', src: 'aihot', title: 'AIHOT 评分 × 折算价', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: '折算价（¥/百万 Token · 对数刻度）', fmt: v => '¥' + fmt.money(v) },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT 评分', fmt: fmt.score },
-    sub: '评分来自 AIHOT 综合榜；价格按右侧所选口径折算，不是实测账单。' },
+    sub: '评分来自 AIHOT 综合榜；价格按工具条所选口径折算，不是实测账单。' },
   { id: 'time', src: 'aa', title: '智能 × 每任务时间', tier: 'speed',
     x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
     y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', fmt: fmt.min },
@@ -389,7 +397,7 @@ function points(ch) {
 }
 
 /* ---------- 坐标 ---------- */
-const W = 980, H = 520, ML = 66, MR = 128, MT = 20, MB = 48;
+const W = 980, H = 560, ML = 66, MR = 48, MT = 20, MB = 48;
 const IW = W - ML - MR, IH = H - MT - MB;
 function scaleLog(vs) {
   const lo = Math.min(...vs) * 0.75, hi = Math.max(...vs) * 1.35;
@@ -402,14 +410,17 @@ function scaleLin(vs) {
   return { lo, hi, ticks: linTicks(lo, hi, 6), pos: v => (v - lo) / (hi - lo) };
 }
 
+function badges(d) {
+  return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '');
+}
+
 function renderChart(ch, animate) {
+  const panel = document.getElementById('panel-' + ch.id);
   const pts = points(ch);
-  const svgEl = document.getElementById('svg-' + ch.id);
-  const tierEl = document.getElementById('tiers-' + ch.id);
-  const noteEl = document.getElementById('note-' + ch.id);
+  const head = `<div class="chart-head"><h2>${esc(ch.title)}</h2><span class="sub">${esc(ch.sub)}</span></div>`;
   if (!pts.length) {
-    svgEl.innerHTML = '<text x="490" y="260" text-anchor="middle" class="empty-t">当前筛选下没有可用数据</text>';
-    tierEl.innerHTML = ''; noteEl.textContent = ''; return;
+    panel.innerHTML = head + '<div class="sheet"><svg viewBox="0 0 980 560"><text x="490" y="280" text-anchor="middle" class="tick">当前筛选下没有可用数据</text></svg></div><aside class="front-list"></aside>';
+    return;
   }
   const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
   const fr = pareto(pts.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
@@ -420,44 +431,99 @@ function renderChart(ch, animate) {
   const X = v => ML + sx.pos(v) * IW;
   const Y = v => MT + (1 - sy.pos(v)) * IH;
 
-  let g = '';
+  let g = `<rect x="${ML}" y="${MT}" width="${IW}" height="${IH}" fill="var(--accent-soft)" opacity=".38"/>`;
   sx.ticks.forEach(t => {
-    g += `<line x1="${X(t)}" y1="${MT}" x2="${X(t)}" y2="${MT + IH}" class="grid"/>` +
+    g += `<line x1="${X(t)}" y1="${MT}" x2="${X(t)}" y2="${MT + IH}" class="grid-line"/>` +
          `<text x="${X(t)}" y="${MT + IH + 18}" text-anchor="middle" class="tick">${esc(ch.x.fmt(t))}</text>`;
   });
   sy.ticks.forEach(t => {
-    g += `<line x1="${ML}" y1="${Y(t)}" x2="${ML + IW}" y2="${Y(t)}" class="grid"/>` +
+    g += `<line x1="${ML}" y1="${Y(t)}" x2="${ML + IW}" y2="${Y(t)}" class="grid-line"/>` +
          `<text x="${ML - 8}" y="${Y(t) + 3.5}" text-anchor="end" class="tick">${esc(ch.y.fmt(t))}</text>`;
   });
-  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis">${esc(ch.x.label)}</text>`;
-  g += `<text transform="translate(16 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis">${esc(ch.y.label)}</text>`;
+  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis-title">${esc(ch.x.label)}</text>`;
+  g += `<text transform="translate(16 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>`;
 
   const path = stepPath(fr, X, Y, ML, ML + IW);
-  g += `<path d="${path.head}" class="front-dash"/><path d="${path.tail}" class="front-dash"/>`;
-  g += `<path d="${path.solid}" class="front-solid" id="front-${ch.id}"/>`;
+  g += `<path d="${path.head}" class="front-line"/><path d="${path.tail}" class="front-line"/>`;
+  g += `<path d="${path.solid}" class="front-line" id="front-${ch.id}" stroke-dasharray="none"/>`;
 
-  shown.forEach(p => {
-    const on = frIds.has(p._id);
-    g += `<circle cx="${X(p._x)}" cy="${Y(p._y)}" r="${on ? 5.5 : 4}" class="${on ? 'dot front' : 'dot'}" ` +
-         `fill="${esc(p.color || '#697068')}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" ` +
-         `role="img" aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}"/>`;
-  });
+  const chip = (p, on) => {
+    const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
+    const inner = p.logo
+      ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
+      : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
+    return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" role="img" ` +
+           `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
+           `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${r}" fill="${p.logoDark ? 'var(--ink)' : 'var(--surface)'}" ` +
+           `stroke="${on ? 'var(--accent)' : 'var(--line)'}" stroke-width="${on ? 2 : 1}" opacity="${on ? 1 : 0.62}"/>` +
+           inner + `</g>`;
+  };
+  shown.forEach(p => { g += chip(p, frIds.has(p._id)); });
+
+  const scoreOf = p => (ch.y.f === 'i' || ch.y.f === 'sc') ? p._y : p._x;
+  const labeled = labelBins(fr, scoreOf, 2);
   const placed = [];
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-  fr.forEach(p => {
-    const w = p.n.length * 6.1 + 10;
-    const right = X(p._x) > ML + IW - 90;
-    const x0 = right ? X(p._x) - 9 - w : X(p._x) + 9;
-    for (const dy of [-12, 18, -27, 33]) {
-      const box = [x0 - 2, Y(p._y) + dy - 11, x0 + w + 2, Y(p._y) + dy + 4];
-      if (box[0] < ML - 4 || box[2] > W - 4 || placed.some(b => hit(box, b))) continue;
+  shown.forEach(p => {           // 芯片占位也参与碰撞，标签绝不压点
+    const s = frIds.has(p._id) ? 34 : 18, cx = X(p._x), cy = Y(p._y);
+    placed.push([cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]);
+  });
+  const chipBox = p => { const s = 34, cx = X(p._x), cy = Y(p._y);
+    return [cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]; };
+  labeled.forEach(p => {
+    const cx = X(p._x), cy = Y(p._y);
+    const val = ch.y.fmt(p._y) + ' · ' + ch.x.fmt(p._x);
+    const w = Math.max(p.n.length * 6.4, val.length * 6.0) + 10, h = 30;
+    const cands = [
+      [cx + 22, cy - h / 2, 'right'], [cx - 22 - w, cy - h / 2, 'left'],
+      [cx - w / 2, cy - 52, 'above'], [cx - w / 2, cy + 22, 'below'],
+      [cx - w / 2, cy - 84, 'above'], [cx - w / 2, cy + 54, 'below'],
+      [cx + 22, cy - 46, 'right'], [cx - 22 - w, cy - 46, 'left'],
+      [cx + 22, cy + 16, 'right'], [cx - 22 - w, cy + 16, 'left']
+    ];
+    for (const [x0, y0, side] of cands) {
+      const box = [x0 - 2, y0 - 2, x0 + w + 2, y0 + h + 2];
+      if (box[0] < ML - 6 || box[2] > W - 4 || box[1] < MT - 6 || box[3] > MT + IH + 6) continue;
+      if (placed.some(b => hit(box, b))) continue;
       placed.push(box);
-      g += `<text x="${right ? X(p._x) - 9 : X(p._x) + 9}" y="${Y(p._y) + dy}" text-anchor="${right ? 'end' : 'start'}" class="flab">${esc(p.n)}</text>`;
+      const cb = chipBox(p);
+      const lx = side === 'right' ? x0 : side === 'left' ? x0 + w : cx;
+      const ly = side === 'above' ? y0 + h : side === 'below' ? y0 : cy;
+      const ex = side === 'right' ? cb[0] : side === 'left' ? cb[2] : cx;
+      const ey = side === 'above' ? cb[1] : side === 'below' ? cb[3] : cy;
+      if (Math.abs(lx - ex) + Math.abs(ly - ey) > 26)
+        g += `<line x1="${ex}" y1="${ey}" x2="${lx}" y2="${ly}" stroke="var(--muted)" stroke-width="1" opacity=".55"/>`;
+      const tx = side === 'left' ? x0 + w : side === 'right' ? x0 : cx;
+      const anch = side === 'left' ? 'end' : side === 'right' ? 'start' : 'middle';
+      g += `<text x="${tx}" y="${y0 + 12}" text-anchor="${anch}" class="flab">${esc(p.n)}</text>` +
+           `<text x="${tx}" y="${y0 + 26}" text-anchor="${anch}" class="fval">${esc(val)}</text>`;
       break;
     }
   });
-  svgEl.innerHTML = g;
-  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+  /* 右侧清单：按 2 分档分组，档内列全部前沿配置 */
+  const bins = new Map();
+  fr.forEach(p => {
+    const b = Math.floor(scoreOf(p) / 2);
+    if (!bins.has(b)) bins.set(b, []);
+    bins.get(b).push(p);
+  });
+  const tierHtml = [...bins.entries()].sort((a, b) => b[0] - a[0]).map(([b, list]) => {
+    const best = list.reduce((m, p) => scoreOf(p) > scoreOf(m) ? p : m, list[0]);
+    const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(best._x) : '≥ ' + ch.x.fmt(best._x);
+    const items = list.sort((a, c) => scoreOf(c) - scoreOf(a)).map(p =>
+      `<li>${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
+      `<span class="vv">${esc(ch.y.fmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
+    return `<div class="tier"><div class="tier-head"><span class="t">${esc(ch.y.fmt(scoreOf(best)))} 分档</span>` +
+           `<span class="v">${esc(gate)}</span></div><ul>${items}</ul></div>`;
+  }).join('');
+
+  panel.innerHTML = head +
+    `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
+    `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
+    `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}；入图 ${shown.length}（前 30 ∪ 全量前沿），线外 ${pts.length - fr.length} 个被支配。</p>` +
+    tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const el = document.getElementById('front-' + ch.id);
@@ -468,74 +534,70 @@ function renderChart(ch, animate) {
     el.style.transition = 'stroke-dashoffset 1.1s ease-out';
     el.style.strokeDashoffset = '0';
   }
-
-  const rows = fr.map(p => {
-    const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(p._x) : '≥ ' + ch.x.fmt(p._x);
-    return `<li><span class="tgate num">${esc(gate)}</span>` +
-           `<span class="tname">${esc(p.n)}${p.e ? `<i class="eff num">${esc(p.e)}</i>` : ''}</span>` +
-           `<b class="tval num">${esc(ch.y.fmt(p._y))}</b></li>`;
-  }).join('');
-  tierEl.innerHTML = `<div class="tier-h"><span>斩杀线上 <b class="num">${fr.length}</b> 个配置</span>` +
-                     `<span>${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}</span></div>` +
-                     `<ul class="tier-list">${rows}</ul>`;
-  noteEl.textContent = `入图 ${shown.length} 个配置（按${ch.y.label}前 30 ∪ 全量前沿）；线外 ${pts.length - fr.length} 个被支配。`;
 }
 
-/* ---------- 明细表 ---------- */
-const COLS = {
-  aa: [
-    { k: 'n', t: '模型 / 配置', get: d => esc(d.n) + (d.e ? ` <i class="eff num">${esc(d.e)}</i>` : '') },
-    { k: 'c', t: '厂商', get: d => esc(d.c) },
-    { k: 'i', t: '智能指数', num: true, get: d => fmt.score(d.i) },
-    { k: 'ct', t: '每任务成本', num: true, get: d => num(d.ct) ? '$' + fmt.money(d.ct) : '—' },
-    { k: 'tpt', t: '每任务 min', num: true, get: d => num(d.tpt) ? fmt.min(d.tpt) : '—' },
-    { k: 'ttft', t: 'TTFT s', num: true, get: d => num(d.ttft) ? fmt.sec(d.ttft) : '—' },
-    { k: 'ttfat', t: 'TTFAT s', num: true, get: d => num(d.ttfat) ? fmt.sec(d.ttfat) : '—' },
-    { k: 't', t: 'tok/s', num: true, get: d => num(d.t) ? fmt.min(d.t) : '—' },
-    { k: 'tags', t: '属性', get: d => (d.cn ? '<span class="tag">国产</span>' : '') + (d.o ? '<span class="tag open">开源</span>' : '') }
-  ],
-  aihot: [
-    { k: 'n', t: '模型', get: d => esc(d.n) },
-    { k: 'c', t: '厂商', get: d => esc(d.c) },
-    { k: 'sc', t: 'AIHOT 评分', num: true, get: d => fmt.score(d.sc) },
-    { k: 'cache', t: '缓存 ¥', num: true, get: d => fmt.money(d.cache) },
-    { k: 'inp', t: '输入 ¥', num: true, get: d => fmt.money(d.inp) },
-    { k: 'out', t: '输出 ¥', num: true, get: d => fmt.money(d.out) },
-    { k: 'price', t: '折算价 ¥', num: true, get: d => { const v = blendPrice(d, state.pm); return num(v) ? fmt.money(v) : '—'; } },
-    { k: 'cov', t: '评测覆盖', num: true, get: d => d.cov == null ? '—' : d.cov + ' 项' },
-    { k: 'tags', t: '属性', get: d => (d.cn ? '<span class="tag">国产</span>' : '') + (d.o ? '<span class="tag open">开源</span>' : '') }
-  ]
-};
+/* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
+const AIHOT_BY_NAME = new Map(D.aihot.map(d => [d.n + '|' + d.c, d]));
+function tableRows() {
+  const rows = D.aa.filter(passes).map(d => {
+    const a = AIHOT_BY_NAME.get(d.n + '|' + d.c);
+    return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
+             cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
+  });
+  const seen = new Set(rows.map(r => r.n + '|' + r.c));
+  D.aihot.filter(passes).forEach(a => {
+    if (seen.has(a.n + '|' + a.c)) return;
+    rows.push({ ...a, i: null, ct: null, tpt: null, ttft: null, ttfat: null, t: null,
+                pr: blendPrice(a, state.pm) });
+  });
+  return rows;
+}
 function renderTable() {
-  const ds = state.ds, cols = COLS[ds], st = state.sort[ds];
-  const src = (ds === 'aa' ? D.aa : D.aihot).filter(passes);
-  const val = d => ds === 'aihot' && st.k === 'price' ? blendPrice(d, state.pm) : d[st.k];
-  const rows = topN(src, val, st.dir === -1 ? 'desc' : 'asc', 30);
-  const head = cols.map(c =>
-    `<th data-k="${c.k}" class="${c.num ? 'r' : ''} ${st.k === c.k ? 'sorted' : ''}">${c.t}` +
-    (st.k === c.k ? (st.dir === -1 ? ' ↓' : ' ↑') : '') + '</th>').join('');
-  const body = rows.map(d => '<tr>' + cols.map(c =>
-    `<td class="${c.num ? 'r num' : ''}">${c.get(d)}</td>`).join('') + '</tr>').join('');
-  document.getElementById('tbl').innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
-  document.getElementById('tbl-note').textContent =
-    `按当前排序显示前 ${rows.length} 条，共 ${src.length} 条符合筛选；点表头重排。`;
-  document.querySelectorAll('#tbl th').forEach(th => th.onclick = () => {
+  const st = state.sort;
+  const rows = tableRows();
+  const val = d => st.k === 'n' ? d.n : d[st.k];
+  const sorted = [...rows].sort((a, b) => {
+    const va = val(a), vb = val(b);
+    const na = va == null || va === '', nb = vb == null || vb === '';
+    if (na !== nb) return na ? 1 : -1;           // 空值永远排最后
+    if (na && nb) return 0;
+    const c = typeof va === 'string' ? va.localeCompare(vb, 'zh') : va - vb;
+    return c * st.dir;
+  });
+  const cell = (d, k) => {
+    if (k === 'n') return esc(d.n) + (d.e ? `<span class="eff">${esc(d.e)}</span>` : '') + ' ' + badges(d);
+    if (k === 'pr') return num(d.pr) ? '¥' + fmt.money(d.pr) : '<span class="null">—</span>';
+    if (k === 'ct') return num(d.ct) ? '$' + fmt.money(d.ct) : '<span class="null">—</span>';
+    if (k === 'tpt') return num(d.tpt) ? fmt.min(d.tpt) : '<span class="null">—</span>';
+    if (k === 'ttft' || k === 'ttfat') return num(d[k]) ? fmt.sec(d[k]) : '<span class="null">—</span>';
+    if (k === 'e2e') return num(d.t) ? fmt.min(d.t) : '<span class="null">—</span>';
+    if (k === 'sc' || k === 'i') return num(d[k]) ? fmt.score(d[k]) : '<span class="null">—</span>';
+    return esc(d[k]);
+  };
+  document.getElementById('tbody').innerHTML = sorted.map(d =>
+    '<tr>' + ['n', 'i', 'ct', 'tpt', 'sc', 'pr', 'ttft', 'ttfat', 'e2e'].map(k =>
+      `<td class="${k === 'n' ? '' : 'num-c'}">${cell(d, k)}</td>`).join('') + '</tr>').join('');
+  document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA ⋈ AIHOT）`;
+  document.querySelectorAll('#tbl thead th').forEach(th => {
     const k = th.dataset.k;
-    if (st.k === k) st.dir = -st.dir; else { st.k = k; st.dir = -1; }
-    renderTable();
+    th.setAttribute('aria-sort', st.k === k ? (st.dir === -1 ? 'descending' : 'ascending') : 'none');
+    th.onclick = () => {
+      if (st.k === k) st.dir = -st.dir; else { st.k = k; st.dir = -1; }
+      renderTable();
+    };
   });
 }
 
 /* ---------- 提示浮层 ---------- */
 const tip = document.getElementById('tip');
-function showTip(circle) {
-  const ch = CHARTS.find(c => c.id === circle.dataset.ch);
+function showTip(node) {
+  const ch = CHARTS.find(c => c.id === node.dataset.ch);
   const src = ch.src === 'aa' ? D.aa : D.aihot;
-  const d = src.find(x => x._id === circle.dataset.id);
+  const d = src.find(x => x._id === node.dataset.id);
   if (!d) return;
-  const line = (k, v) => `<div class="tr"><span>${k}</span><span>${esc(v)}</span></div>`;
-  let h = `<div class="tip-h">${esc(d.n)}${d.e ? ` <i class="eff num">${esc(d.e)}</i>` : ''}</div>` +
-          `<div class="tip-c">${esc(d.c)}</div>`;
+  const line = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
+  let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
+          `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa') {
     h += line('智能指数', fmt.score(d.i)) +
          line('每任务成本', num(d.ct) ? '$' + fmt.money(d.ct) : '—') +
@@ -548,52 +610,55 @@ function showTip(circle) {
          line('折算价（' + RATIOS[state.pm].label + '）', '¥' + fmt.money(blendPrice(d, state.pm))) +
          line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
   }
-  tip.innerHTML = h;
+  tip.innerHTML = h + '</dl>';
   tip.hidden = false;
-  const r = circle.getBoundingClientRect();
+  const r = node.getBoundingClientRect();
   const tw = tip.offsetWidth, thh = tip.offsetHeight;
   let x = r.left + r.width / 2 - tw / 2, y = r.top - thh - 10;
   x = Math.max(8, Math.min(innerWidth - tw - 8, x));
   if (y < 8) y = r.bottom + 10;
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
-document.addEventListener('mouseover', e => { if (e.target.classList.contains('dot')) showTip(e.target); });
-document.addEventListener('mouseout', e => { if (e.target.classList.contains('dot')) tip.hidden = true; });
-document.addEventListener('focusin', e => { if (e.target.classList.contains('dot')) showTip(e.target); });
-document.addEventListener('focusout', e => { if (e.target.classList.contains('dot')) tip.hidden = true; });
+const chipOf = e => (e.target.closest ? e.target.closest('g.chip') : null);
+document.addEventListener('mouseover', e => { const c = chipOf(e); if (c) showTip(c); });
+document.addEventListener('mouseout', e => { if (chipOf(e)) tip.hidden = true; });
+document.addEventListener('focusin', e => { const c = chipOf(e); if (c) showTip(c); });
+document.addEventListener('focusout', e => { if (chipOf(e)) tip.hidden = true; });
+
+/* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
+const VIEWS = ['cost', 'price', 'time', 'ttft', 'ttfat', 'table', 'method'];
+function setView(v, replace) {
+  if (!VIEWS.includes(v)) v = 'cost';
+  state.view = v;
+  VIEWS.forEach(id => { document.getElementById('panel-' + id).hidden = id !== v; });
+  document.querySelectorAll('.vtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
+  const hash = '#' + v;
+  if (location.hash !== hash) {
+    if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
+  }
+  if (v === 'table') renderTable();
+}
+document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view, false)));
+addEventListener('hashchange', () => setView(location.hash.slice(1), true));
+addEventListener('popstate', () => setView(location.hash.slice(1), true));
 
 /* ---------- 装配 ---------- */
 function renderAll(animate) {
-  CHARTS.forEach((c, i) => renderChart(c, animate && i === 0));
-  renderTable();
-  document.getElementById('pm-hint').textContent = RATIOS[state.pm].hint;
+  CHARTS.forEach(c => renderChart(c, animate && c.id === state.view));
+  if (state.view === 'table') renderTable();
 }
-function fillMeta() {
-  const c = META.counts;
-  const s = META.stamp;
-  document.getElementById('stamp').textContent =
-    `快照 ${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9, 11)}:${s.slice(11, 13)} UTC`;
-  document.getElementById('m-universe').textContent = c.aa_universe;
-  document.getElementById('m-models').textContent = c.aa_unique_models;
-  document.getElementById('m-tpt').textContent = c.aa_universe - D.aa.filter(d => !num(d.tpt)).length;
-  document.getElementById('m-aihot').textContent = c.aihot;
-  document.getElementById('m-version').textContent = META.sources.aa_board.index_version || '5.0.2';
-  document.getElementById('foot-ver').textContent = 'v2.0.0';
-}
+const ratioSel = document.getElementById('ratio');
+ratioSel.innerHTML = Object.entries(RATIOS).map(([k, r]) =>
+  `<option value="${k}"${k === state.pm ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
+ratioSel.addEventListener('change', e => { state.pm = e.target.value; renderAll(false); });
 document.getElementById('q').addEventListener('input', e => { state.q = e.target.value.trim(); renderAll(false); });
-document.getElementById('f-cn').addEventListener('click', e => { state.cn = !state.cn; e.currentTarget.classList.toggle('on', state.cn); renderAll(false); });
-document.getElementById('f-open').addEventListener('click', e => { state.open = !state.open; e.currentTarget.classList.toggle('on', state.open); renderAll(false); });
-document.querySelectorAll('#pm-box button').forEach(b => b.addEventListener('click', () => {
-  state.pm = b.dataset.pm;
-  document.querySelectorAll('#pm-box button').forEach(x => x.classList.toggle('on', x === b));
-  renderAll(false);
-}));
-document.querySelectorAll('#ds-box button').forEach(b => b.addEventListener('click', () => {
-  state.ds = b.dataset.ds;
-  document.querySelectorAll('#ds-box button').forEach(x => x.classList.toggle('on', x === b));
-  renderTable();
-}));
-fillMeta();
+document.getElementById('f-cn').addEventListener('click', e => {
+  state.cn = !state.cn; e.currentTarget.setAttribute('aria-checked', String(state.cn)); renderAll(false);
+});
+document.getElementById('f-open').addEventListener('click', e => {
+  state.open = !state.open; e.currentTarget.setAttribute('aria-checked', String(state.open)); renderAll(false);
+});
+setView(location.hash.slice(1) || 'cost', true);
 renderAll(true);
 </script>
 </body>
