@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.2.2 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.2.3 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -12,8 +12,8 @@
 :root{
   --paper:#F4F3EE; --surface:#FCFBF7; --ink:#202721; --muted:#697068;
   --line:#D7D9D1; --accent:#235446; --danger:#A14D35; --accent-soft:#E4ECE7; --accent2:#3E6B8F;
-  --cjk:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
-  --mono:"Maple Mono","Cascadia Code",Consolas,monospace;
+  --cjk:"Maple Mono","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Maple Mono","Cascadia Code",Consolas,"PingFang SC","Microsoft YaHei",monospace;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -98,6 +98,8 @@ main{flex:1;min-height:0}
 .mono-init{font-family:var(--mono);font-size:12px;font-weight:700}
 .flab{font-family:var(--cjk);font-size:11.5px;fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
 .fval{font-family:var(--mono);font-size:10.5px;fill:var(--accent);font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.good-dir{font-family:var(--cjk);font-size:12.5px;fill:var(--danger);font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.good-sub{font-family:var(--cjk);font-size:10.5px;fill:var(--danger);opacity:.85;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
 /* 榜单面板 */
 .tbl-wrap{overflow:auto;height:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
@@ -141,18 +143,18 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.2</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.3</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
     </div>
-    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT 侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
+    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT（卡兹克的评分标准）侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
   </div>
 </header>
 <div class="wrap toolbar">
   <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
   <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
-  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能 ≥ 30</span></button>
+  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能分 ≥ 30</span></button>
   <input id="min-score" class="min-input" type="number" min="0" max="100" step="1" value="30" aria-label="起评阈值（AA 智能）">
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
@@ -166,9 +168,9 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </div>
 <nav class="wrap viewbar" role="tablist" aria-label="视图切换">
-  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="price" aria-selected="false">评分 × 折算价</button>
-  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能 × 每任务时间</button>
+  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能分 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="price" aria-selected="false">AIHOT评分 × 折算价</button>
+  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能分 × 每任务时间</button>
   <button class="vtab" role="tab" data-view="ttft" aria-selected="false">TTFT</button>
   <button class="vtab" role="tab" data-view="ttfat" aria-selected="false">TTFAT</button>
   <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
@@ -186,10 +188,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <table id="tbl">
         <thead><tr>
           <th data-k="n">模型 / 配置</th>
-          <th data-k="i" class="num-h">AA 智能</th>
+          <th data-k="i" class="num-h">AA 智能分</th>
           <th data-k="ct" class="num-h">每任务成本</th>
           <th data-k="tpt" class="num-h">每任务时间</th>
-          <th data-k="sc" class="num-h">AIHOT 评分</th>
+          <th data-k="sc" class="num-h">AIHOT评分</th>
           <th data-k="pr" class="num-h">折算价 ¥/M</th>
           <th data-k="ttft" class="num-h">TTFT</th>
           <th data-k="ttfat" class="num-h">TTFAT</th>
@@ -202,11 +204,11 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <div class="panel" id="panel-method" role="tabpanel" hidden>
     <div class="method-box">
       <h2>口径与数据来源</h2>
-      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线＝不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
+      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
       <h3>数据源（全部第三方实测）</h3>
       <ul>
-        <li><b>AA Intelligence Index v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能指数）＋榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。</li>
-        <li><b>AIHOT 评分</b>：aihot.news  leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
+        <li><b>AA 智能分（Intelligence Index）v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能分）+榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。</li>
+        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
         <li>每任务时间仅榜单页公开 55 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
       </ul>
       <h3>折算价</h3>
@@ -217,8 +219,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <h3>收录与标签</h3>
       <ul>
         <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
-        <li>起评线「AA 智能 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标＋虚线框标出。</li>
-        <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
+        <li>起评线「AA 智能分 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标+虚线框标出。</li>
+        <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环=前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
       </ul>
@@ -228,14 +230,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li>每任务成本/时间依赖 AA 的任务组合与 token 用量假设，跨厂商口径一致但与实际账单仍有差距。</li>
         <li>品类目前仅 LLM；视频生成、图像生成、Agent harness、具身/VLA 为规划中，未混入本榜。</li>
       </ul>
-      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> ＋ <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
+      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> + <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
     </div>
   </div>
 </main>
 <footer class="wrap">
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 __SNAP__</span>
-  <span id="foot-ver">v2.2.2</span>
+  <span id="foot-ver">v2.2.3</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>

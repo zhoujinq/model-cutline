@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.2.2 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.2.3 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -12,8 +12,8 @@
 :root{
   --paper:#F4F3EE; --surface:#FCFBF7; --ink:#202721; --muted:#697068;
   --line:#D7D9D1; --accent:#235446; --danger:#A14D35; --accent-soft:#E4ECE7; --accent2:#3E6B8F;
-  --cjk:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
-  --mono:"Maple Mono","Cascadia Code",Consolas,monospace;
+  --cjk:"Maple Mono","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Maple Mono","Cascadia Code",Consolas,"PingFang SC","Microsoft YaHei",monospace;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -98,6 +98,8 @@ main{flex:1;min-height:0}
 .mono-init{font-family:var(--mono);font-size:12px;font-weight:700}
 .flab{font-family:var(--cjk);font-size:11.5px;fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
 .fval{font-family:var(--mono);font-size:10.5px;fill:var(--accent);font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.good-dir{font-family:var(--cjk);font-size:12.5px;fill:var(--danger);font-weight:700;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.good-sub{font-family:var(--cjk);font-size:10.5px;fill:var(--danger);opacity:.85;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
 /* 榜单面板 */
 .tbl-wrap{overflow:auto;height:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;font-size:12.5px}
@@ -141,18 +143,18 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.2</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.3</span>
       <div class="meta">
         <span>AA v5.0.2</span><span>AIHOT 2026-11-28</span><span>快照 2026-11-28 02:57 UTC</span><span>158 配置 / 86 模型</span>
       </div>
     </div>
-    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT 侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
+    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT（卡兹克的评分标准）侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
   </div>
 </header>
 <div class="wrap toolbar">
   <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
   <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
-  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能 ≥ 30</span></button>
+  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能分 ≥ 30</span></button>
   <input id="min-score" class="min-input" type="number" min="0" max="100" step="1" value="30" aria-label="起评阈值（AA 智能）">
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
@@ -166,9 +168,9 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </div>
 <nav class="wrap viewbar" role="tablist" aria-label="视图切换">
-  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="price" aria-selected="false">评分 × 折算价</button>
-  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能 × 每任务时间</button>
+  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能分 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="price" aria-selected="false">AIHOT评分 × 折算价</button>
+  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能分 × 每任务时间</button>
   <button class="vtab" role="tab" data-view="ttft" aria-selected="false">TTFT</button>
   <button class="vtab" role="tab" data-view="ttfat" aria-selected="false">TTFAT</button>
   <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
@@ -186,10 +188,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <table id="tbl">
         <thead><tr>
           <th data-k="n">模型 / 配置</th>
-          <th data-k="i" class="num-h">AA 智能</th>
+          <th data-k="i" class="num-h">AA 智能分</th>
           <th data-k="ct" class="num-h">每任务成本</th>
           <th data-k="tpt" class="num-h">每任务时间</th>
-          <th data-k="sc" class="num-h">AIHOT 评分</th>
+          <th data-k="sc" class="num-h">AIHOT评分</th>
           <th data-k="pr" class="num-h">折算价 ¥/M</th>
           <th data-k="ttft" class="num-h">TTFT</th>
           <th data-k="ttfat" class="num-h">TTFAT</th>
@@ -202,11 +204,11 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <div class="panel" id="panel-method" role="tabpanel" hidden>
     <div class="method-box">
       <h2>口径与数据来源</h2>
-      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线＝不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
+      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
       <h3>数据源（全部第三方实测）</h3>
       <ul>
-        <li><b>AA Intelligence Index v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能指数）＋榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。</li>
-        <li><b>AIHOT 评分</b>：aihot.news  leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
+        <li><b>AA 智能分（Intelligence Index）v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能分）+榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。</li>
+        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
         <li>每任务时间仅榜单页公开 55 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
       </ul>
       <h3>折算价</h3>
@@ -217,8 +219,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <h3>收录与标签</h3>
       <ul>
         <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
-        <li>起评线「AA 智能 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标＋虚线框标出。</li>
-        <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
+        <li>起评线「AA 智能分 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标+虚线框标出。</li>
+        <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环=前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
       </ul>
@@ -228,14 +230,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li>每任务成本/时间依赖 AA 的任务组合与 token 用量假设，跨厂商口径一致但与实际账单仍有差距。</li>
         <li>品类目前仅 LLM；视频生成、图像生成、Agent harness、具身/VLA 为规划中，未混入本榜。</li>
       </ul>
-      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> ＋ <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
+      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> + <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
     </div>
   </div>
 </main>
 <footer class="wrap">
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 2026-11-28 02:57 UTC</span>
-  <span id="foot-ver">v2.2.2</span>
+  <span id="foot-ver">v2.2.3</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>
@@ -384,26 +386,31 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CHARTS = [
-  { id: 'cost', src: 'aa', title: '智能 × 每任务成本', tier: 'budget',
+  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', tier: 'budget',
     x: { f: 'ct', better: 'low', log: true, label: '每任务成本（美元 · 对数刻度）', fmt: v => '$' + fmt.money(v) },
-    y: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
-    sub: 'AA 实测跑完智能指数全部任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。' },
-  { id: 'price', src: 'aihot', title: 'AIHOT 评分 × 折算价', tier: 'budget',
+    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
+    sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
+  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: '折算价（¥/百万 Token · 对数刻度）', fmt: v => '¥' + fmt.money(v) },
-    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT 评分', fmt: fmt.score },
-    sub: '评分来自 AIHOT 综合榜；价格按工具条所选口径折算，不是实测账单。' },
-  { id: 'time', src: 'aa', title: '智能 × 每任务时间', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', fmt: fmt.score },
+    sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
+  { id: 'time', src: 'aa', title: '智能分 × 每任务时间', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', fmt: fmt.min },
-    sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。' },
-  { id: 'ttft', src: 'aa', title: '智能 × 首 Token 延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 更快' } },
+  { id: 'ttft', src: 'aa', title: '智能分 × 首 Token 延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'ttft', better: 'low', log: true, label: 'TTFT（秒 · 对数刻度）', fmt: fmt.sec },
-    sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。' },
-  { id: 'ttfat', src: 'aa', title: '智能 × 首答案延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 响应更快' } },
+  { id: 'ttfat', src: 'aa', title: '智能分 × 首答案延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'ttfat', better: 'low', log: true, label: 'TTFAT（秒 · 对数刻度）', fmt: fmt.sec },
-    sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。' }
+    sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 首答案更快' } }
 ];
 
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
@@ -506,6 +513,19 @@ function renderChart(ch, animate) {
   });
   const chipBox = p => { const s = 34, cx = X(p._x), cy = Y(p._y);
     return [cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]; };
+  /* 方向角标：锈红斜箭头+"越X越好"，放在"好"的那个角，并参与碰撞避让 */
+  const gd = ch.good, tl = gd.c === 'tl';
+  const gx = tl ? ML : ML + IW, gy = tl ? MT : MT + IH;
+  const ax = gx + (tl ? 54 : -54), ay = gy + (tl ? 54 : -54);
+  const bx = gx + (tl ? 14 : -14), by = gy + (tl ? 14 : -14);
+  g += `<defs><marker id="ah-${ch.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--danger)"/></marker></defs>` +
+       `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--danger)" stroke-width="2" marker-end="url(#ah-${ch.id})"/>`;
+  const tx = tl ? ML + 64 : ML + IW - 64, anch = tl ? 'start' : 'end';
+  const ty = tl ? MT + 28 : MT + IH - 32;
+  g += `<text x="${tx}" y="${ty}" text-anchor="${anch}" class="good-dir">${esc(gd.t)}</text>` +
+       `<text x="${tx}" y="${ty + 16}" text-anchor="${anch}" class="good-sub">${esc(gd.s)}</text>`;
+  placed.push([Math.min(ax, bx) - 5, Math.min(ay, by) - 5, Math.max(ax, bx) + 5, Math.max(ay, by) + 5]);
+  placed.push(tl ? [tx - 2, ty - 14, tx + 104, ty + 22] : [tx - 106, ty - 14, tx + 2, ty + 22]);
   labeled.forEach(p => {
     const cx = X(p._x), cy = Y(p._y);
     const val = ch.y.fmt(p._y) + ' · ' + ch.x.fmt(p._x);
@@ -558,7 +578,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -572,7 +592,7 @@ function renderChart(ch, animate) {
   }
 }
 
-/* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
+/* ---------- 全量榜单（AA 与 AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
   const rows = bestPerModel(D.aa.filter(d => passes(d, null)), d => nk(d.n) + '|' + nk(d.c), d => d.i).map(d => {
@@ -613,7 +633,7 @@ function renderTable() {
   document.getElementById('tbody').innerHTML = sorted.map(d =>
     '<tr>' + ['n', 'i', 'ct', 'tpt', 'sc', 'pr', 'ttft', 'ttfat', 'e2e'].map(k =>
       `<td class="${k === 'n' ? '' : 'num-c'}">${cell(d, k)}</td>`).join('') + '</tr>').join('');
-  document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA ⋈ AIHOT）`;
+  document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA 与 AIHOT 合并）`;
   document.querySelectorAll('#tbl thead th').forEach(th => {
     const k = th.dataset.k;
     th.setAttribute('aria-sort', st.k === k ? (st.dir === -1 ? 'descending' : 'ascending') : 'none');
@@ -635,13 +655,13 @@ function showTip(node) {
   let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa') {
-    h += line('智能指数', fmt.score(d.i)) +
+    h += line('智能分', fmt.score(d.i)) +
          line('每任务成本', num(d.ct) ? '$' + fmt.money(d.ct) : '—') +
          line('每任务时间', num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT', (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
          line('输出速度', num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else {
-    h += line('AIHOT 评分', fmt.score(d.sc)) +
+    h += line('AIHOT评分', fmt.score(d.sc)) +
          line('缓存/输入/输出', '¥' + fmt.money(d.cache) + ' / ¥' + fmt.money(d.inp) + ' / ¥' + fmt.money(d.out)) +
          line('折算价（' + RATIOS[state.pm].label + '）', '¥' + fmt.money(blendPrice(d, state.pm))) +
          line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
@@ -702,7 +722,7 @@ const minLabel = document.getElementById('min-label');
 minInput.addEventListener('change', e => {
   const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
   state.minScore = v; e.target.value = v;
-  minLabel.textContent = 'AA 智能 ≥ ' + v;
+  minLabel.textContent = 'AA 智能分 ≥ ' + v;
   renderAll(false);
 });
 setView(location.hash.slice(1) || 'cost', true);

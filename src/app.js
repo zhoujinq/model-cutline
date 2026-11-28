@@ -9,26 +9,31 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CHARTS = [
-  { id: 'cost', src: 'aa', title: '智能 × 每任务成本', tier: 'budget',
+  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', tier: 'budget',
     x: { f: 'ct', better: 'low', log: true, label: '每任务成本（美元 · 对数刻度）', fmt: v => '$' + fmt.money(v) },
-    y: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
-    sub: 'AA 实测跑完智能指数全部任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。' },
-  { id: 'price', src: 'aihot', title: 'AIHOT 评分 × 折算价', tier: 'budget',
+    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
+    sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
+  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: '折算价（¥/百万 Token · 对数刻度）', fmt: v => '¥' + fmt.money(v) },
-    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT 评分', fmt: fmt.score },
-    sub: '评分来自 AIHOT 综合榜；价格按工具条所选口径折算，不是实测账单。' },
-  { id: 'time', src: 'aa', title: '智能 × 每任务时间', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', fmt: fmt.score },
+    sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
+  { id: 'time', src: 'aa', title: '智能分 × 每任务时间', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', fmt: fmt.min },
-    sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。' },
-  { id: 'ttft', src: 'aa', title: '智能 × 首 Token 延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 更快' } },
+  { id: 'ttft', src: 'aa', title: '智能分 × 首 Token 延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'ttft', better: 'low', log: true, label: 'TTFT（秒 · 对数刻度）', fmt: fmt.sec },
-    sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。' },
-  { id: 'ttfat', src: 'aa', title: '智能 × 首答案延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 响应更快' } },
+  { id: 'ttfat', src: 'aa', title: '智能分 × 首答案延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     y: { f: 'ttfat', better: 'low', log: true, label: 'TTFAT（秒 · 对数刻度）', fmt: fmt.sec },
-    sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。' }
+    sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。',
+    good: { c: 'br', t: '越右下越好', s: '更聪明 · 首答案更快' } }
 ];
 
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
@@ -131,6 +136,19 @@ function renderChart(ch, animate) {
   });
   const chipBox = p => { const s = 34, cx = X(p._x), cy = Y(p._y);
     return [cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]; };
+  /* 方向角标：锈红斜箭头+"越X越好"，放在"好"的那个角，并参与碰撞避让 */
+  const gd = ch.good, tl = gd.c === 'tl';
+  const gx = tl ? ML : ML + IW, gy = tl ? MT : MT + IH;
+  const ax = gx + (tl ? 54 : -54), ay = gy + (tl ? 54 : -54);
+  const bx = gx + (tl ? 14 : -14), by = gy + (tl ? 14 : -14);
+  g += `<defs><marker id="ah-${ch.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--danger)"/></marker></defs>` +
+       `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--danger)" stroke-width="2" marker-end="url(#ah-${ch.id})"/>`;
+  const tx = tl ? ML + 64 : ML + IW - 64, anch = tl ? 'start' : 'end';
+  const ty = tl ? MT + 28 : MT + IH - 32;
+  g += `<text x="${tx}" y="${ty}" text-anchor="${anch}" class="good-dir">${esc(gd.t)}</text>` +
+       `<text x="${tx}" y="${ty + 16}" text-anchor="${anch}" class="good-sub">${esc(gd.s)}</text>`;
+  placed.push([Math.min(ax, bx) - 5, Math.min(ay, by) - 5, Math.max(ax, bx) + 5, Math.max(ay, by) + 5]);
+  placed.push(tl ? [tx - 2, ty - 14, tx + 104, ty + 22] : [tx - 106, ty - 14, tx + 2, ty + 22]);
   labeled.forEach(p => {
     const cx = X(p._x), cy = Y(p._y);
     const val = ch.y.fmt(p._y) + ' · ' + ch.x.fmt(p._x);
@@ -183,7 +201,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -197,7 +215,7 @@ function renderChart(ch, animate) {
   }
 }
 
-/* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
+/* ---------- 全量榜单（AA 与 AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
   const rows = bestPerModel(D.aa.filter(d => passes(d, null)), d => nk(d.n) + '|' + nk(d.c), d => d.i).map(d => {
@@ -238,7 +256,7 @@ function renderTable() {
   document.getElementById('tbody').innerHTML = sorted.map(d =>
     '<tr>' + ['n', 'i', 'ct', 'tpt', 'sc', 'pr', 'ttft', 'ttfat', 'e2e'].map(k =>
       `<td class="${k === 'n' ? '' : 'num-c'}">${cell(d, k)}</td>`).join('') + '</tr>').join('');
-  document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA ⋈ AIHOT）`;
+  document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA 与 AIHOT 合并）`;
   document.querySelectorAll('#tbl thead th').forEach(th => {
     const k = th.dataset.k;
     th.setAttribute('aria-sort', st.k === k ? (st.dir === -1 ? 'descending' : 'ascending') : 'none');
@@ -260,13 +278,13 @@ function showTip(node) {
   let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa') {
-    h += line('智能指数', fmt.score(d.i)) +
+    h += line('智能分', fmt.score(d.i)) +
          line('每任务成本', num(d.ct) ? '$' + fmt.money(d.ct) : '—') +
          line('每任务时间', num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT', (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
          line('输出速度', num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else {
-    h += line('AIHOT 评分', fmt.score(d.sc)) +
+    h += line('AIHOT评分', fmt.score(d.sc)) +
          line('缓存/输入/输出', '¥' + fmt.money(d.cache) + ' / ¥' + fmt.money(d.inp) + ' / ¥' + fmt.money(d.out)) +
          line('折算价（' + RATIOS[state.pm].label + '）', '¥' + fmt.money(blendPrice(d, state.pm))) +
          line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
@@ -327,7 +345,7 @@ const minLabel = document.getElementById('min-label');
 minInput.addEventListener('change', e => {
   const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
   state.minScore = v; e.target.value = v;
-  minLabel.textContent = 'AA 智能 ≥ ' + v;
+  minLabel.textContent = 'AA 智能分 ≥ ' + v;
   renderAll(false);
 });
 setView(location.hash.slice(1) || 'cost', true);
