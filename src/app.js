@@ -35,9 +35,9 @@ const CHARTS = [
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
 function passes(d, ch) {
-  if (state.minI) {
+  if (state.minI && !state.cn && !state.open) {
     const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
-    if (num(i) && i < 30) return false;      // 起评线：AA 智能 ≥ 30，全榜生效
+    if (num(i) && i < 30) return false;      // 起评线：全局视图守 30；筛选开启时让位筛选范围
   }
   if (state.cn && !d.cn) return false;
   if (state.open && !d.o) return false;
@@ -79,7 +79,8 @@ function scaleLin(vs) {
 }
 
 function badges(d) {
-  return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '');
+  return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '') +
+         (num(d.i) && d.i < 30 ? '<span class="badge low">&lt;30</span>' : '');
 }
 
 function renderChart(ch, animate) {
@@ -117,13 +118,14 @@ function renderChart(ch, animate) {
 
   const chip = (p, on) => {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
+    const low = num(p.i) && p.i < 30;
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
     return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" role="img" ` +
            `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
            `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${r}" fill="${p.logoDark ? 'var(--ink)' : 'var(--surface)'}" ` +
-           `stroke="${on ? 'var(--accent)' : 'var(--line)'}" stroke-width="${on ? 2 : 1}" opacity="${on ? 1 : 0.62}"/>` +
+           `stroke="${on ? (low ? 'var(--danger)' : 'var(--accent)') : 'var(--line)'}" stroke-width="${on ? 2 : 1}" ${on && low ? 'stroke-dasharray="4 3"' : ''} opacity="${on ? 1 : 0.62}"/>` +
            inner + `</g>`;
   };
   shown.forEach(p => { g += chip(p, frIds.has(p._id)); });
