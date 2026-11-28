@@ -1,0 +1,115 @@
+"""解析器单元测试：合成 fixture，不联网。运行：python -m unittest test_pipeline_v2 -v"""
+import unittest
+import build_data_v2 as b
+
+BOARD = """
+<table>
+<tr><td>Claude Fable 5.2 Max, Default Fallback</td><td>65</td><td>$26.54</td><td>40.4</td><td>239.86</td><td>1M</td><td>Model Providers</td></tr>
+<tr><td>DeepSeek V4.1 Flash 1017 Max</td><td>32</td><td>$0.60</td><td>—</td><td>11.3</td><td>128K</td><td>Model Providers</td></tr>
+<tr><td>not a model row</td><td>xx</td><td>yy</td></tr>
+</table>
+"""
+
+API = [{
+    'name': 'Claude Fable 5.2 (Max, Default Fallback)', 'slug': 'claude-fable-5-2-max',
+    'model_creator': {'name': 'Anthropic', 'color': '#cc785c'},
+    'evaluations': {'artificial_analysis_intelligence_index': 65.4},
+    'artificial_analysis_intelligence_index_cost': {'cost_per_task': {'total_cost': 26.5412}},
+    'performance': {'median_output_tokens_per_second': 55.0,
+                    'median_time_to_first_token_seconds': 2.0,
+                    'median_time_to_first_answer_token_seconds': 240.0,
+                    'median_end_to_end_response_time_seconds': 250.0},
+}, {
+    'name': 'DeepSeek V4.1 Flash 1017 (Max)', 'slug': 'deepseek-v4-1-flash-1017-max',
+    'model_creator': {'name': 'DeepSeek', 'color': '#4d6bfe'},
+    'evaluations': {'artificial_analysis_intelligence_index': 32.4},
+    'artificial_analysis_intelligence_index_cost': {},
+    'performance': {'median_output_tokens_per_second': 190.0,
+                    'median_time_to_first_token_seconds': 0.9,
+                    'median_time_to_first_answer_token_seconds': 11.3,
+                    'median_end_to_end_response_time_seconds': 14.0},
+}]
+
+AIHOT = """
+<tr data-slug="claude-fable-5-2" class="x"><td>01</td>
+<td><a href="/leaderboard/claude-fable-5-2"><strong class="a">Claude Fable 5.2</strong></a>
+<small class="b">Anthropic</small></td>
+<td><span class="num">38 项评测</span><span>覆盖 90%</span></td>
+<td>¥1.33</td><td>¥53.24</td><td>¥266.18</td>
+<td><strong aria-label="Claude Fable 5.2 AIHOT 评分 78.3">78.3</strong></td></tr>
+<tr data-slug="deepseek-v4-1-flash-1017"><td>02</td>
+<td><a href="/leaderboard/deepseek-v4-1-flash-1017"><strong>DeepSeek V4.1 Flash 1017</strong></a>
+<small>DeepSeek</small></td>
+<td><span>40 项评测</span></td>
+<td>¥0.02</td><td>¥1</td><td>¥4</td>
+<td><strong aria-label="DeepSeek V4.1 Flash 1017 AIHOT 评分 65.7">65.7</strong> 开源权重</td></tr>
+"""
+
+
+class TestParsers(unittest.TestCase):
+    def test_board_rows_and_nulls(self):
+        rows = b.parse_board(BOARD)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['i_page'], 65.0)
+        self.assertEqual(rows[0]['ct_page'], 26.54)
+        self.assertEqual(rows[0]['tpt'], 40.4)
+        self.assertIsNone(rows[1]['tpt'])
+
+    def test_split_name(self):
+        self.assertEqual(b.split_name('Claude Fable 5.2 Max, Default Fallback'),
+                         ('Claude Fable 5.2', 'max'))
+        self.assertEqual(b.split_name('Gemini 4 Neon Xhigh'), ('Gemini 4 Neon', 'xhigh'))
+        self.assertEqual(b.split_name('Tencent Hy4'), ('Tencent Hy4', ''))
+
+    def test_norm_fallback_equivalence(self):
+        self.assertEqual(b.norm('Claude Fable 5.2 Max, Default Fallback'),
+                         b.norm('Claude Fable 5.2 (Max, Default Fallback)'))
+
+    def test_merge_prefers_api_and_falls_back(self):
+        aa, missed, fb = b.merge(b.parse_board(BOARD), API)
+        self.assertEqual(len(aa), 2)
+        self.assertEqual(missed, [])
+        f = aa[0]
+        self.assertEqual(f['i'], 65.4)           # API 小数优先
+        self.assertEqual(f['ct'], 26.5412)
+        self.assertEqual(f['ttfat'], 240.0)
+        self.assertEqual(f['c'], 'Anthropic')
+        d = aa[1]
+        self.assertEqual(d['ct'], 0.6)           # API 缺 cost 回退榜单页
+        self.assertEqual(fb['ct'], 1)
+        self.assertIsNone(d['tpt'])
+        self.assertEqual(d['cn'], 1)
+
+    def test_merge_missed_when_no_api(self):
+        aa, missed, fb = b.merge(b.parse_board(BOARD), API[:1])
+        self.assertEqual(len(aa), 1)
+        self.assertEqual(missed, ['DeepSeek V4.1 Flash 1017 Max'])
+
+    def test_universe_includes_api_only_configs(self):
+        extra = dict(API[0])
+        extra['name'] = 'Claude Fable 5.2 (Xhigh, Default Fallback)'
+        extra['evaluations'] = {'artificial_analysis_intelligence_index': 63.0}
+        aa, missed, fb = b.merge(b.parse_board(BOARD), API + [extra])
+        self.assertEqual(len(aa), 3)
+        x = [d for d in aa if d['e'] == 'xhigh'][0]
+        self.assertIsNone(x['tpt'])      # 榜单页没有该配置 → 无每任务时间
+        self.assertEqual(x['ct'], 26.5412)
+
+    def test_aihot_fields(self):
+        rows = b.parse_aihot(AIHOT)
+        self.assertEqual(len(rows), 2)
+        a = rows[0]
+        self.assertEqual(a['n'], 'Claude Fable 5.2')
+        self.assertEqual(a['sc'], 78.3)
+        self.assertEqual((a['cache'], a['inp'], a['out']), (1.33, 53.24, 266.18))
+        self.assertEqual(a['cov'], 38)
+        self.assertEqual(a['slug'], 'claude-fable-5-2')
+        self.assertEqual(rows[1]['o'], 1)
+        self.assertEqual(rows[1]['cn'], 1)
+
+    def test_aihot_empty_gate_input(self):
+        self.assertEqual(b.parse_aihot('<html></html>'), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

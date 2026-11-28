@@ -1,1019 +1,600 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v1.1.0 · AA 与 AIHOT 六指标</title>
-<meta name="description" content="同一张图看清模型值不值：横轴是能力，纵轴可在首答案延迟、端到端耗时、输出速度、首字延迟、AIHOT 折合价、任务耗时之间切换。斩杀线是当前筛选下的帕累托前沿。">
-<meta name="theme-color" content="#FAF8F4">
-<meta name="version" content="1.1.0">
-<meta name="data-snapshot" content="2026-11-04">
-<meta property="og:type" content="website">
-<meta property="og:title" content="模型斩杀线 v1.1.0 · AA 与 AIHOT 六指标">
-<meta property="og:description" content="能力 × 速度 × 价格，六个视角找帕累托前沿。数据来自 Artificial Analysis 与 AIHOT，2026-11-04 快照。">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23C2410C'/><path d='M7 23 L13 15 L19 19 L25 9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<title>模型斩杀线 v2.0.0 · AA 实测 × AIHOT 评分的帕累托斩杀线</title>
+<meta name="description" content="只用第三方实测成绩：AA Intelligence Index v5.0.2 的智能、每任务成本、每任务时间与延迟，加上 AIHOT 评分与折算价，画出帕累托斩杀线，直接列出线上模型。">
 <style>
-  :root{
-    --bg:#F4F3EE; --card:#FCFBF7; --ink:#202721; --ink2:#697068; --ink3:#8A9189;
-    --line:#D7D9D1; --line2:#E9EBE4;
-    --front:#235446; --frontSoft:#E4ECE7; --frontBg:#EFF3EF;
-    --cn:#235446; --open:#7E9C8C; --closed:#BFC3BA; --danger:#A14D35;
-    --mono:'Maple Mono',ui-monospace,'SFMono-Regular',Consolas,monospace;
-    --sans:'Noto Sans SC','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{
-    background:var(--bg); color:var(--ink);
-    font-family:var(--sans);
-    font-size:14px; line-height:1.7; -webkit-font-smoothing:antialiased;
-  }
-  .wrap{max-width:1240px;margin:0 auto;padding:52px 30px 64px}
-
-  .eyebrow{font-size:11px;letter-spacing:.08em;color:var(--ink3);font-weight:500;margin-bottom:14px}
-  h1{font-size:27px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
-  .lede{margin-top:12px;font-size:14px;color:var(--ink2);max-width:820px;line-height:1.8}
-  .lede b{color:var(--ink);font-weight:500}
-
-  .controls{padding:20px 0 2px;margin:26px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .crow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px}
-  .crow + .crow{padding-top:14px;border-top:1px solid var(--line2)}
-  .crow .lbl{font-size:11.5px;color:var(--ink3);min-width:52px;letter-spacing:.04em}
-
-  .themes{display:flex;gap:6px;flex-wrap:wrap}
-  .th-btn{
-    font:inherit;font-size:12.5px;font-weight:500;border:1px solid var(--line);background:transparent;color:var(--ink2);
-    padding:6px 12px;border-radius:5px;cursor:pointer;transition:border-color .15s,color .15s,background .15s;
-    display:inline-flex;align-items:center;gap:6px
-  }
-  .th-btn:hover{border-color:#B9BDB3;color:var(--ink)}
-  .th-btn.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
-  .th-btn small{font-size:9.5px;font-weight:400;opacity:.55;font-family:var(--mono)}
-  .th-btn.pend{border-style:dashed;color:var(--ink3)}
-  .th-btn.pend.on{background:transparent;border-color:var(--front);color:var(--front);border-style:solid}
-
-  .seg{display:inline-flex;background:#EAE8E1;border-radius:5px;padding:2px;gap:2px}
-  .seg button{
-    font:inherit;font-size:12.5px;font-weight:500;border:0;background:transparent;color:var(--ink2);
-    padding:5px 16px;border-radius:4px;cursor:pointer;transition:.15s
-  }
-  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(32,39,33,.06)}
-  .cnt{font-size:12px;color:var(--ink3);margin-left:auto}
-  .cnt b{color:var(--ink);font-weight:600;font-family:var(--mono)}
-
-  .chk{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;color:var(--ink2);user-select:none}
-  .chk input{appearance:none;width:14px;height:14px;border:1.5px solid #C4C8BE;border-radius:3px;cursor:pointer;position:relative;transition:.15s;flex:none}
-  .chk input:checked{background:var(--front);border-color:var(--front)}
-  .chk input:checked::after{content:"";position:absolute;left:3.5px;top:0.5px;width:4px;height:8px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(42deg)}
-  .chk:hover{color:var(--ink)}
-
-  .sep{width:1px;height:16px;background:var(--line);margin:0 2px}
-  .fld{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)}
-  .fld .lb{color:var(--ink3);font-size:12px}
-  .opbtn{
-    font:inherit;font-size:12px;font-family:var(--mono);width:30px;height:27px;border:1px solid var(--line);
-    background:transparent;border-radius:4px;cursor:pointer;color:var(--ink2);transition:.15s
-  }
-  .opbtn:hover{border-color:#B9BDB3;color:var(--ink)}
-  .opbtn.le{color:var(--front);border-color:#BBD0C6;background:var(--frontSoft)}
-  input.num{
-    font:inherit;font-size:12.5px;font-family:var(--mono);width:74px;height:27px;border:1px solid var(--line);border-radius:4px;
-    padding:0 8px;color:var(--ink);background:var(--card)
-  }
-  input.num:focus{outline:none;border-color:var(--front)}
-  .unit{font-size:11.5px;color:var(--ink3);font-family:var(--mono)}
-  .reset{
-    font:inherit;font-size:12px;padding:5px 12px;height:27px;border:1px solid var(--line);background:transparent;
-    border-radius:4px;cursor:pointer;color:var(--ink2);margin-left:auto;transition:.15s
-  }
-  .reset:hover{border-color:#B9BDB3;color:var(--ink)}
-  .pm{display:none;gap:5px}
-  .pm.show{display:inline-flex;flex-wrap:wrap}
-  .pmhint{font-size:11.5px;color:var(--ink3);line-height:1.55}
-  .pm button{font:inherit;font-size:11.5px;font-family:var(--mono);height:25px;padding:0 9px;border:1px solid var(--line);background:transparent;border-radius:4px;cursor:pointer;color:var(--ink2)}
-  .pm button.on{background:var(--frontSoft);border-color:#BBD0C6;color:var(--front)}
-
-  .card{background:var(--card);border:1px solid var(--line);border-radius:5px}
-  #boardView{overflow:hidden}
-  .tscroll{max-height:72vh;overflow:auto}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  thead th{
-    position:sticky;top:0;z-index:2;background:var(--card);text-align:left;font-weight:500;font-size:11px;
-    color:var(--ink3);letter-spacing:.05em;padding:11px 12px;border-bottom:1px solid var(--line);
-    cursor:pointer;white-space:nowrap;user-select:none
-  }
-  thead th:hover{color:var(--ink)}
-  thead th.sorted{color:var(--ink)}
-  thead th.metric{color:var(--front)}
-  .arw{font-size:8.5px;margin-left:4px;opacity:.8}
-  tbody td{padding:9px 12px;border-bottom:1px solid var(--line2);font-variant-numeric:tabular-nums}
-  tbody tr:hover{background:#F7F6F0}
-  tbody tr.is-front{background:var(--frontBg)}
-  tbody tr.is-front:hover{background:#E8EEE9}
-  td.rk{color:var(--ink3);font-size:11.5px;font-family:var(--mono)}
-  td.nm{font-weight:500}
-  td.nm .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--front);margin-right:6px;vertical-align:2px}
-  td.nm .eff{color:var(--ink3);font-weight:400;font-size:11px;margin-left:5px;font-family:var(--mono)}
-  td.by{color:var(--ink2);font-size:12px}
-  td.num{text-align:right;font-family:var(--mono);font-size:12px}
-  td.num.hi{font-weight:600;color:var(--front)}
-  td.num.mute{color:var(--ink3)}
-  .tg{display:inline-block;font-size:10px;padding:1px 6px;border:1px solid var(--line);border-radius:3px;margin-right:5px;white-space:nowrap;color:var(--ink3)}
-  .tg.o{color:var(--ink2)}
-  .tg.c{border-color:#BBD0C6;color:var(--front)}
-  .tg.f{background:var(--frontSoft);border-color:#BBD0C6;color:var(--front)}
-  .empty{padding:56px 20px;text-align:center;color:var(--ink3);font-size:13px}
-  .tfoot{padding:10px 14px;border-top:1px solid var(--line2);font-size:11.5px;color:var(--ink3)}
-  .tfoot b{color:var(--ink);font-weight:600}
-
-  #chartView{padding:14px 16px 10px;overflow-x:auto}
-  svg{display:block;width:100%;height:auto}
-  .grid{stroke:var(--line2);stroke-width:1}
-  .axis{stroke:#CDD0C6;stroke-width:1}
-  .tick{font-size:10.5px;fill:var(--ink3);font-family:var(--mono)}
-  .axttl{font-size:11.5px;fill:var(--ink2);font-weight:500}
-  .dot{cursor:pointer}
-  .lbl{font-size:11px;font-weight:500;pointer-events:none}
-  .lbl-s{font-size:11px;fill:var(--ink2);pointer-events:none}
-  .leader{stroke-width:1;stroke-dasharray:2 2;opacity:.45;pointer-events:none}
-  .legend{display:flex;gap:18px;flex-wrap:wrap;padding:12px 4px 4px;border-top:1px solid var(--line2);margin-top:8px}
-  .legend div{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--ink2)}
-  .sw{width:8px;height:8px;border-radius:50%;flex:none}
-  .swline{width:20px;height:0;border-top:2px solid var(--front);flex:none}
-
-  #pendingView{padding:56px 32px;text-align:center}
-  #pendingView .pt{font-size:14.5px;font-weight:600;margin-bottom:8px}
-  #pendingView .pd{font-size:13px;color:var(--ink2);max-width:560px;margin:0 auto;line-height:1.8}
-
-  .insights{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:26px;border-top:1px solid var(--line)}
-  .ins{padding:16px 20px 4px 0;border-right:1px solid var(--line2)}
-  .ins:last-child{border-right:0}
-  .ins .t{font-size:10.5px;color:var(--front);font-weight:600;letter-spacing:.08em;margin-bottom:8px;font-family:var(--mono)}
-  .ins .h{font-size:14.5px;font-weight:600;line-height:1.45;margin-bottom:6px}
-  .ins .d{font-size:12px;color:var(--ink2);line-height:1.75;overflow-wrap:anywhere}
-  .ins .d b{color:var(--ink);font-weight:500;font-family:var(--mono);font-size:11.5px}
-
-  .tip{
-    position:fixed;display:none;pointer-events:none;z-index:99;background:#202721;color:#F4F3EE;border-radius:4px;
-    padding:10px 12px;font-size:12px;line-height:1.6;box-shadow:0 6px 18px rgba(32,39,33,.16);
-    opacity:0;transition:opacity .1s;max-width:300px
-  }
-  .tip .tn{font-weight:600;font-size:12.5px;margin-bottom:2px}
-  .tip .tc{color:#9AA59C;font-size:11px;margin-bottom:6px}
-  .tip .tr{display:flex;justify-content:space-between;gap:18px}
-  .tip .tr span:first-child{color:#9AA59C}
-  .tip .tr span:last-child{font-family:var(--mono);font-weight:500}
-  .tip .tr.cur span{color:#BBD8C8}
-
-  footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--ink3);line-height:1.95;overflow-wrap:anywhere}
-  footer b{color:var(--ink2)}
-  footer a{color:var(--ink2);text-decoration:none;border-bottom:1px solid var(--line)}
-  footer a:hover{color:var(--front);border-color:var(--front)}
-  code{font-family:var(--mono);font-size:10.5px;background:#EDEBE4;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
-
-  @media (max-width:900px){
-    .insights{grid-template-columns:1fr}
-    .ins{border-right:0;border-bottom:1px solid var(--line2);padding:14px 0}
-    .ins:last-child{border-bottom:0}
-    h1{font-size:22px}
-    .wrap{padding:30px 16px 44px}
-    td.by,.hide-s{display:none}
-    .reset{margin-left:0}
-    .cnt{margin-left:0}
-    #chartView{padding:10px 6px 8px}
-    #chartView svg{width:860px;max-width:none}
-    .controls{padding:16px 0 2px}
-    .pmhint{width:100%}
-    footer{font-size:11px}
-  }
+@font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Maple Mono";src:url("assets/maple-bold.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+:root{
+  --paper:#F4F3EE; --surface:#FCFBF7; --ink:#202721; --muted:#697068;
+  --line:#D7D9D1; --accent:#235446; --danger:#A14D35; --accent-soft:#E4ECE7;
+  --sans:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --mono:"Maple Mono",ui-monospace,"SFMono-Regular",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.65}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1240px;margin:0 auto;padding:0 22px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/*  masthead  */
+.mast{border-bottom:1px solid var(--line);background:var(--paper)}
+.mast-in{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:18px 0 14px}
+.mast h1{margin:0;font-size:24px;font-weight:700;letter-spacing:.01em}
+.ver{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:1px 7px}
+.mast-nav{display:flex;gap:16px;margin-left:auto;overflow-x:auto;font-size:13px;white-space:nowrap}
+.mast-nav a{color:var(--muted);text-decoration:none}
+.mast-nav a:hover{color:var(--accent)}
+/*  lede：一行口径说明  */
+.lede{margin:16px 0 0;background:var(--accent-soft);border:1px solid var(--line);border-radius:6px;padding:10px 16px;font-size:13px;line-height:1.8;color:var(--ink)}
+.lede b{font-weight:600}
+/*  toolbar  */
+.toolbar{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar input{font:inherit;font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px 10px;width:190px;color:var(--ink)}
+.tbtn{font:inherit;font-size:12.5px;background:transparent;border:1px solid var(--line);border-radius:4px;padding:5px 11px;cursor:pointer;color:var(--muted)}
+.tbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pm-box{display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.pm-box .lbl{font-size:12px;color:var(--muted)}
+.pm-box button{font-family:var(--mono);font-size:11.5px;background:transparent;border:1px solid var(--line);border-radius:4px;padding:4px 8px;cursor:pointer;color:var(--muted)}
+.pm-box button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.stamp{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.pm-hint{font-size:12px;color:var(--muted);padding:8px 0 0;line-height:1.7}
+/*  chart sections  */
+section{padding:30px 0 6px}
+.sec-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sec-h h2{margin:0;font-size:19px;font-weight:700}
+.src-chip{font-family:var(--mono);font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 7px;background:var(--surface)}
+.sub{margin:6px 0 12px;font-size:13px;color:var(--muted);max-width:820px;line-height:1.75}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:20px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.sheet svg{width:100%;height:auto;display:block}
+.grid{stroke:var(--line);stroke-width:1;opacity:.55}
+.tick{font-family:var(--mono);font-size:10.5px;fill:var(--muted)}
+.axis{font-size:11.5px;fill:var(--muted)}
+.empty-t{font-size:13px;fill:var(--muted)}
+.dot{stroke:var(--surface);stroke-width:1.2;opacity:.62;cursor:pointer}
+.dot.front{opacity:1;stroke:var(--accent);stroke-width:2}
+.dot:hover,.dot:focus-visible{opacity:1;stroke:var(--ink);stroke-width:2}
+.front-solid{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
+.front-dash{fill:none;stroke:var(--accent);stroke-width:1.4;stroke-dasharray:4 5;opacity:.5}
+.flab{font-size:11px;fill:var(--ink);font-weight:500;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.tier-h{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.tier-h b{color:var(--accent);font-size:15px}
+.tier-h span{font-size:11.5px}
+.tier-list{list-style:none;margin:0;padding:0;max-height:430px;overflow-y:auto}
+.tier-list li{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.tgate{color:var(--muted);font-size:11.5px}
+.tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eff{font-style:normal;font-size:10.5px;color:var(--muted);margin-left:5px}
+.tval{color:var(--accent);font-size:13px}
+.note{font-size:12px;color:var(--muted);margin:8px 2px 0}
+.swipe-hint{display:none;font-size:12px;color:var(--muted);margin:10px 2px 0}
+@media (max-width:960px){.swipe-hint{display:block}}
+/*  table  */
+.ds-box{display:flex;gap:6px}
+.tbl-wrap{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+th.sorted{color:var(--accent);font-weight:700}
+th.r,td.r{text-align:right}
+td{padding:7px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tbody tr:hover{background:var(--accent-soft)}
+tbody tr:last-child td{border-bottom:none}
+.tag{font-size:10.5px;border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--muted);margin-right:4px}
+.tag.open{color:var(--accent);border-color:var(--accent)}
+/*  method  */
+.method p,.method li{font-size:13.5px;line-height:1.85;max-width:860px}
+.method h3{font-size:15px;margin:22px 0 6px}
+.method table{min-width:0;font-size:12.5px}
+.method td,.method th{white-space:normal;cursor:default}
+.method code{font-family:var(--mono);font-size:11.5px;background:var(--accent-soft);border-radius:3px;padding:1px 5px}
+footer{border-top:1px solid var(--line);margin-top:36px;padding:18px 0 30px;font-size:12px;color:var(--muted)}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+/*  tooltip  */
+#tip{position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 22px rgba(32,39,33,.12);padding:10px 12px;font-size:12px;max-width:280px;pointer-events:none}
+.tip-h{font-weight:700;font-size:13px}
+.tip-c{color:var(--muted);font-size:11.5px;margin-bottom:6px}
+#tip .tr{display:flex;justify-content:space-between;gap:14px;padding:2px 0}
+#tip .tr span:last-child{font-family:var(--mono);font-weight:500}
+@media (max-width:960px){
+  .sheet{grid-template-columns:1fr;overflow-x:auto}
+  .sheet svg{min-width:860px}
+  .tier-list{max-height:300px}
+  .pm-box{margin-left:0}
+  .mast-nav{margin-left:0;width:100%;scrollbar-width:thin}
+}
 </style>
 </head>
 <body>
+<header class="mast">
+  <div class="wrap mast-in">
+    <h1>模型斩杀线</h1><span class="ver num">v2.0.0</span>
+    <nav class="mast-nav">
+      <a href="#cost">成本斩杀线</a><a href="#price">评分斩杀线</a><a href="#time">时间斩杀线</a>
+      <a href="#ttft">首 Token</a><a href="#ttfat">首答案</a><a href="#table">明细表</a><a href="#method">这榜怎么看</a>
+      <a href="https://github.com/zhoujinq/model-cutline" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+
 <div class="wrap">
-
-  <div class="eyebrow" id="eyebrow">Artificial Analysis · 2026-11-04 快照</div>
-  <h1>模型斩杀线 <span style="font-size:12px;font-weight:500;color:var(--ink3);font-family:var(--mono);vertical-align:middle;letter-spacing:0">v1.1.0</span></h1>
-  <p class="lede">
-    横轴是模型有多强，纵轴是 <strong id="ledeMetric">首答案延迟</strong>。<b>斩杀线</b>是当前筛选下的帕累托前沿——
-    线外的点都能被线上某个模型「不弱于它、且这一项更好」地替代。
-    六个纵轴指标全部可切换，按体感优先级排列：首答案延迟 → 端到端 → 输出速度。
-  </p>
-
-  <div class="controls">
-    <div class="crow">
-      <span class="lbl">纵轴</span>
-      <div class="themes" id="themes"></div>
-    </div>
-    <div class="crow">
-      <div class="seg" id="viewSeg">
-        <button data-mode="chart" class="on">斩杀线</button>
-        <button data-mode="board">榜单</button>
-      </div>
-      <span class="sep"></span>
-      <label class="chk"><input type="checkbox" id="fCn"><span>国产模型</span></label>
-      <label class="chk"><input type="checkbox" id="fOpen"><span>开源权重</span></label>
-      <label class="chk"><input type="checkbox" id="fMerge"><span>合并档位</span></label>
-      <span class="sep"></span>
-      <div class="fld">
-        <span class="lb" id="xLb">AA 评分</span>
-        <button class="opbtn" id="opX" data-op="ge">≥</button>
-        <input class="num" type="number" id="valX" value="25" step="1">
-      </div>
-      <div class="fld">
-        <span class="lb" id="yLb">端到端耗时</span>
-        <button class="opbtn" id="opY" data-op="ge">≥</button>
-        <input class="num" type="number" id="valY" placeholder="不限" step="1">
-        <span class="unit" id="yUnit">s</span>
-      </div>
-      <button class="reset" id="btnReset">重置</button>
-    </div>
-    <div class="crow" id="pmRow" style="display:none">
-      <span class="lbl">价格口径</span>
-      <div class="pm show" id="pmBox">
-        <button data-pm="p80" class="on">本站 80:13:7</button>
-        <button data-pm="gen">综合 7:2:1</button>
-        <button data-pm="code">编程 97:2:1</button>
-        <button data-pm="sci">科研 1:3</button>
-        <button data-pm="qa">问答 3:1</button>
-      </div>
-      <span class="pmhint" id="pmHint"></span>
-    </div>
-    <div class="crow" id="countRow" style="justify-content:flex-end">
-      <span class="cnt">当前 <b id="cnt">–</b> / <span id="cntAll">–</span> 条 · 前沿 <b id="fcnt">–</b> 条</span>
-    </div>
-  </div>
-
-  <div class="card" id="chartView">
-    <svg id="chart" viewBox="0 0 1320 780" role="img" aria-label="模型强度与速度指标散点图"></svg>
-    <div class="legend" id="legend">
-      <div><span class="sw" style="background:#235446"></span>中国厂商</div>
-      <div><span class="sw" style="background:#7E9C8C"></span>海外开源</div>
-      <div><span class="sw" style="background:#BFC3BA"></span>海外闭源</div>
-      <div><span class="swline"></span>帕累托前沿（斩杀线）</div>
-      <div><span class="sw" style="background:#235446"></span>前沿上的模型</div>
-    </div>
-  </div>
-
-  <div class="card" id="boardView" style="display:none">
-    <div class="tscroll">
-      <table>
-        <thead><tr id="theadRow"></tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
-    <div class="empty" id="emptyMsg" style="display:none">当前筛选下没有模型，放宽条件试试。</div>
-    <div class="tfoot" id="boardFoot"></div>
-  </div>
-
-  <div class="card" id="pendingView" style="display:none">
-    <div class="pt" id="pendTitle"></div>
-    <div class="pd" id="pendDesc"></div>
-  </div>
-
-  <div class="insights" id="insights"></div>
-
-  <footer id="foot"></footer>
+  <p class="lede">只用第三方评测机构自己实测的成绩，<b>厂商自报分数不计</b>：智能、成本与速度来自 Artificial Analysis Intelligence Index <b>v5.0.2</b> 实测；AIHOT 评分按其口径各领域折算后加总（编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%，权重归 AIHOT）。<b>分差不到 3 分时，换一组评测可能换位。</b></p>
 </div>
 
-<div class="tip" id="tip"></div>
+<div class="toolbar">
+  <div class="wrap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <input id="q" type="search" placeholder="搜索模型或厂商" aria-label="搜索模型或厂商">
+    <button id="f-cn" class="tbtn" aria-pressed="false">国产</button>
+    <button id="f-open" class="tbtn" aria-pressed="false">开源</button>
+    <div class="pm-box" id="pm-box" role="group" aria-label="折算价口径">
+      <span class="lbl">折算价口径</span>
+      <button data-pm="p80" class="on">80:13:7</button>
+      <button data-pm="gen">7:2:1</button>
+      <button data-pm="code">97:2:1</button>
+      <button data-pm="sci">1:3</button>
+      <button data-pm="qa">3:1</button>
+    </div>
+    <span class="stamp" id="stamp"></span>
+  </div>
+</div>
+<div class="wrap"><p class="pm-hint" id="pm-hint"></p></div>
 
-<script>
-/* tip hardened */
-/* ============ 数据 ============ */
-const SNAP = '2026-11-04';
-const VERSION = 'v1.1.0';
-const AA = [{"n": "Gemini 4 Carbon", "e": "high", "c": "Google", "i": 60, "t": 85.22, "ttft": 150.4, "ttfat": 150.4, "e2e": 156.27, "tpt": 29.5, "ct": 7.7555, "cn": 0, "o": 0}, {"n": "Claude Opus 5.5", "e": "max with fallback", "c": "Anthropic", "i": 59.1, "t": 94.16, "ttft": 641.02, "ttfat": 641.02, "e2e": 646.33, "tpt": 25.8, "ct": 10.0364, "cn": 0, "o": 0}, {"n": "Gemini 4 Carbon", "e": "medium", "c": "Google", "i": 58.3, "t": 91.48, "ttft": 6.69, "ttfat": 6.69, "e2e": 12.15, "tpt": 24.5, "ct": 6.5858, "cn": 0, "o": 0}, {"n": "Claude Opus 5.5", "e": "xhigh with fallback", "c": "Anthropic", "i": 57.4, "t": 79.53, "ttft": 137.31, "ttfat": 137.31, "e2e": 143.59, "tpt": 16.1, "ct": 6.0472, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "e": "max", "c": "OpenAI", "i": 56.9, "t": 65.5, "ttft": 316.24, "ttfat": 316.24, "e2e": 323.87, "tpt": 18.2, "ct": 6.2447, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "e": "xhigh", "c": "OpenAI", "i": 55.3, "t": 55.31, "ttft": 207.97, "ttfat": 207.97, "e2e": 217.01, "tpt": 9.1, "ct": 3.6589, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "e": "high", "c": "OpenAI", "i": 54.8, "t": 55.27, "ttft": 118.09, "ttfat": 118.09, "e2e": 127.14, "tpt": 7.7, "ct": 3.2386, "cn": 0, "o": 0}, {"n": "GPT-6.1 Sol", "e": "max", "c": "OpenAI", "i": 54.6, "t": 73.12, "ttft": 307.83, "ttfat": 307.83, "e2e": 314.67, "tpt": 20.1, "ct": 1.2721, "cn": 0, "o": 0}, {"n": "Claude Sonnet 5.5", "e": "max with fallback", "c": "Anthropic", "i": 54.5, "t": 138.66, "ttft": 448.32, "ttfat": 448.32, "e2e": 451.92, "tpt": 30.6, "ct": 10.0206, "cn": 0, "o": 0}, {"n": "Gemini 4 Carbon", "e": "low", "c": "Google", "i": 54.2, "t": 98.64, "ttft": 5.99, "ttfat": 5.99, "e2e": 11.06, "tpt": null, "ct": 7.1866, "cn": 0, "o": 0}, {"n": "GPT-6.1 Sol", "e": "xhigh", "c": "OpenAI", "i": 52.5, "t": 69.12, "ttft": 140.48, "ttfat": 140.48, "e2e": 147.72, "tpt": 8.9, "ct": 0.764, "cn": 0, "o": 0}, {"n": "Claude Opus 5.5", "e": "high with fallback", "c": "Anthropic", "i": 51.8, "t": 77.46, "ttft": 40.89, "ttfat": 40.89, "e2e": 47.35, "tpt": 9.3, "ct": 3.4647, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "e": "medium", "c": "OpenAI", "i": 51.6, "t": 49.55, "ttft": 7.87, "ttfat": 7.87, "e2e": 17.96, "tpt": 5.9, "ct": 2.7324, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "max", "c": "OpenAI", "i": 51.3, "t": 108.2, "ttft": 295.64, "ttfat": 295.64, "e2e": 300.26, "tpt": 12.7, "ct": 0.9611, "cn": 0, "o": 0}, {"n": "Gemini 4 Argon", "e": "high", "c": "Google", "i": 50.4, "t": 81.92, "ttft": 44.96, "ttfat": 44.96, "e2e": 51.06, "tpt": 34.0, "ct": 7.6827, "cn": 0, "o": 0}, {"n": "GPT-6.1 Sol", "e": "high", "c": "OpenAI", "i": 50.3, "t": 63.12, "ttft": 82.88, "ttfat": 82.88, "e2e": 90.8, "tpt": 6.5, "ct": 0.591, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "e": "xhigh with fallback", "c": "Anthropic", "i": 50, "t": 60.95, "ttft": 86.81, "ttfat": 86.81, "e2e": 95.02, "tpt": 19.3, "ct": 10.8475, "cn": 0, "o": 0}, {"n": "Claude Sonnet 5.5", "e": "xhigh with fallback", "c": "Anthropic", "i": 49.9, "t": 104, "ttft": 36.52, "ttfat": 36.52, "e2e": 41.33, "tpt": 13.8, "ct": 4.092, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "e": "max with fallback", "c": "Anthropic", "i": 49.2, "t": 69.59, "ttft": 265.4, "ttfat": 265.4, "e2e": 272.58, "tpt": 22.4, "ct": 12.994, "cn": 0, "o": 0}, {"n": "Claude Opus 5.5", "e": "medium with fallback", "c": "Anthropic", "i": 48.2, "t": 75.98, "ttft": 22.82, "ttfat": 22.82, "e2e": 29.41, "tpt": 6.7, "ct": 2.4511, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "e": "high with fallback", "c": "Anthropic", "i": 47.2, "t": 54.73, "ttft": 19.37, "ttfat": 19.37, "e2e": 28.51, "tpt": 12.8, "ct": 7.54, "cn": 0, "o": 0}, {"n": "Kimi K3.1 Pro", "e": "", "c": "Kimi", "i": 46.5, "t": 30.3, "ttft": 3.22, "ttfat": 69.24, "e2e": 85.74, "tpt": 37.5, "ct": 3.6812, "cn": 1, "o": 0}, {"n": "GPT-6.1 Sol", "e": "medium", "c": "OpenAI", "i": 46.3, "t": 54.33, "ttft": 8.9, "ttfat": 8.9, "e2e": 18.11, "tpt": 3.8, "ct": 0.3594, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "xhigh", "c": "OpenAI", "i": 45.3, "t": 101.69, "ttft": 65.67, "ttfat": 65.67, "e2e": 70.59, "tpt": 5.8, "ct": 0.4007, "cn": 0, "o": 0}, {"n": "Muse Wonder", "e": "max", "c": "Meta", "i": 43.6, "t": 170.79, "ttft": 34.69, "ttfat": 46.4, "e2e": 49.32, "tpt": 11.8, "ct": 6.952, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "e": "low", "c": "OpenAI", "i": 43.3, "t": 48.58, "ttft": 2.59, "ttfat": 2.59, "e2e": 12.88, "tpt": 3.1, "ct": 1.4237, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "e": "medium with fallback", "c": "Anthropic", "i": 43.2, "t": 52.7, "ttft": 15.34, "ttfat": 15.34, "e2e": 24.83, "tpt": 9.7, "ct": 5.5643, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "high", "c": "OpenAI", "i": 42.4, "t": 90.1, "ttft": 19.19, "ttfat": 19.19, "e2e": 24.74, "tpt": 3.7, "ct": 0.2593, "cn": 0, "o": 0}, {"n": "Claude Sonnet 5.5", "e": "high with fallback", "c": "Anthropic", "i": 41.5, "t": 99.71, "ttft": 12.83, "ttfat": 12.83, "e2e": 17.84, "tpt": 7.0, "ct": 1.6361, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "e": "low with fallback", "c": "Anthropic", "i": 38.7, "t": 51.15, "ttft": 2.8, "ttfat": 2.8, "e2e": 12.57, "tpt": 7.6, "ct": 4.4711, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "medium", "c": "OpenAI", "i": 38.2, "t": 88.39, "ttft": 3.92, "ttfat": 3.92, "e2e": 9.58, "tpt": 2.5, "ct": 0.1688, "cn": 0, "o": 0}, {"n": "Claude Haiku 5.5", "e": "max", "c": "Anthropic", "i": 36.5, "t": 232.57, "ttft": 283.27, "ttfat": 283.27, "e2e": 285.42, "tpt": 14.7, "ct": 0.411, "cn": 0, "o": 0}, {"n": "Grok 4.7", "e": "xhigh", "c": "SpaceXAI", "i": 35.5, "t": 73.99, "ttft": 106.05, "ttfat": 106.05, "e2e": 112.81, "tpt": 24.2, "ct": 7.7715, "cn": 0, "o": 0}, {"n": "Grok 4.7", "e": "high", "c": "SpaceXAI", "i": 35.2, "t": 70.35, "ttft": 58.68, "ttfat": 58.68, "e2e": 65.79, "tpt": 21.0, "ct": 6.1836, "cn": 0, "o": 0}, {"n": "GPT-6.1 Sol", "e": "low", "c": "OpenAI", "i": 34.8, "t": 59.23, "ttft": 2.52, "ttfat": 2.52, "e2e": 10.96, "tpt": 1.7, "ct": 0.1615, "cn": 0, "o": 0}, {"n": "Claude Opus 5.5", "e": "low with fallback", "c": "Anthropic", "i": 34.8, "t": 75.05, "ttft": 10.97, "ttfat": 10.97, "e2e": 17.64, "tpt": 3.0, "ct": 0.9755, "cn": 0, "o": 0}, {"n": "Claude Haiku 5.5", "e": "xhigh", "c": "Anthropic", "i": 34.6, "t": 180.79, "ttft": 65.05, "ttfat": 65.05, "e2e": 67.82, "tpt": 9.5, "ct": 0.2484, "cn": 0, "o": 0}, {"n": "Qwen3.8 Max (0902)", "e": "", "c": "Alibaba", "i": 33.7, "t": 37.15, "ttft": 3.13, "ttfat": 56.97, "e2e": 70.43, "tpt": 62.4, "ct": 10.0239, "cn": 1, "o": 1}, {"n": "DeepSeek V4.1 Flash 1017", "e": "max", "c": "DeepSeek", "i": 32.6, "t": 163.65, "ttft": 1.3, "ttfat": 13.52, "e2e": 16.57, "tpt": 13.7, "ct": 0.6021, "cn": 1, "o": 1}, {"n": "GLM-5.3", "e": "max", "c": "Z AI", "i": 31.7, "t": 84, "ttft": 1.59, "ttfat": 25.4, "e2e": 31.35, "tpt": 29.0, "ct": 5.0093, "cn": 1, "o": 1}, {"n": "Grok 4.7", "e": "low", "c": "SpaceXAI", "i": 31.1, "t": 59.65, "ttft": 7.33, "ttfat": 7.33, "e2e": 15.71, "tpt": 9.9, "ct": 2.9222, "cn": 0, "o": 0}, {"n": "Gemini 3.8 Flash", "e": "high", "c": "Google", "i": 30.8, "t": 127.34, "ttft": 27.2, "ttfat": 27.2, "e2e": 31.13, "tpt": 14.5, "ct": 7.766, "cn": 0, "o": 0}, {"n": "Claude Sonnet 5.5", "e": "medium with fallback", "c": "Anthropic", "i": 30.8, "t": 91.28, "ttft": 1.4, "ttfat": 1.4, "e2e": 6.88, "tpt": 3.7, "ct": 0.7807, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "non-reasoning", "c": "OpenAI", "i": 30.5, "t": 84.63, "ttft": 0.98, "ttfat": 0.98, "e2e": 6.89, "tpt": 2.2, "ct": 0.2259, "cn": 0, "o": 0}, {"n": "Gemini 3.8 Flash", "e": "medium", "c": "Google", "i": 30.8, "t": 127.34, "ttft": 27.2, "ttfat": 27.2, "e2e": 31.13, "tpt": null, "ct": 7.766, "cn": 0, "o": 0}, {"n": "MiMo-V2.6-Pro", "e": "", "c": "Xiaomi", "i": 29.9, "t": 41.08, "ttft": 3.36, "ttfat": 52.04, "e2e": 64.22, "tpt": 47.4, "ct": 0.2572, "cn": 1, "o": 1}, {"n": "Claude Haiku 5.5", "e": "high", "c": "Anthropic", "i": 29.9, "t": 171.62, "ttft": 31.14, "ttfat": 31.14, "e2e": 34.05, "tpt": 6.8, "ct": 0.1586, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "e": "low", "c": "OpenAI", "i": 29.4, "t": 88.87, "ttft": 1.47, "ttfat": 1.47, "e2e": 7.09, "tpt": 1.0, "ct": 0.0713, "cn": 0, "o": 0}, {"n": "MiniMax-M3.1-Flash", "e": "", "c": "MiniMax", "i": 29.1, "t": 132.75, "ttft": 1, "ttfat": 16.06, "e2e": 19.83, "tpt": 21.2, "ct": 0.491, "cn": 1, "o": 1}, {"n": "DeepSeek V4.1 Flash 1017", "e": "high", "c": "DeepSeek", "i": 28.6, "t": 184.17, "ttft": 1.02, "ttfat": 11.88, "e2e": 14.6, "tpt": 10.4, "ct": 0.4562, "cn": 1, "o": 1}, {"n": "Step 5 Preview", "e": "", "c": "StepFun", "i": 28.5, "t": 141.2, "ttft": 0.92, "ttfat": 15.08, "e2e": 18.63, "tpt": 14.3, "ct": 2.3453, "cn": 1, "o": 1}, {"n": "GPT-6 Luna", "e": "max", "c": "OpenAI", "i": 27.9, "t": 112.44, "ttft": 128.88, "ttfat": 128.88, "e2e": 133.33, "tpt": 12.2, "ct": 0.152, "cn": 0, "o": 0}, {"n": "GLM-5.3-Flash", "e": "", "c": "Z AI", "i": 27.8, "t": 67.9, "ttft": 1.55, "ttfat": 31, "e2e": 38.37, "tpt": 37.8, "ct": 0.5833, "cn": 1, "o": 1}, {"n": "MiMo-V2.6-Flash", "e": "", "c": "Xiaomi", "i": 26.7, "t": 32.42, "ttft": 3.05, "ttfat": 64.75, "e2e": 80.17, "tpt": 63.1, "ct": 0.1285, "cn": 1, "o": 1}, {"n": "Mistral Large 4", "e": "high", "c": "Mistral", "i": 25.3, "t": 101.04, "ttft": 1.99, "ttfat": 21.78, "e2e": 26.73, "tpt": null, "ct": 4.2089, "cn": 0, "o": 1}, {"n": "Claude Sonnet 5.5", "e": "low with fallback", "c": "Anthropic", "i": 25.6, "t": 96.27, "ttft": 1.26, "ttfat": 1.26, "e2e": 6.45, "tpt": 2.5, "ct": 0.5113, "cn": 0, "o": 0}, {"n": "Muse Spark Open", "e": "xhigh", "c": "Meta", "i": 24.9, "t": 172.79, "ttft": 0.81, "ttfat": 12.39, "e2e": 15.28, "tpt": 7.7, "ct": 2.0177, "cn": 0, "o": 1}, {"n": "Claude Haiku 5.5", "e": "medium", "c": "Anthropic", "i": 24.6, "t": 156.6, "ttft": 14.14, "ttfat": 14.14, "e2e": 17.33, "tpt": 3.9, "ct": 0.0918, "cn": 0, "o": 0}, {"n": "GPT-6 Luna", "e": "xhigh", "c": "OpenAI", "i": 23.5, "t": 126.87, "ttft": 33.7, "ttfat": 33.7, "e2e": 37.64, "tpt": 7.6, "ct": 0.1041, "cn": 0, "o": 0}, {"n": "Mistral Large 4", "e": "medium", "c": "Mistral", "i": 25.3, "t": 101.04, "ttft": 1.99, "ttfat": 21.78, "e2e": 26.73, "tpt": null, "ct": 4.2089, "cn": 0, "o": 1}, {"n": "GLM-5.3", "e": "low", "c": "Z AI", "i": 23.1, "t": 80.5, "ttft": 1.72, "ttfat": 26.56, "e2e": 32.77, "tpt": 14.1, "ct": 1.5749, "cn": 1, "o": 1}, {"n": "DeepSeek V4 Pro 0813", "e": "max", "c": "DeepSeek", "i": 23.1, "t": 81.48, "ttft": 1.68, "ttfat": 26.22, "e2e": 32.36, "tpt": 19.8, "ct": 1.7691, "cn": 1, "o": 1}, {"n": "GPT-6 Luna", "e": "high", "c": "OpenAI", "i": 21.4, "t": 114.97, "ttft": 21.3, "ttfat": 21.3, "e2e": 25.65, "tpt": 5.6, "ct": 0.0729, "cn": 0, "o": 0}, {"n": "Qwen3.8 27B", "e": "xhigh", "c": "Alibaba", "i": 20.1, "t": 41.41, "ttft": 3.89, "ttfat": 52.19, "e2e": 64.27, "tpt": 38.1, "ct": 3.5295, "cn": 1, "o": 1}, {"n": "MiniMax-M3", "e": "", "c": "MiniMax", "i": 18.9, "t": 96.86, "ttft": 0.84, "ttfat": 21.49, "e2e": 26.65, "tpt": 13.1, "ct": 1.2851, "cn": 1, "o": 1}, {"n": "Claude Haiku 5.5", "e": "low", "c": "Anthropic", "i": 18.6, "t": 151.91, "ttft": 8.96, "ttfat": 8.96, "e2e": 12.25, "tpt": 2.1, "ct": 0.0438, "cn": 0, "o": 0}, {"n": "DeepSeek V4.1 Flash 1017", "e": "non-reasoning", "c": "DeepSeek", "i": 18.5, "t": 167.65, "ttft": 1.24, "ttfat": 1.24, "e2e": 4.22, "tpt": 7.1, "ct": 0.4254, "cn": 1, "o": 1}, {"n": "GPT-6 Luna", "e": "medium", "c": "OpenAI", "i": 9.4, "t": 110.39, "ttft": 0.85, "ttfat": 0.85, "e2e": 5.38, "tpt": null, "ct": 0.0714, "cn": 0, "o": 0}, {"n": "K2 Horizon 375B A23B", "e": "", "c": "Institute of Foundation Models", "i": 17.8, "t": 116.95, "ttft": 2.51, "ttfat": 19.61, "e2e": 23.88, "tpt": 5.6, "ct": 0, "cn": 0, "o": 1}, {"n": "Beam 1.0", "e": "", "c": "Reflection", "i": 17.7, "t": 347.87, "ttft": 0.74, "ttfat": 6.49, "e2e": 7.92, "tpt": 2.0, "ct": 0.2844, "cn": 0, "o": 1}, {"n": "Qwen3.8 27B", "e": "medium", "c": "Alibaba", "i": 17.5, "t": 46.9, "ttft": 3.87, "ttfat": 46.52, "e2e": 57.18, "tpt": 27.4, "ct": 2.16, "cn": 1, "o": 1}, {"n": "Qwen3.8 27B", "e": "low", "c": "Alibaba", "i": 15.7, "t": 45.72, "ttft": 3.98, "ttfat": 47.73, "e2e": 58.66, "tpt": 25.9, "ct": 1.9059, "cn": 1, "o": 1}, {"n": "Nemotron 3.5 Super VL", "e": "", "c": "NVIDIA", "i": 13.6, "t": 425.77, "ttft": 0.72, "ttfat": 5.41, "e2e": 6.59, "tpt": 4.0, "ct": 0.5382, "cn": 0, "o": 1}, {"n": "Inkling Small", "e": "", "c": "Thinking Machines", "i": 12.9, "t": 227.03, "ttft": 1.71, "ttfat": 10.52, "e2e": 12.72, "tpt": 3.7, "ct": 0.2032, "cn": 0, "o": 1}, {"n": "Inkling", "e": "xhigh", "c": "Thinking Machines", "i": 12.5, "t": 199.82, "ttft": 1.84, "ttfat": 11.85, "e2e": 14.35, "tpt": 7.5, "ct": 1.352, "cn": 0, "o": 1}, {"n": "Nemotron 3 Ultra", "e": "", "c": "NVIDIA", "i": 11.8, "t": 161.12, "ttft": 1.24, "ttfat": 15.36, "e2e": 18.46, "tpt": 6.3, "ct": 2.2257, "cn": 0, "o": 1}, {"n": "Gemini 3.5 Flash-Lite", "e": "", "c": "Google", "i": 11.7, "t": 391.82, "ttft": 6.82, "ttfat": 6.82, "e2e": 8.1, "tpt": 1.6, "ct": 0.6929, "cn": 0, "o": 0}, {"n": "Qwen3.8 27B", "e": "non-reasoning", "c": "Alibaba", "i": 10, "t": 44.95, "ttft": 3.95, "ttfat": 3.95, "e2e": 15.08, "tpt": 16.9, "ct": 3.7729, "cn": 1, "o": 1}, {"n": "GPT-6 Luna", "e": "low", "c": "OpenAI", "i": 9.7, "t": 115.32, "ttft": 2.6, "ttfat": 2.6, "e2e": 6.93, "tpt": 0.6, "ct": 0.0051, "cn": 0, "o": 0}, {"n": "GPT-6 Luna", "e": "non-reasoning", "c": "OpenAI", "i": 9.4, "t": 110.39, "ttft": 0.85, "ttfat": 0.85, "e2e": 5.38, "tpt": 1.8, "ct": 0.0714, "cn": 0, "o": 0}, {"n": "Muse Glimmer", "e": "high", "c": "Meta", "i": 6.3, "t": 120.28, "ttft": 1.19, "ttfat": 17.82, "e2e": 21.98, "tpt": 4.6, "ct": 0.161, "cn": 0, "o": 0}, {"n": "Command A+", "e": "", "c": "Cohere", "i": 6.2, "t": 195.2, "ttft": 0.45, "ttfat": 10.7, "e2e": 13.26, "tpt": 3.9, "ct": 0, "cn": 0, "o": 0}, {"n": "Nemotron 3.5 Lightning", "e": "", "c": "NVIDIA", "i": 5.5, "t": 299.59, "ttft": 0.59, "ttfat": 7.26, "e2e": 8.93, "tpt": 4.3, "ct": 0.2898, "cn": 0, "o": 1}, {"n": "Granite 4.2 8B", "e": "", "c": "IBM", "i": 5.1, "t": 60.82, "ttft": 0.78, "ttfat": 33.66, "e2e": 41.88, "tpt": 15.7, "ct": 0.0405, "cn": 0, "o": 1}, {"n": "Mistral Small 4", "e": "", "c": "Mistral", "i": 4.0, "t": 148.86, "ttft": 0.98, "ttfat": 0.98, "e2e": 4.34, "tpt": 1.7, "ct": 0.04, "cn": 0, "o": 1}];
-const AI = [{"n": "Claude Opus 5.5", "c": "Anthropic", "sc": 73.9, "inp": 26.69, "out": 133.45, "cache": 1.33, "cov": 55, "cn": 0, "o": 0}, {"n": "Claude Fable 5.1", "c": "Anthropic", "sc": 72.2, "inp": 66.72, "out": 333.62, "cache": 1.67, "cov": 48, "cn": 0, "o": 0}, {"n": "GPT-6 Astra", "c": "OpenAI", "sc": 71.6, "inp": 66.72, "out": 333.62, "cache": 6.67, "cov": 55, "cn": 0, "o": 0}, {"n": "Gemini 4 Argon", "c": "Google", "sc": 71.5, "inp": 26.69, "out": 133.45, "cache": 1.33, "cov": 50, "cn": 0, "o": 0}, {"n": "Claude Sonnet 5.5", "c": "Anthropic", "sc": 71.4, "inp": 13.34, "out": 66.72, "cache": 0.67, "cov": 55, "cn": 0, "o": 0}, {"n": "GPT-6.1 Sol", "c": "OpenAI", "sc": 69.9, "inp": 13.34, "out": 66.72, "cache": 0.67, "cov": 54, "cn": 0, "o": 0}, {"n": "Claude Opus 5", "c": "Anthropic", "sc": 69.2, "inp": 33.36, "out": 166.81, "cache": 3.34, "cov": 42, "cn": 0, "o": 0}, {"n": "GPT-6.1 Terra", "c": "OpenAI", "sc": 68.9, "inp": 6.67, "out": 33.36, "cache": 0.33, "cov": 28, "cn": 0, "o": 0}, {"n": "Kimi K3.1 Pro", "c": "Moonshot AI", "sc": 68.9, "inp": 13.0, "out": 68.0, "cache": 1.3, "cov": 33, "cn": 1, "o": 0}, {"n": "Claude Fable 5", "c": "Anthropic", "sc": 68.8, "inp": 66.72, "out": 333.62, "cache": 6.67, "cov": 36, "cn": 0, "o": 0}, {"n": "Muse Wonder", "c": "Meta", "sc": 67.3, "inp": 26.69, "out": 133.45, "cache": 1.33, "cov": 40, "cn": 0, "o": 0}, {"n": "GPT-5.6 Sol", "c": "OpenAI", "sc": 66.2, "inp": 33.36, "out": 200.17, "cache": 3.34, "cov": 41, "cn": 0, "o": 0}, {"n": "DeepSeek V4.1 Flash 1017", "c": "DeepSeek", "sc": 65.5, "inp": 1.0, "out": 4.0, "cache": 0.02, "cov": 37, "cn": 1, "o": 1}, {"n": "GPT-6 Sol", "c": "OpenAI", "sc": 65.5, "inp": 13.34, "out": 66.72, "cache": 1.33, "cov": 44, "cn": 0, "o": 0}, {"n": "Muse Spark 1.3", "c": "Meta", "sc": 64.0, "inp": 8.34, "out": 28.36, "cache": 1.0, "cov": 39, "cn": 0, "o": 0}, {"n": "Gemini 3.8 Flash", "c": "Google", "sc": 63.4, "inp": 10.01, "out": 50.04, "cache": 1.0, "cov": 53, "cn": 0, "o": 0}, {"n": "Qwen3.8 Max 0902", "c": "Alibaba", "sc": 62.9, "inp": 12.0, "out": 36.0, "cache": 1.5, "cov": 30, "cn": 1, "o": 0}, {"n": "GLM-5.3", "c": "Z.ai", "sc": 62.7, "inp": 8.0, "out": 28.0, "cache": 2.0, "cov": 51, "cn": 1, "o": 1}, {"n": "Kimi K3", "c": "Moonshot AI", "sc": 62.7, "inp": 20.0, "out": 100.0, "cache": 2.0, "cov": 52, "cn": 1, "o": 1}, {"n": "GPT-5.5", "c": "OpenAI", "sc": 62.7, "inp": 33.36, "out": 200.17, "cache": 3.34, "cov": 31, "cn": 0, "o": 0}, {"n": "Gemini 3.7 Flash", "c": "Google", "sc": 62.6, "inp": 10.01, "out": 50.04, "cache": 1.0, "cov": 36, "cn": 0, "o": 0}, {"n": "Grok 4.7", "c": "xAI", "sc": 62.6, "inp": 13.34, "out": 40.03, "cache": 3.34, "cov": 53, "cn": 0, "o": 0}, {"n": "MiMo-V2.6-Pro", "c": "Xiaomi", "sc": 62.3, "inp": 3.0, "out": 6.0, "cache": 0.025, "cov": 35, "cn": 1, "o": 1}, {"n": "Claude Opus 4.8", "c": "Anthropic", "sc": 62.3, "inp": 33.36, "out": 166.81, "cache": 3.34, "cov": 35, "cn": 0, "o": 0}, {"n": "Claude Haiku 5.5", "c": "Anthropic", "sc": 62.1, "inp": 0.67, "out": 3.34, "cache": 0.0667, "cov": 51, "cn": 0, "o": 0}, {"n": "Grok 4.6", "c": "xAI", "sc": 61.9, "inp": 13.34, "out": 40.03, "cache": 3.34, "cov": 43, "cn": 0, "o": 0}, {"n": "Qwen3.8 Max", "c": "Alibaba", "sc": 61.9, "inp": 12.0, "out": 36.0, "cache": 1.5, "cov": 40, "cn": 1, "o": 0}, {"n": "DeepSeek V4.1 Flash", "c": "DeepSeek", "sc": 61.8, "inp": 1.0, "out": 4.0, "cache": 0.02, "cov": 44, "cn": 1, "o": 1}, {"n": "GPT-5.6 Terra", "c": "OpenAI", "sc": 61.6, "inp": 13.34, "out": 80.07, "cache": 1.33, "cov": 39, "cn": 0, "o": 0}, {"n": "Claude Opus 4.7", "c": "Anthropic", "sc": 60.8, "inp": 33.36, "out": 166.81, "cache": 3.34, "cov": 27, "cn": 0, "o": 0}];
-const N_CFG = AA.length;
-const N_MODEL = new Set(AA.map(d=>d.n)).size;
-const N_AI = AI.length;
-const TPT_N = AA.filter(d => d.tpt != null).length;
+<main class="wrap">
+  <p class="swipe-hint">手机上图表可左右横滑看全；每张图下方的清单列全斩杀线上的模型。</p>
+  <section id="cost">
+    <div class="sec-h"><h2>智能 × 每任务成本</h2><span class="src-chip">AA v5.0.2 实测</span></div>
+    <p class="sub">AA 实测跑完智能指数全部任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。</p>
+    <div class="sheet"><svg id="svg-cost" role="img" aria-label="智能指数与每任务成本散点及帕累托斩杀线"></svg><aside id="tiers-cost"></aside></div>
+    <p class="note" id="note-cost"></p>
+  </section>
+  <section id="price">
+    <div class="sec-h"><h2>AIHOT 评分 × 折算价</h2><span class="src-chip">AIHOT 综合榜</span></div>
+    <p class="sub">评分来自 AIHOT 综合榜；价格按上方所选口径折算，不是实测账单。阶梯线右下方＝同分更贵。</p>
+    <div class="sheet"><svg id="svg-price" role="img" aria-label="AIHOT 评分与折算价散点及帕累托斩杀线"></svg><aside id="tiers-price"></aside></div>
+    <p class="note" id="note-price"></p>
+  </section>
+  <section id="time">
+    <div class="sec-h"><h2>智能 × 每任务时间</h2><span class="src-chip">AA 榜单页实测</span></div>
+    <p class="sub">看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测，覆盖数见说明区。</p>
+    <div class="sheet"><svg id="svg-time" role="img" aria-label="智能指数与每任务时间散点及帕累托斩杀线"></svg><aside id="tiers-time"></aside></div>
+    <p class="note" id="note-time"></p>
+  </section>
+  <section id="ttft">
+    <div class="sec-h"><h2>智能 × 首 Token 延迟</h2><span class="src-chip">AA API 中位数</span></div>
+    <p class="sub">发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。</p>
+    <div class="sheet"><svg id="svg-ttft" role="img" aria-label="智能指数与首 Token 延迟散点及帕累托斩杀线"></svg><aside id="tiers-ttft"></aside></div>
+    <p class="note" id="note-ttft"></p>
+  </section>
+  <section id="ttfat">
+    <div class="sec-h"><h2>智能 × 首答案延迟</h2><span class="src-chip">AA API 中位数</span></div>
+    <p class="sub">推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。</p>
+    <div class="sheet"><svg id="svg-ttfat" role="img" aria-label="智能指数与首答案延迟散点及帕累托斩杀线"></svg><aside id="tiers-ttfat"></aside></div>
+    <p class="note" id="note-ttfat"></p>
+  </section>
 
-/* ============ 主题 ============ */
-const THEMES = {
-  ttfat: { key:'ttfat', name:'首答案延迟', abbr:'TTFAT', unit:'s', src:'aa', field:'ttfat', better:'low', log:true,
-    desc:'从发请求到看见第一个正文 token（已剥掉思考阶段）——决定「用户多久看到字」。' },
-  e2e: { key:'e2e', name:'端到端耗时', abbr:'E2E', unit:'s', src:'aa', field:'e2e', better:'low', log:true,
-    desc:'输入处理 + 思考 + 生成 500 token 的总时长——决定「一问一答等多久」。' },
-  t: { key:'t', name:'输出速度', abbr:'tok/s', unit:'tok/s', src:'aa', field:'t', better:'high', log:true,
-    desc:'首 token 之后每秒吐多少 token。纯生成吞吐，不含输入与思考。' },
-  ttft: { key:'ttft', name:'首字延迟', abbr:'TTFT', unit:'s', src:'aa', field:'ttft', better:'low', log:true,
-    desc:'从发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。' },
-  tpt: { key:'tpt', name:'任务耗时', abbr:'Time/Task', unit:'min', src:'aa', field:'tpt', better:'low', log:true,
-    desc:'AA Intelligence Index 的每任务折算耗时（分钟），最贴近「做完一件事要多久」。' + SNAP + ' 榜单改版后公开，少数配置无值，不入图。' },
-  aihot: { key:'aihot', name:'AIHOT 折合价', abbr:'AIHOT', unit:'¥/1M', src:'aihot', field:'price', better:'low', log:true,
-    desc:'AIHOT 模型评分 × API 折合价——同样强，谁更便宜。' }
+  <section id="table">
+    <div class="sec-h"><h2>明细表</h2>
+      <div class="ds-box" id="ds-box" role="group" aria-label="数据集">
+        <button data-ds="aa" class="tbtn on">AA 配置</button>
+        <button data-ds="aihot" class="tbtn">AIHOT 模型</button>
+      </div>
+    </div>
+    <p class="note" id="tbl-note"></p>
+    <div class="tbl-wrap"><table id="tbl"></table></div>
+  </section>
+
+  <section id="method" class="method">
+    <div class="sec-h"><h2>这榜怎么看</h2></div>
+    <h3>成绩从哪来</h3>
+    <ul>
+      <li><b>AA 智能指数 / 每任务成本 / 延迟 / 输出速度</b>：Artificial Analysis Intelligence Index v<span id="m-version"></span>，第三方统一实测，厂商自报不计。每任务成本＝跑完整套指数任务的加权平均美元成本；TTFT/TTFAT/输出速度取 API 实测中位数。收录 <span class="num" id="m-universe"></span> 条有分配置（<span class="num" id="m-models"></span> 个模型，推理档分开比）。</li>
+      <li><b>每任务时间</b>：AA 榜单页公开的实测分钟数，仅 <span class="num" id="m-tpt"></span> 条配置有值；没有值的配置不入时间图，也不排在前面。</li>
+      <li><b>AIHOT 评分</b>：卡兹克 AIHOT 综合榜，只计第三方机构实测，各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（权重与折算归 AIHOT）。50 分为参照模型平均，每 15 分约一个标准差。本快照 <span class="num" id="m-aihot"></span> 个模型。</li>
+    </ul>
+    <h3>折算价怎么算</h3>
+    <p>默认 <code>(80×缓存命中 + 13×输入 + 7×输出) ÷ 100</code>，单位 ¥/百万 Token，价格取 AIHOT 榜同日人民币价。80:13:7 是本站自定义折中口径：由 AIHOT 综合 7:2:1 与编程 97:2:1 折中，按非程序员日常办公 / 轻 Agent 混合使用假设；<b>不是实测账单，也不是 AIHOT 官方比例</b>。可切换四套原始口径对比：</p>
+    <table>
+      <thead><tr><th>口径</th><th>缓存 : 输入 : 输出</th><th>适用假设</th></tr></thead>
+      <tbody>
+        <tr><td>本站（默认）</td><td class="num">80 : 13 : 7</td><td>日常办公 / 轻 Agent 混合</td></tr>
+        <tr><td>综合</td><td class="num">7 : 2 : 1</td><td>AIHOT 综合 / 专业办公日常用量</td></tr>
+        <tr><td>编程</td><td class="num">97 : 2 : 1</td><td>Agent 连续写代码，几乎全命中缓存</td></tr>
+        <tr><td>科研</td><td class="num">0 : 1 : 3</td><td>难题思考算输出，不计缓存</td></tr>
+        <tr><td>知识问答</td><td class="num">0 : 3 : 1</td><td>问答 / 创作，不计缓存</td></tr>
+      </tbody>
+    </table>
+    <h3>斩杀线怎么读</h3>
+    <ul>
+      <li>每张图＝按纵轴取前 30 个配置 ∪ 全量数据的帕累托前沿；散点颜色＝厂商色，绿环＝前沿上的配置。</li>
+      <li>阶梯线横着向右、竖着向下（或向上）：线上每个拐点就是「这一档预算 / 这一档智能」能买到的最优配置，右侧清单直接把它们列出来。</li>
+      <li>线外＝被支配：同等预算有更高评分，或同等评分有更低价格 / 更短时间。被支配不代表模型差，只代表在这两个维度上不划算。</li>
+      <li>分差不到 3 分时，换一组评测可能换位；别把名次当精确真理。</li>
+    </ul>
+    <h3>数据与复现</h3>
+    <p>原始响应 gzip 存于 <code>src/data/raw/&lt;快照&gt;/</code>，合并快照 <code>src/data/latest.json</code>。三步复现：<code>AA_API_KEY=… python src/fetch_v2.py</code> → <code>python src/build_data_v2.py</code> → <code>python src/build_site_v2.py</code>。测试：<code>node --test src/core.test.mjs</code> 与 <code>python -m unittest test_pipeline_v2</code>（在 src 目录下）。解析闸门：任何一路解析过少立即报错，不静默空榜。</p>
+    <h3>v2.0.0 更新</h3>
+    <ul>
+      <li>数据升级到 AA Intelligence Index v5.0.2（2026-11-28 快照），收录宇宙扩到 API 全量有分配置。</li>
+      <li>五张图固定呈现：成本 / 评分 / 时间三条主斩杀线 + TTFT / TTFAT 两附图；每图附「斩杀线上」模型清单。</li>
+      <li>重写解析与合并管道并加闸门与单元测试；修复 v1 的空值置前、帕累托并列漏算、JSON 注入与转义问题。</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><b id="foot-ver" class="num"></b> · 模型斩杀线</span>
+    <a href="https://zhoujinq.github.io/model-cutline/">项目预览</a>
+    <a href="https://zhoujinq.github.io/model-cutline/#method">项目介绍</a>
+    <a href="https://github.com/zhoujinq/model-cutline">代码仓库</a>
+    <a href="https://zhoujinq.github.io/">个人主页</a>
+    <span>数据版权归 Artificial Analysis 与 AIHOT；本站只做可视化与口径折算。</span>
+  </div>
+</footer>
+<div id="tip" hidden></div>
+<script>window.__DATA__ = {"meta":{"fetched_at":"20261128T025722Z","sources":{"aa_api":{"url":"https://artificialanalysis.ai/api/v2/language/models/free","configs":768},"aa_board":{"url":"https://artificialanalysis.ai/leaderboards/models","index_version":"5.0.2"},"aihot":{"url":"https://aihot.news/leaderboard","bytes":342001}},"stamp":"20261128T025722Z","counts":{"aa_board":55,"aa_matched":55,"aa_universe":158,"aa_unique_models":86,"aihot":50,"api_configs":768},"fallback":{"i":0,"ct":0},"missed":[]},"aa":[{"n":"Claude Sonnet 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":30.9,"ct":0.7807,"tpt":null,"t":106.38,"ttft":1.48,"ttfat":1.48,"e2e":6.18,"cn":0,"o":0,"slug":"claude-sonnet-5-5-medium","_id":"a0"},{"n":"Claude Fable 5.1","e":"low","c":"Anthropic","color":"#cc785c","i":38.7,"ct":4.4711,"tpt":null,"t":55.43,"ttft":2.05,"ttfat":2.05,"e2e":11.07,"cn":0,"o":0,"slug":"claude-fable-5-1-low","_id":"a1"},{"n":"Apodex 1.1","e":"","c":"Apodex","color":"#0FD9D2","i":13.7,"ct":0.7642,"tpt":13.4,"t":176.42,"ttft":1.26,"ttfat":12.6,"e2e":15.43,"cn":0,"o":0,"slug":"apodex-1-1","_id":"a2"},{"n":"GPT-6.1 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.764,"tpt":null,"t":68.3,"ttft":142.48,"ttfat":142.48,"e2e":149.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-xhigh","_id":"a3"},{"n":"Gemini 3.5 Flash-Lite","e":"","c":"Google","color":"#34A853","i":11.7,"ct":0.6929,"tpt":1.7,"t":421.37,"ttft":6.46,"ttfat":6.46,"e2e":7.65,"cn":0,"o":0,"slug":"gemini-3-5-flash-lite","_id":"a4"},{"n":"Step 5 Preview","e":"","c":"StepFun","color":"#00F5E7","i":28.5,"ct":3.9376,"tpt":24.3,"t":105.71,"ttft":3.3,"ttfat":22.22,"e2e":26.95,"cn":1,"o":1,"slug":"step-5","_id":"a5"},{"n":"Gemini 4 Neon","e":"low","c":"Google","color":"#34A853","i":44.1,"ct":0.8819,"tpt":null,"t":117.9,"ttft":19.22,"ttfat":19.22,"e2e":23.46,"cn":0,"o":0,"slug":"gemini-4-neon-low","_id":"a6"},{"n":"Claude Fable 5.2","e":"medium","c":"Anthropic","color":"#cc785c","i":56.3,"ct":3.8026,"tpt":null,"t":81.07,"ttft":10.63,"ttfat":10.63,"e2e":16.8,"cn":0,"o":0,"slug":"claude-fable-5-2-medium","_id":"a7"},{"n":"ERNIE 5.5 Flash Preview","e":"","c":"Baidu","color":"#2436d8","i":31.3,"ct":1.1432,"tpt":12.9,"t":236.52,"ttft":2.84,"ttfat":11.3,"e2e":13.41,"cn":1,"o":0,"slug":"ernie-5-5-flash","_id":"a8"},{"n":"GPT-6.1 Terra","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":30.5,"ct":0.2259,"tpt":null,"t":63.5,"ttft":1.88,"ttfat":1.88,"e2e":9.76,"cn":0,"o":0,"slug":"gpt-6-1-terra-non-reasoning","_id":"a9"},{"n":"Gemini 4 Carbon","e":"medium","c":"Google","color":"#34A853","i":58.4,"ct":6.5858,"tpt":null,"t":68.4,"ttft":39.95,"ttfat":39.95,"e2e":47.26,"cn":0,"o":0,"slug":"gemini-4-carbon-medium","_id":"a10"},{"n":"Inkling","e":"xhigh","c":"Thinking Machines","color":"#676767","i":12.5,"ct":1.352,"tpt":8.5,"t":157.9,"ttft":2.3,"ttfat":14.96,"e2e":18.13,"cn":0,"o":1,"slug":"inkling","_id":"a11"},{"n":"K2 Horizon 7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":10.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-7b","_id":"a12"},{"n":"MiMo-V2.6-Flash","e":"","c":"Xiaomi","color":"#ff6900","i":26.8,"ct":0.1285,"tpt":58.6,"t":37.15,"ttft":2.51,"ttfat":56.35,"e2e":69.81,"cn":1,"o":1,"slug":"mimo-v2-6-flash","_id":"a13"},{"n":"Solar Pro 4","e":"","c":"Upstage","color":"#7c59f5","i":14.2,"ct":1.3347,"tpt":59.7,"t":94.61,"ttft":1.94,"ttfat":23.08,"e2e":28.37,"cn":0,"o":0,"slug":"solar-pro4","_id":"a14"},{"n":"Quasar 1.2 358B","e":"max, based on glm-5.3","c":"Multiverse Computing","color":"#f11338","i":23.1,"ct":0.131,"tpt":17.5,"t":144.49,"ttft":1.47,"ttfat":15.31,"e2e":18.77,"cn":0,"o":0,"slug":"quasar-1-2-358b","_id":"a15"},{"n":"K-EXAONE 2.0","e":"","c":"LG AI Research","color":"#df3b8a","i":7.6,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"k-exaone-2-0","_id":"a16"},{"n":"GLM-5.3-Flash","e":"max","c":"Z AI","color":"#1c7ff8","i":27.7,"ct":0.5833,"tpt":43.2,"t":57.8,"ttft":1.63,"ttfat":36.23,"e2e":44.88,"cn":1,"o":1,"slug":"glm-5-3-flash","_id":"a17"},{"n":"GPT-6 Luna","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":23.5,"ct":0.1041,"tpt":null,"t":156.85,"ttft":19.18,"ttfat":19.18,"e2e":22.37,"cn":0,"o":0,"slug":"gpt-6-luna-xhigh","_id":"a18"},{"n":"North Mini Code","e":"","c":"Cohere","color":"#D18EE2","i":3.4,"ct":0,"tpt":1.8,"t":322.7,"ttft":0.33,"ttfat":6.53,"e2e":8.08,"cn":0,"o":0,"slug":"north-mini-code","_id":"a19"},{"n":"GPT-6 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.4,"ct":3.6589,"tpt":null,"t":56.55,"ttft":187.77,"ttfat":187.77,"e2e":196.61,"cn":0,"o":0,"slug":"gpt-6-astra-xhigh","_id":"a20"},{"n":"Claude Haiku 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":30,"ct":0.1586,"tpt":null,"t":174.19,"ttft":25.9,"ttfat":25.9,"e2e":28.77,"cn":0,"o":0,"slug":"claude-haiku-5-5-high","_id":"a21"},{"n":"Grok 4.7","e":"low","c":"SpaceXAI","color":"#736cd3","i":31.1,"ct":2.9222,"tpt":null,"t":68.82,"ttft":4.18,"ttfat":4.18,"e2e":11.45,"cn":0,"o":0,"slug":"grok-4-7-low","_id":"a22"},{"n":"MiMo-V2.6-Pro","e":"","c":"Xiaomi","color":"#ff6900","i":29.9,"ct":0.2572,"tpt":46.8,"t":44.04,"ttft":4.35,"ttfat":49.77,"e2e":61.12,"cn":1,"o":1,"slug":"mimo-v2-6-pro","_id":"a23"},{"n":"Claude Sonnet 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":41.5,"ct":1.6361,"tpt":null,"t":109.91,"ttft":11.57,"ttfat":11.57,"e2e":16.12,"cn":0,"o":0,"slug":"claude-sonnet-5-5-high","_id":"a24"},{"n":"Grok 4.7","e":"high","c":"SpaceXAI","color":"#736cd3","i":35.2,"ct":6.1836,"tpt":null,"t":83.47,"ttft":24.26,"ttfat":24.26,"e2e":30.26,"cn":0,"o":0,"slug":"grok-4-7-high","_id":"a25"},{"n":"MiniMax-M3","e":"","c":"MiniMax","color":"#EB3568","i":19,"ct":1.291,"tpt":14.2,"t":101.35,"ttft":1.7,"ttfat":21.43,"e2e":26.36,"cn":1,"o":1,"slug":"minimax-m3","_id":"a26"},{"n":"Mistral Large 4","e":"medium","c":"Mistral","color":"#f32e02","i":23.1,"ct":1.4121,"tpt":null,"t":95.92,"ttft":1.56,"ttfat":22.41,"e2e":27.63,"cn":0,"o":1,"slug":"mistral-large-4-medium","_id":"a27"},{"n":"GPT-6.2 Sol","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":55.6,"ct":0.648,"tpt":null,"t":70.63,"ttft":87.87,"ttfat":87.87,"e2e":94.95,"cn":0,"o":0,"slug":"gpt-6-2-sol-xhigh","_id":"a28"},{"n":"Nemotron 3.5 Lightning","e":"","c":"NVIDIA","color":"#76b900","i":5.5,"ct":0.2377,"tpt":3.5,"t":368.63,"ttft":0.53,"ttfat":5.96,"e2e":7.31,"cn":0,"o":1,"slug":"nemotron-3-5-lightning","_id":"a29"},{"n":"LFM3-VL-2B","e":"","c":"Liquid AI","color":"#7B3AED","i":1.7,"ct":0.1237,"tpt":2.0,"t":434.56,"ttft":0.28,"ttfat":4.89,"e2e":6.04,"cn":0,"o":0,"slug":"lfm3-vl-2b","_id":"a30"},{"n":"Gemini 4 Neon","e":"medium","c":"Google","color":"#34A853","i":54.9,"ct":1.9046,"tpt":null,"t":121.52,"ttft":26.24,"ttfat":26.24,"e2e":30.36,"cn":0,"o":0,"slug":"gemini-4-neon-medium","_id":"a31"},{"n":"Command A+","e":"","c":"Cohere","color":"#D18EE2","i":6.2,"ct":0,"tpt":3.1,"t":222,"ttft":0.49,"ttfat":9.49,"e2e":11.75,"cn":0,"o":0,"slug":"command-a-plus","_id":"a32"},{"n":"GPT-6 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":56.9,"ct":6.2447,"tpt":null,"t":62.03,"ttft":310.43,"ttfat":310.43,"e2e":318.49,"cn":0,"o":0,"slug":"gpt-6-astra","_id":"a33"},{"n":"Claude Opus 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":59.1,"ct":10.0364,"tpt":24.7,"t":97.96,"ttft":716.35,"ttfat":716.35,"e2e":721.46,"cn":0,"o":0,"slug":"claude-opus-5-5","_id":"a34"},{"n":"K2 Horizon 3.7B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-3-7b","_id":"a35"},{"n":"Mistral Large 4 Preview","e":"","c":"Mistral","color":"#f32e02","i":25.2,"ct":4.2089,"tpt":null,"t":101.52,"ttft":1.66,"ttfat":21.36,"e2e":26.28,"cn":0,"o":1,"slug":"mistral-large-4-preview","_id":"a36"},{"n":"Qwen3.8 27B","e":"non-reasoning","c":"Alibaba","color":"#ff7018","i":10,"ct":4.6287,"tpt":null,"t":61.77,"ttft":3.27,"ttfat":3.27,"e2e":11.36,"cn":1,"o":1,"slug":"qwen3-8-27b-non-reasoning","_id":"a37"},{"n":"Muse Spark Open","e":"xhigh","c":"Meta","color":"#0089f4","i":24.9,"ct":1.7657,"tpt":5.6,"t":219.88,"ttft":0.57,"ttfat":9.66,"e2e":11.94,"cn":0,"o":1,"slug":"muse-spark-open","_id":"a38"},{"n":"GPT-6 Luna","e":"medium","c":"OpenAI","color":"#1f1f1f","i":18.5,"ct":0.0422,"tpt":null,"t":152.82,"ttft":4.95,"ttfat":4.95,"e2e":8.23,"cn":0,"o":0,"slug":"gpt-6-luna-medium","_id":"a39"},{"n":"Muse Wonder","e":"high","c":"Meta","color":"#0089f4","i":40.5,"ct":4.5605,"tpt":null,"t":84.41,"ttft":17.46,"ttfat":41.16,"e2e":47.08,"cn":0,"o":0,"slug":"muse-wonder-high","_id":"a40"},{"n":"Claude Fable 5.1","e":"medium","c":"Anthropic","color":"#cc785c","i":43.2,"ct":5.5643,"tpt":null,"t":55.67,"ttft":2.91,"ttfat":2.91,"e2e":11.89,"cn":0,"o":0,"slug":"claude-fable-5-1-medium","_id":"a41"},{"n":"GPT-6.1 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":50.3,"ct":0.591,"tpt":null,"t":60.72,"ttft":54.96,"ttfat":54.96,"e2e":63.2,"cn":0,"o":0,"slug":"gpt-6-1-sol-high","_id":"a42"},{"n":"Claude Fable 5.1","e":"max","c":"Anthropic","color":"#cc785c","i":49.3,"ct":12.994,"tpt":null,"t":68.94,"ttft":260.61,"ttfat":260.61,"e2e":267.87,"cn":0,"o":0,"slug":"claude-fable-5-1","_id":"a43"},{"n":"Mistral Small 4","e":"reasoning","c":"Mistral","color":"#f32e02","i":4.3,"ct":0.0399,"tpt":1.6,"t":171.15,"ttft":0.8,"ttfat":12.48,"e2e":15.41,"cn":0,"o":1,"slug":"mistral-small-4","_id":"a44"},{"n":"Claude Haiku 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":34.6,"ct":0.2484,"tpt":null,"t":184.28,"ttft":61.19,"ttfat":61.19,"e2e":63.91,"cn":0,"o":0,"slug":"claude-haiku-5-5-xhigh","_id":"a45"},{"n":"GPT-5.6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":23.8,"ct":0.3313,"tpt":null,"t":123.49,"ttft":104.65,"ttfat":104.65,"e2e":108.7,"cn":0,"o":0,"slug":"gpt-5-6-luna","_id":"a46"},{"n":"Claude Haiku 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":18.6,"ct":0.0438,"tpt":null,"t":155.9,"ttft":8.2,"ttfat":8.2,"e2e":11.41,"cn":0,"o":0,"slug":"claude-haiku-5-5-low","_id":"a47"},{"n":"Claude Opus 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":34.8,"ct":0.9755,"tpt":null,"t":83.38,"ttft":6.9,"ttfat":6.9,"e2e":12.9,"cn":0,"o":0,"slug":"claude-opus-5-5-low","_id":"a48"},{"n":"Gemini 4 Argon","e":"medium","c":"Google","color":"#34A853","i":47.7,"ct":8.6292,"tpt":null,"t":92.44,"ttft":5.08,"ttfat":5.08,"e2e":10.49,"cn":0,"o":0,"slug":"gemini-4-argon-medium","_id":"a49"},{"n":"Nanbeige4.3-33B","e":"","c":"Nanbeige","color":"#023c3e","i":20.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nanbeige4-3-33b","_id":"a50"},{"n":"Kimi K3","e":"low","c":"Kimi","color":"#047AFE","i":17.4,"ct":2.3688,"tpt":null,"t":46.21,"ttft":3.65,"ttfat":46.93,"e2e":57.75,"cn":1,"o":0,"slug":"kimi-k3-low","_id":"a51"},{"n":"Ling 3.1 Flash 1019","e":"","c":"InclusionAI","color":"#4fb5ff","i":29.7,"ct":3.1851,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":1,"slug":"ling-3-1-flash","_id":"a52"},{"n":"K2 Horizon MoVA 36B A4B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-mova-36b-a4b","_id":"a53"},{"n":"DeepSeek V4.1 Flash 1017","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":18.5,"ct":0.4254,"tpt":null,"t":176.01,"ttft":0.96,"ttfat":0.96,"e2e":3.8,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-non-reasoning","_id":"a54"},{"n":"Muse Glimmer","e":"high","c":"Meta","color":"#0089f4","i":6.3,"ct":0.1494,"tpt":4.7,"t":97.02,"ttft":0.76,"ttfat":21.37,"e2e":26.53,"cn":0,"o":0,"slug":"muse-glimmer","_id":"a55"},{"n":"GPT-6.2 Astra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":61.8,"ct":2.5211,"tpt":null,"t":42.97,"ttft":78.31,"ttfat":78.31,"e2e":89.95,"cn":0,"o":0,"slug":"gpt-6-2-astra-xhigh","_id":"a56"},{"n":"Claude Fable 5.2","e":"max","c":"Anthropic","color":"#cc785c","i":64.8,"ct":26.5386,"tpt":40.4,"t":90.33,"ttft":210.52,"ttfat":210.52,"e2e":216.06,"cn":0,"o":0,"slug":"claude-fable-5-2","_id":"a57"},{"n":"Grok 4.7","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":35.4,"ct":7.7715,"tpt":22.5,"t":93.12,"ttft":36.08,"ttfat":36.08,"e2e":41.45,"cn":0,"o":0,"slug":"grok-4-7","_id":"a58"},{"n":"Gemini 3.1 Flash-Lite","e":"","c":"Google","color":"#34A853","i":6.2,"ct":0.2065,"tpt":null,"t":329.38,"ttft":4.96,"ttfat":4.96,"e2e":6.48,"cn":0,"o":0,"slug":"gemini-3-1-flash-lite-preview","_id":"a59"},{"n":"Nemotron 3 Ultra 550B A55B","e":"reasoning","c":"NVIDIA","color":"#76b900","i":11.8,"ct":2.5044,"tpt":4.4,"t":281.03,"ttft":1.17,"ttfat":9.26,"e2e":11.04,"cn":0,"o":1,"slug":"nvidia-nemotron-3-ultra-550b-a55b","_id":"a60"},{"n":"JoyAI-VL-Preview","e":"","c":"Joy Future Academy","color":"#E1251B","i":27.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"joyai-vl","_id":"a61"},{"n":"GPT-6 Luna","e":"non-reasoning","c":"OpenAI","color":"#1f1f1f","i":9.4,"ct":0.0714,"tpt":null,"t":150.73,"ttft":1.59,"ttfat":1.59,"e2e":4.9,"cn":0,"o":0,"slug":"gpt-6-luna-non-reasoning","_id":"a62"},{"n":"Qwen3.8 27B","e":"medium","c":"Alibaba","color":"#ff7018","i":17.5,"ct":2.5081,"tpt":null,"t":57.39,"ttft":3.28,"ttfat":38.13,"e2e":46.84,"cn":1,"o":1,"slug":"qwen3-8-27b-medium","_id":"a63"},{"n":"Kimi K3.1 Pro","e":"","c":"Kimi","color":"#047AFE","i":46.6,"ct":3.6812,"tpt":32.8,"t":31.73,"ttft":3.04,"ttfat":66.08,"e2e":81.84,"cn":1,"o":0,"slug":"kimi-k3-1-pro","_id":"a64"},{"n":"Beam 1.0","e":"","c":"Reflection","color":"#195428","i":17.7,"ct":0.2844,"tpt":1.5,"t":409.03,"ttft":0.48,"ttfat":5.36,"e2e":6.59,"cn":0,"o":1,"slug":"reflection-beam","_id":"a65"},{"n":"Gemma 4 26B A4B","e":"reasoning","c":"Google","color":"#34A853","i":4,"ct":0.1927,"tpt":21.7,"t":108.93,"ttft":0.85,"ttfat":19.21,"e2e":23.8,"cn":0,"o":1,"slug":"gemma-4-26b-a4b","_id":"a66"},{"n":"GPT-6 Luna","e":"max","c":"OpenAI","color":"#1f1f1f","i":27.9,"ct":0.152,"tpt":9.5,"t":164.21,"ttft":79.91,"ttfat":79.91,"e2e":82.96,"cn":0,"o":0,"slug":"gpt-6-luna","_id":"a67"},{"n":"Inkling Small","e":"","c":"Thinking Machines","color":"#676767","i":12.9,"ct":0.2032,"tpt":null,"t":166.55,"ttft":2.26,"ttfat":14.27,"e2e":17.28,"cn":0,"o":1,"slug":"inkling-small","_id":"a68"},{"n":"Gemini 3.8 Flash","e":"medium","c":"Google","color":"#34A853","i":30.1,"ct":2.6064,"tpt":null,"t":115.84,"ttft":12.57,"ttfat":12.57,"e2e":16.89,"cn":0,"o":0,"slug":"gemini-3-8-flash-medium","_id":"a69"},{"n":"GPT-6.2 Astra","e":"max","c":"OpenAI","color":"#1f1f1f","i":62.2,"ct":3.9979,"tpt":16.8,"t":57.93,"ttft":351.18,"ttfat":351.18,"e2e":359.81,"cn":0,"o":0,"slug":"gpt-6-2-astra","_id":"a70"},{"n":"Claude Fable 5.2","e":"xhigh","c":"Anthropic","color":"#cc785c","i":62.2,"ct":14.8286,"tpt":null,"t":86,"ttft":87.32,"ttfat":87.32,"e2e":93.13,"cn":0,"o":0,"slug":"claude-fable-5-2-xhigh","_id":"a71"},{"n":"Muse Ember","e":"xhigh","c":"Meta","color":"#0089f4","i":34.2,"ct":0.1162,"tpt":null,"t":561.59,"ttft":6.45,"ttfat":10.01,"e2e":10.9,"cn":0,"o":0,"slug":"muse-ember-xhigh","_id":"a72"},{"n":"Gemini 4 Neon","e":"xhigh","c":"Google","color":"#34A853","i":61.5,"ct":6.4448,"tpt":26.2,"t":123.61,"ttft":98.18,"ttfat":98.18,"e2e":102.22,"cn":0,"o":0,"slug":"gemini-4-neon","_id":"a73"},{"n":"Claude Haiku 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":36.5,"ct":0.411,"tpt":15.4,"t":228.19,"ttft":321.35,"ttfat":321.35,"e2e":323.54,"cn":0,"o":0,"slug":"claude-haiku-5-5","_id":"a74"},{"n":"GPT-6 Luna","e":"high","c":"OpenAI","color":"#1f1f1f","i":21.5,"ct":0.0729,"tpt":null,"t":159.56,"ttft":11.61,"ttfat":11.61,"e2e":14.74,"cn":0,"o":0,"slug":"gpt-6-luna-high","_id":"a75"},{"n":"Qwen3.8 27B","e":"low","c":"Alibaba","color":"#ff7018","i":15.7,"ct":1.9059,"tpt":null,"t":57.76,"ttft":3.3,"ttfat":37.92,"e2e":46.58,"cn":1,"o":1,"slug":"qwen3-8-27b-low","_id":"a76"},{"n":"A.X-K2","e":"","c":"SK Telecom","color":"#E1002A","i":9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"a-x-k2","_id":"a77"},{"n":"GPT-6.2 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":52.4,"ct":0.4061,"tpt":null,"t":54.32,"ttft":3.66,"ttfat":3.66,"e2e":12.86,"cn":0,"o":0,"slug":"gpt-6-2-sol-medium","_id":"a78"},{"n":"DeepSeek V4 Pro 0813","e":"max","c":"DeepSeek","color":"#2243e6","i":23.1,"ct":1.7691,"tpt":21.5,"t":73.49,"ttft":1.71,"ttfat":28.93,"e2e":35.73,"cn":1,"o":1,"slug":"deepseek-v4-pro","_id":"a79"},{"n":"Gemini 4 Hydrogen","e":"low","c":"Google","color":"#34A853","i":26.9,"ct":0.3674,"tpt":null,"t":232.7,"ttft":8.45,"ttfat":8.45,"e2e":10.6,"cn":0,"o":0,"slug":"gemini-4-hydrogen-low","_id":"a80"},{"n":"Gemini 3.8 Flash","e":"high","c":"Google","color":"#34A853","i":30.7,"ct":3.0217,"tpt":null,"t":120.71,"ttft":27.65,"ttfat":27.65,"e2e":31.79,"cn":0,"o":0,"slug":"gemini-3-8-flash","_id":"a81"},{"n":"GPT-6.2 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":57,"ct":1.6177,"tpt":null,"t":37.62,"ttft":2.92,"ttfat":2.92,"e2e":16.21,"cn":0,"o":0,"slug":"gpt-6-2-astra-medium","_id":"a82"},{"n":"K2 Horizon 32B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":13.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-32b","_id":"a83"},{"n":"Gemini 4 Carbon","e":"high","c":"Google","color":"#34A853","i":60.1,"ct":7.7555,"tpt":41.3,"t":73.91,"ttft":124.17,"ttfat":124.17,"e2e":130.93,"cn":0,"o":0,"slug":"gemini-4-carbon","_id":"a84"},{"n":"Claude Sonnet 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":49.9,"ct":4.092,"tpt":null,"t":108.02,"ttft":32.31,"ttfat":32.31,"e2e":36.93,"cn":0,"o":0,"slug":"claude-sonnet-5-5-xhigh","_id":"a85"},{"n":"Muse Spark 1.3","e":"max","c":"Meta","color":"#0089f4","i":36.6,"ct":2.3858,"tpt":null,"t":113.73,"ttft":30.37,"ttfat":47.96,"e2e":52.36,"cn":0,"o":0,"slug":"muse-spark-1-3","_id":"a86"},{"n":"Qwen3.8-Flash-Next","e":"","c":"Alibaba","color":"#ff7018","i":28.5,"ct":0.5716,"tpt":27.3,"t":87,"ttft":2.17,"ttfat":25.15,"e2e":30.9,"cn":1,"o":1,"slug":"qwen3-8-flash-next","_id":"a87"},{"n":"Claude Fable 5.1","e":"xhigh","c":"Anthropic","color":"#cc785c","i":50,"ct":10.8475,"tpt":null,"t":64.75,"ttft":79.81,"ttfat":79.81,"e2e":87.53,"cn":0,"o":0,"slug":"claude-fable-5-1-xhigh","_id":"a88"},{"n":"Gemini 4 Neon","e":"high","c":"Google","color":"#34A853","i":59.8,"ct":3.7427,"tpt":null,"t":116.78,"ttft":35.28,"ttfat":35.28,"e2e":39.56,"cn":0,"o":0,"slug":"gemini-4-neon-high","_id":"a89"},{"n":"Claude Fable 5.1","e":"high","c":"Anthropic","color":"#cc785c","i":47.2,"ct":7.54,"tpt":null,"t":56.25,"ttft":15.64,"ttfat":15.64,"e2e":24.53,"cn":0,"o":0,"slug":"claude-fable-5-1-high","_id":"a90"},{"n":"K2 Horizon 0.9B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":2.7,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"k2-horizon-0-9b","_id":"a91"},{"n":"NVIDIA Nemotron 3 Nano 4B","e":"","c":"NVIDIA","color":"#76b900","i":1.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"nvidia-nemotron-3-nano-4b","_id":"a92"},{"n":"GPT-6.2 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":57.3,"ct":1.0144,"tpt":11.7,"t":68.19,"ttft":245.7,"ttfat":245.7,"e2e":253.03,"cn":0,"o":0,"slug":"gpt-6-2-sol","_id":"a93"},{"n":"GPT-6.1 Sol","e":"medium","c":"OpenAI","color":"#1f1f1f","i":46.3,"ct":0.3594,"tpt":null,"t":48.46,"ttft":5.35,"ttfat":5.35,"e2e":15.67,"cn":0,"o":0,"slug":"gpt-6-1-sol-medium","_id":"a94"},{"n":"GPT-6 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":43.5,"ct":1.4237,"tpt":null,"t":51.71,"ttft":3.8,"ttfat":3.8,"e2e":13.47,"cn":0,"o":0,"slug":"gpt-6-astra-low","_id":"a95"},{"n":"Claude 4.5 Haiku","e":"reasoning","c":"Anthropic","color":"#cc785c","i":7.4,"ct":0.5318,"tpt":null,"t":91.53,"ttft":22.97,"ttfat":22.97,"e2e":28.43,"cn":0,"o":0,"slug":"claude-4-5-haiku-reasoning","_id":"a96"},{"n":"GPT-6.2 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":40.6,"ct":0.1836,"tpt":null,"t":56.39,"ttft":1.88,"ttfat":1.88,"e2e":10.75,"cn":0,"o":0,"slug":"gpt-6-2-sol-low","_id":"a97"},{"n":"Claude Haiku 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":24.6,"ct":0.0918,"tpt":null,"t":159.57,"ttft":11.7,"ttfat":11.7,"e2e":14.84,"cn":0,"o":0,"slug":"claude-haiku-5-5-medium","_id":"a98"},{"n":"Qwen3.8 27B","e":"xhigh","c":"Alibaba","color":"#ff7018","i":20.1,"ct":3.5323,"tpt":31.8,"t":56.85,"ttft":3.27,"ttfat":38.45,"e2e":47.24,"cn":1,"o":1,"slug":"qwen3-8-27b","_id":"a99"},{"n":"GPT-6.1 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":51.4,"ct":0.9611,"tpt":16.3,"t":82.01,"ttft":400.02,"ttfat":400.02,"e2e":406.12,"cn":0,"o":0,"slug":"gpt-6-1-terra","_id":"a100"},{"n":"Qwen3.8 Max","e":"0902","c":"Alibaba","color":"#ff7018","i":33.7,"ct":10.0285,"tpt":null,"t":40.97,"ttft":2.95,"ttfat":51.77,"e2e":63.97,"cn":1,"o":1,"slug":"qwen3-8-max","_id":"a101"},{"n":"Claude Sonnet 5.5","e":"max","c":"Anthropic","color":"#cc785c","i":54.7,"ct":10.0206,"tpt":31.1,"t":129.86,"ttft":435.77,"ttfat":435.77,"e2e":439.62,"cn":0,"o":0,"slug":"claude-sonnet-5-5","_id":"a102"},{"n":"GPT-6.1 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":54.7,"ct":1.2721,"tpt":null,"t":66.51,"ttft":269.83,"ttfat":269.83,"e2e":277.34,"cn":0,"o":0,"slug":"gpt-6-1-sol","_id":"a103"},{"n":"JT-4.1 Flash 236B A21B","e":"","c":"China Mobile","color":"#00b8ea","i":19,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"jt-4-1-flash-236b-a21b","_id":"a104"},{"n":"Gemini 4 Carbon","e":"low","c":"Google","color":"#34A853","i":54.2,"ct":7.1866,"tpt":null,"t":75.23,"ttft":4.44,"ttfat":4.44,"e2e":11.09,"cn":0,"o":0,"slug":"gemini-4-carbon-low","_id":"a105"},{"n":"Claude Opus 5","e":"max","c":"Anthropic","color":"#cc785c","i":44.2,"ct":11.8215,"tpt":null,"t":54.3,"ttft":47.58,"ttfat":47.58,"e2e":56.78,"cn":0,"o":0,"slug":"claude-opus-5","_id":"a106"},{"n":"Inkling","e":"high","c":"Thinking Machines","color":"#676767","i":11,"ct":0.617,"tpt":null,"t":155.33,"ttft":2.44,"ttfat":15.31,"e2e":18.53,"cn":0,"o":1,"slug":"inkling-high","_id":"a107"},{"n":"K2 Horizon 375B A23B","e":"","c":"Institute of Foundation Models","color":"#1521a9","i":17.8,"ct":0,"tpt":3.2,"t":1008.65,"ttft":2.18,"ttfat":4.16,"e2e":4.66,"cn":0,"o":1,"slug":"k2-horizon-375b-a23b","_id":"a108"},{"n":"Claude Sonnet 5.5","e":"low","c":"Anthropic","color":"#cc785c","i":25.6,"ct":0.5113,"tpt":null,"t":105.32,"ttft":1.06,"ttfat":1.06,"e2e":5.81,"cn":0,"o":0,"slug":"claude-sonnet-5-5-low","_id":"a109"},{"n":"GPT-5.6 Terra","e":"max","c":"OpenAI","color":"#1f1f1f","i":32.2,"ct":3.7349,"tpt":null,"t":108.03,"ttft":143.82,"ttfat":143.82,"e2e":148.44,"cn":0,"o":0,"slug":"gpt-5-6-terra","_id":"a110"},{"n":"GPT-6 Luna","e":"low","c":"OpenAI","color":"#1f1f1f","i":9.7,"ct":0.0051,"tpt":null,"t":150.53,"ttft":2.4,"ttfat":2.4,"e2e":5.72,"cn":0,"o":0,"slug":"gpt-6-luna-low","_id":"a111"},{"n":"DeepSeek V4.1 Flash 1017","e":"high","c":"DeepSeek","color":"#2243e6","i":28.7,"ct":0.4562,"tpt":null,"t":195.35,"ttft":0.81,"ttfat":11.05,"e2e":13.61,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017-high","_id":"a112"},{"n":"GPT-6.1 Terra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":38.1,"ct":0.1688,"tpt":null,"t":66.08,"ttft":4.74,"ttfat":4.74,"e2e":12.31,"cn":0,"o":0,"slug":"gpt-6-1-terra-medium","_id":"a113"},{"n":"GPT-6 Sol","e":"max","c":"OpenAI","color":"#1f1f1f","i":44.1,"ct":2.4658,"tpt":null,"t":151.88,"ttft":75.57,"ttfat":75.57,"e2e":78.86,"cn":0,"o":0,"slug":"gpt-6-sol","_id":"a114"},{"n":"LFM3-1.7B","e":"","c":"Liquid AI","color":"#7B3AED","i":6,"ct":0.1732,"tpt":4.9,"t":431.29,"ttft":0.22,"ttfat":4.85,"e2e":6.01,"cn":0,"o":0,"slug":"lfm3-1-7b","_id":"a115"},{"n":"GPT-6.1 Terra","e":"low","c":"OpenAI","color":"#1f1f1f","i":29.4,"ct":0.0713,"tpt":null,"t":67.38,"ttft":2.82,"ttfat":2.82,"e2e":10.24,"cn":0,"o":0,"slug":"gpt-6-1-terra-low","_id":"a116"},{"n":"GLM-5.3","e":"low","c":"Z AI","color":"#1c7ff8","i":23.1,"ct":1.5749,"tpt":null,"t":88.76,"ttft":1.39,"ttfat":23.92,"e2e":29.56,"cn":1,"o":1,"slug":"glm-5-3-low","_id":"a117"},{"n":"GPT-6.2 Astra","e":"low","c":"OpenAI","color":"#1f1f1f","i":45.7,"ct":0.6617,"tpt":null,"t":38.07,"ttft":2.59,"ttfat":2.59,"e2e":15.73,"cn":0,"o":0,"slug":"gpt-6-2-astra-low","_id":"a118"},{"n":"Gemma 4 31B","e":"reasoning","c":"Google","color":"#34A853","i":4.4,"ct":null,"tpt":null,"t":35.59,"ttft":1.11,"ttfat":49.89,"e2e":63.94,"cn":0,"o":1,"slug":"gemma-4-31b","_id":"a119"},{"n":"GLM-5.3","e":"max","c":"Z AI","color":"#1c7ff8","i":31.6,"ct":5.0093,"tpt":25.2,"t":88.69,"ttft":1.08,"ttfat":23.63,"e2e":29.27,"cn":1,"o":1,"slug":"glm-5-3","_id":"a120"},{"n":"GPT-6.2 Sol","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.8,"ct":0.5636,"tpt":null,"t":55.94,"ttft":24.49,"ttfat":24.49,"e2e":33.43,"cn":0,"o":0,"slug":"gpt-6-2-sol-high","_id":"a121"},{"n":"Claude Fable 5.2","e":"low","c":"Anthropic","color":"#cc785c","i":53.9,"ct":3.0972,"tpt":null,"t":80.73,"ttft":7.69,"ttfat":7.69,"e2e":13.89,"cn":0,"o":0,"slug":"claude-fable-5-2-low","_id":"a122"},{"n":"Tencent Hy4","e":"","c":"Tencent","color":"#5CB9FF","i":34.6,"ct":1.0311,"tpt":13.2,"t":101.57,"ttft":2.52,"ttfat":22.21,"e2e":27.13,"cn":1,"o":0,"slug":"tencent-hy4","_id":"a123"},{"n":"Gemini 4 Argon","e":"high","c":"Google","color":"#34A853","i":50.5,"ct":7.0616,"tpt":24.8,"t":94.29,"ttft":51.72,"ttfat":51.72,"e2e":57.02,"cn":0,"o":0,"slug":"gemini-4-argon","_id":"a124"},{"n":"MiniMax-M3.1-Flash","e":"","c":"MiniMax","color":"#EB3568","i":29.1,"ct":0.492,"tpt":17.2,"t":130.22,"ttft":1.29,"ttfat":16.65,"e2e":20.49,"cn":1,"o":1,"slug":"minimax-m3-1-flash","_id":"a125"},{"n":"Agnes 2.5 Pro Theta","e":"","c":"Sapiens AI","color":"#1521a9","i":24.1,"ct":0.4515,"tpt":30.6,"t":179.46,"ttft":1.67,"ttfat":12.82,"e2e":15.61,"cn":0,"o":0,"slug":"agnes-2-5-pro-theta","_id":"a126"},{"n":"DeepSeek V4 Pro 0813","e":"non-reasoning","c":"DeepSeek","color":"#2243e6","i":12.6,"ct":0.977,"tpt":null,"t":70.46,"ttft":1.55,"ttfat":1.55,"e2e":8.65,"cn":1,"o":1,"slug":"deepseek-v4-pro-non-reasoning","_id":"a127"},{"n":"Grok 4.6","e":"xhigh","c":"SpaceXAI","color":"#736cd3","i":31,"ct":4.68,"tpt":null,"t":72.33,"ttft":30.1,"ttfat":30.1,"e2e":37.02,"cn":0,"o":0,"slug":"grok-4-6-xhigh","_id":"a128"},{"n":"Gemma 4 E4B","e":"reasoning","c":"Google","color":"#34A853","i":4.8,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":1,"slug":"gemma-4-e4b","_id":"a129"},{"n":"Inkling 2 Mini","e":"","c":"Thinking Machines","color":"#676767","i":20.1,"ct":0.5865,"tpt":15.2,"t":139.17,"ttft":2.27,"ttfat":16.64,"e2e":20.24,"cn":0,"o":1,"slug":"inkling-2-mini","_id":"a130"},{"n":"Gemini 4 Hydrogen","e":"xhigh","c":"Google","color":"#34A853","i":54.1,"ct":3.1602,"tpt":14.3,"t":216.18,"ttft":70.43,"ttfat":70.43,"e2e":72.75,"cn":0,"o":0,"slug":"gemini-4-hydrogen","_id":"a131"},{"n":"Gemini 4 Hydrogen","e":"high","c":"Google","color":"#34A853","i":51,"ct":1.8733,"tpt":null,"t":205.05,"ttft":17.78,"ttfat":17.78,"e2e":20.22,"cn":0,"o":0,"slug":"gemini-4-hydrogen-high","_id":"a132"},{"n":"Muse Ember","e":"max","c":"Meta","color":"#0089f4","i":36.1,"ct":0.1359,"tpt":3.9,"t":582.71,"ttft":7.94,"ttfat":11.37,"e2e":12.23,"cn":0,"o":0,"slug":"muse-ember","_id":"a133"},{"n":"Mistral Medium 3.5","e":"","c":"Mistral","color":"#f32e02","i":4.6,"ct":1.0391,"tpt":4.7,"t":179.51,"ttft":2.34,"ttfat":13.48,"e2e":16.26,"cn":0,"o":1,"slug":"mistral-medium-3-5","_id":"a134"},{"n":"Claude Opus 5.5","e":"xhigh","c":"Anthropic","color":"#cc785c","i":57.5,"ct":6.0472,"tpt":null,"t":87.49,"ttft":134.46,"ttfat":134.46,"e2e":140.18,"cn":0,"o":0,"slug":"claude-opus-5-5-xhigh","_id":"a135"},{"n":"GPT-6 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":54.9,"ct":3.2386,"tpt":null,"t":56.52,"ttft":70.15,"ttfat":70.15,"e2e":79,"cn":0,"o":0,"slug":"gpt-6-astra-high","_id":"a136"},{"n":"Nemotron 3.5 Super VL","e":"","c":"NVIDIA","color":"#76b900","i":13.6,"ct":0.5453,"tpt":3.6,"t":432.1,"ttft":0.67,"ttfat":5.3,"e2e":6.45,"cn":0,"o":1,"slug":"nemotron-3-5-super-vl","_id":"a137"},{"n":"Inkling 2 Small","e":"","c":"Thinking Machines","color":"#676767","i":30.7,"ct":1.1784,"tpt":23.2,"t":93.59,"ttft":1.66,"ttfat":23.03,"e2e":28.37,"cn":0,"o":1,"slug":"inkling-2-small","_id":"a138"},{"n":"GPT-6.1 Sol","e":"low","c":"OpenAI","color":"#1f1f1f","i":34.8,"ct":0.1615,"tpt":null,"t":52.23,"ttft":3.22,"ttfat":3.22,"e2e":12.8,"cn":0,"o":0,"slug":"gpt-6-1-sol-low","_id":"a139"},{"n":"GPT-6.1 Terra","e":"xhigh","c":"OpenAI","color":"#1f1f1f","i":45.3,"ct":0.4007,"tpt":null,"t":66.32,"ttft":74.13,"ttfat":74.13,"e2e":81.67,"cn":0,"o":0,"slug":"gpt-6-1-terra-xhigh","_id":"a140"},{"n":"DeepSeek V4 Pro 0813","e":"high","c":"DeepSeek","color":"#2243e6","i":20.8,"ct":0.8485,"tpt":null,"t":68.52,"ttft":1.62,"ttfat":30.81,"e2e":38.11,"cn":1,"o":1,"slug":"deepseek-v4-pro-high","_id":"a141"},{"n":"GPT-6 Astra","e":"medium","c":"OpenAI","color":"#1f1f1f","i":51.7,"ct":2.7324,"tpt":null,"t":55.33,"ttft":6.47,"ttfat":6.47,"e2e":15.5,"cn":0,"o":0,"slug":"gpt-6-astra-medium","_id":"a142"},{"n":"Muse Wonder Full","e":"max","c":"Meta","color":"#0089f4","i":49.9,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":0,"o":0,"slug":"muse-wonder-full","_id":"a143"},{"n":"GPT-6.1 Terra","e":"high","c":"OpenAI","color":"#1f1f1f","i":42.5,"ct":0.2593,"tpt":null,"t":65.75,"ttft":17.39,"ttfat":17.39,"e2e":24.99,"cn":0,"o":0,"slug":"gpt-6-1-terra-high","_id":"a144"},{"n":"Mistral Large 4","e":"high","c":"Mistral","color":"#f32e02","i":26.1,"ct":2.0617,"tpt":14.5,"t":90.04,"ttft":1.54,"ttfat":23.76,"e2e":29.31,"cn":0,"o":1,"slug":"mistral-large-4","_id":"a145"},{"n":"Claude Opus 5.5","e":"medium","c":"Anthropic","color":"#cc785c","i":48.3,"ct":2.4511,"tpt":null,"t":81.51,"ttft":15.81,"ttfat":15.81,"e2e":21.94,"cn":0,"o":0,"slug":"claude-opus-5-5-medium","_id":"a146"},{"n":"gpt-oss-120b","e":"high","c":"OpenAI","color":"#1f1f1f","i":3.8,"ct":0.3453,"tpt":6.0,"t":246.33,"ttft":0.79,"ttfat":8.91,"e2e":10.94,"cn":0,"o":1,"slug":"gpt-oss-120b","_id":"a147"},{"n":"Gemini 4 Hydrogen","e":"medium","c":"Google","color":"#34A853","i":41.1,"ct":0.798,"tpt":null,"t":226.23,"ttft":12.46,"ttfat":12.46,"e2e":14.67,"cn":0,"o":0,"slug":"gemini-4-hydrogen-medium","_id":"a148"},{"n":"DeepSeek V4.1 Flash 1017","e":"max","c":"DeepSeek","color":"#2243e6","i":32.4,"ct":0.6021,"tpt":13.1,"t":191.51,"ttft":0.88,"ttfat":11.32,"e2e":13.93,"cn":1,"o":1,"slug":"deepseek-v4-1-flash-1017","_id":"a149"},{"n":"Ling-3.2-air","e":"","c":"InclusionAI","color":"#4fb5ff","i":23.4,"ct":null,"tpt":null,"t":null,"ttft":null,"ttfat":null,"e2e":null,"cn":1,"o":0,"slug":"ling-3-2-air","_id":"a150"},{"n":"Claude Opus 5.5","e":"high","c":"Anthropic","color":"#cc785c","i":51.8,"ct":3.4647,"tpt":null,"t":81.12,"ttft":37.38,"ttfat":37.38,"e2e":43.54,"cn":0,"o":0,"slug":"claude-opus-5-5-high","_id":"a151"},{"n":"Inkling Small","e":"high","c":"Thinking Machines","color":"#676767","i":9.6,"ct":0.0614,"tpt":null,"t":161.49,"ttft":2.18,"ttfat":14.57,"e2e":17.67,"cn":0,"o":1,"slug":"inkling-small-high","_id":"a152"},{"n":"Gemini 3.8 Flash","e":"low","c":"Google","color":"#34A853","i":22.5,"ct":null,"tpt":null,"t":118.63,"ttft":1.61,"ttfat":1.61,"e2e":5.83,"cn":0,"o":0,"slug":"gemini-3-8-flash-low","_id":"a153"},{"n":"Claude Fable 5.2","e":"high","c":"Anthropic","color":"#cc785c","i":61.9,"ct":9.0784,"tpt":null,"t":82.76,"ttft":28.84,"ttfat":28.84,"e2e":34.88,"cn":0,"o":0,"slug":"claude-fable-5-2-high","_id":"a154"},{"n":"GPT-6.2 Astra","e":"high","c":"OpenAI","color":"#1f1f1f","i":60.3,"ct":2.0739,"tpt":null,"t":42.92,"ttft":22.29,"ttfat":22.29,"e2e":33.94,"cn":0,"o":0,"slug":"gpt-6-2-astra-high","_id":"a155"},{"n":"Qwen4","e":"max","c":"Alibaba","color":"#ff7018","i":42.8,"ct":3.2681,"tpt":15.3,"t":99.68,"ttft":2.71,"ttfat":22.77,"e2e":27.79,"cn":1,"o":1,"slug":"qwen4-max","_id":"a156"},{"n":"Muse Wonder","e":"max","c":"Meta","color":"#0089f4","i":43.7,"ct":6.952,"tpt":20.1,"t":93.91,"ttft":40.21,"ttfat":61.5,"e2e":66.83,"cn":0,"o":0,"slug":"muse-wonder","_id":"a157"}],"aihot":[{"n":"Claude Fable 5.2","c":"Anthropic","sc":78.3,"cache":1.33,"inp":53.24,"out":266.18,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-2","_id":"h0"},{"n":"Gemini 4 Neon","c":"Google","sc":77.3,"cache":1.0,"inp":19.96,"out":99.82,"cov":33,"cn":0,"o":0,"slug":"gemini-4-neon","_id":"h1"},{"n":"Gemini 4 Carbon","c":"Google","sc":76.6,"cache":1.33,"inp":26.62,"out":133.09,"cov":31,"cn":0,"o":0,"slug":"gemini-4-carbon","_id":"h2"},{"n":"Claude Opus 5.5","c":"Anthropic","sc":74.9,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"claude-opus-5-5","_id":"h3"},{"n":"gpt-6.2-astra","c":"OpenAI","sc":74.8,"cache":2.66,"inp":53.24,"out":266.18,"cov":30,"cn":0,"o":0,"slug":"gpt-6-2-astra","_id":"h4"},{"n":"GPT-6 Astra","c":"OpenAI","sc":73.5,"cache":6.65,"inp":66.54,"out":332.72,"cov":41,"cn":0,"o":0,"slug":"gpt-6-astra","_id":"h5"},{"n":"Gemini 4 Hydrogen","c":"Google","sc":73.1,"cache":0.5,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-4-hydrogen","_id":"h6"},{"n":"Claude Fable 5.1","c":"Anthropic","sc":72.7,"cache":1.66,"inp":66.54,"out":332.72,"cov":38,"cn":0,"o":0,"slug":"claude-fable-5-1","_id":"h7"},{"n":"Gemini 4 Argon","c":"Google","sc":72.5,"cache":1.33,"inp":26.62,"out":133.09,"cov":41,"cn":0,"o":0,"slug":"gemini-4-argon","_id":"h8"},{"n":"gpt-6.2-sol","c":"OpenAI","sc":72.2,"cache":0.67,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"gpt-6-2-sol","_id":"h9"},{"n":"Claude Sonnet 5.5","c":"Anthropic","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":41,"cn":0,"o":0,"slug":"claude-sonnet-5-5","_id":"h10"},{"n":"GPT-6.1 Sol","c":"OpenAI","sc":71.7,"cache":0.67,"inp":13.31,"out":66.54,"cov":40,"cn":0,"o":0,"slug":"gpt-6-1-sol","_id":"h11"},{"n":"Claude Opus 5","c":"Anthropic","sc":70.4,"cache":3.33,"inp":33.27,"out":166.36,"cov":35,"cn":0,"o":0,"slug":"claude-opus-5","_id":"h12"},{"n":"Qwen4 Max","c":"Alibaba","sc":68.9,"cache":0.5,"inp":10.0,"out":30.0,"cov":28,"cn":1,"o":0,"slug":"qwen-4-max","_id":"h13"},{"n":"Claude Fable 5","c":"Anthropic","sc":68.8,"cache":6.65,"inp":66.54,"out":332.72,"cov":27,"cn":0,"o":0,"slug":"claude-fable-5","_id":"h14"},{"n":"GPT-6.1 Terra","c":"OpenAI","sc":68.4,"cache":0.33,"inp":6.65,"out":33.27,"cov":34,"cn":0,"o":0,"slug":"gpt-6-1-terra","_id":"h15"},{"n":"Kimi K3.1 Pro","c":"Moonshot AI","sc":67.9,"cache":1.3,"inp":13.0,"out":68.0,"cov":34,"cn":1,"o":1,"slug":"kimi-k-3-1-pro","_id":"h16"},{"n":"Muse Wonder","c":"Meta","sc":67.8,"cache":1.33,"inp":26.62,"out":133.09,"cov":36,"cn":0,"o":0,"slug":"muse-wonder","_id":"h17"},{"n":"GPT-5.6 Sol","c":"OpenAI","sc":66.6,"cache":3.33,"inp":33.27,"out":199.63,"cov":31,"cn":0,"o":0,"slug":"gpt-5-6-sol","_id":"h18"},{"n":"Hy4","c":"Tencent","sc":66.4,"cache":0.3,"inp":6.0,"out":18.0,"cov":22,"cn":1,"o":0,"slug":"hy-4","_id":"h19"},{"n":"GPT-6 Sol","c":"OpenAI","sc":66.1,"cache":1.33,"inp":13.31,"out":66.54,"cov":36,"cn":0,"o":0,"slug":"gpt-6-sol","_id":"h20"},{"n":"Muse Ember","c":"Meta","sc":66.0,"cache":0.0266,"inp":0.67,"out":3.33,"cov":21,"cn":0,"o":0,"slug":"muse-ember","_id":"h21"},{"n":"DeepSeek V4.1 Flash 1017","c":"DeepSeek","sc":65.3,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash-1017","_id":"h22"},{"n":"Muse Spark 1.3","c":"Meta","sc":64.7,"cache":1.0,"inp":8.32,"out":28.28,"cov":32,"cn":0,"o":0,"slug":"muse-spark-1-3","_id":"h23"},{"n":"Grok 4.7","c":"xAI","sc":64.1,"cache":3.33,"inp":13.31,"out":39.93,"cov":41,"cn":0,"o":0,"slug":"grok-4-7","_id":"h24"},{"n":"Gemini 3.8 Flash","c":"Google","sc":64.0,"cache":1.0,"inp":9.98,"out":49.91,"cov":38,"cn":0,"o":0,"slug":"gemini-3-8-flash","_id":"h25"},{"n":"Kimi K3","c":"Moonshot AI","sc":63.8,"cache":2.0,"inp":20.0,"out":100.0,"cov":39,"cn":1,"o":1,"slug":"kimi-k-3","_id":"h26"},{"n":"Claude Haiku 5.5","c":"Anthropic","sc":63.6,"cache":0.0665,"inp":0.67,"out":3.33,"cov":41,"cn":0,"o":0,"slug":"claude-haiku-5-5","_id":"h27"},{"n":"GLM-5.3","c":"Z.ai","sc":63.4,"cache":2.0,"inp":8.0,"out":28.0,"cov":38,"cn":1,"o":1,"slug":"glm-5-3","_id":"h28"},{"n":"Claude Opus 4.8","c":"Anthropic","sc":63.2,"cache":3.33,"inp":33.27,"out":166.36,"cov":26,"cn":0,"o":0,"slug":"claude-opus-4-8","_id":"h29"},{"n":"Qwen3.8 Max 0902","c":"Alibaba","sc":63.0,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max-0902","_id":"h30"},{"n":"GPT-5.5","c":"OpenAI","sc":62.8,"cache":3.33,"inp":33.27,"out":199.63,"cov":22,"cn":0,"o":0,"slug":"gpt-5-5","_id":"h31"},{"n":"MiMo-V2.6-Pro","c":"Xiaomi","sc":62.7,"cache":0.025,"inp":3.0,"out":6.0,"cov":27,"cn":1,"o":1,"slug":"mimo-v-2-6-pro","_id":"h32"},{"n":"GPT-5.6 Terra","c":"OpenAI","sc":62.4,"cache":1.33,"inp":13.31,"out":79.85,"cov":30,"cn":0,"o":0,"slug":"gpt-5-6-terra","_id":"h33"},{"n":"Grok 4.6","c":"xAI","sc":62.3,"cache":3.33,"inp":13.31,"out":39.93,"cov":33,"cn":0,"o":0,"slug":"grok-4-6","_id":"h34"},{"n":"Inkling 2 Small","c":"Thinking Machines Lab","sc":62.1,"cache":0.2,"inp":2.0,"out":6.65,"cov":26,"cn":0,"o":1,"slug":"inkling-2-small","_id":"h35"},{"n":"Qwen3.8 Max","c":"Alibaba","sc":62.1,"cache":1.5,"inp":12.0,"out":36.0,"cov":28,"cn":1,"o":0,"slug":"qwen-3-8-max","_id":"h36"},{"n":"DeepSeek V4.1 Flash","c":"DeepSeek","sc":62.0,"cache":0.02,"inp":1.0,"out":4.0,"cov":33,"cn":1,"o":1,"slug":"deepseek-v-4-1-flash","_id":"h37"},{"n":"Gemini 3.7 Flash","c":"Google","sc":61.7,"cache":1.0,"inp":9.98,"out":49.91,"cov":26,"cn":0,"o":0,"slug":"gemini-3-7-flash","_id":"h38"},{"n":"Step 5 Preview","c":"StepFun","sc":60.9,"cache":0.7,"inp":7.0,"out":20.0,"cov":27,"cn":1,"o":0,"slug":"step-5-preview","_id":"h39"},{"n":"MiniMax-M3.1-Flash","c":"MiniMax","sc":60.0,"cache":0.1,"inp":1.0,"out":4.0,"cov":23,"cn":1,"o":1,"slug":"minimax-m-3-1-flash","_id":"h40"},{"n":"Qwen3.8 Flash Next","c":"Alibaba","sc":59.9,"cache":0.1,"inp":0.8,"out":2.7,"cov":14,"cn":1,"o":1,"slug":"qwen-3-8-flash-next","_id":"h41"},{"n":"Claude Sonnet 5","c":"Anthropic","sc":59.8,"cache":1.33,"inp":13.31,"out":66.54,"cov":26,"cn":0,"o":0,"slug":"claude-sonnet-5","_id":"h42"},{"n":"MiMo V 2.6 Flash","c":"Xiaomi","sc":59.2,"cache":0.02,"inp":1.0,"out":2.0,"cov":26,"cn":1,"o":1,"slug":"mimo-v-2-6-flash","_id":"h43"},{"n":"Muse Spark 1.2","c":"Meta","sc":59.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":22,"cn":0,"o":0,"slug":"muse-spark-1-2","_id":"h44"},{"n":"GPT-6 Luna","c":"OpenAI","sc":59.1,"cache":0.0665,"inp":0.67,"out":3.33,"cov":40,"cn":0,"o":0,"slug":"gpt-6-luna","_id":"h45"},{"n":"Grok 4.5","c":"xAI","sc":58.8,"cache":2.0,"inp":13.31,"out":39.93,"cov":24,"cn":0,"o":0,"slug":"grok-4-5","_id":"h46"},{"n":"DeepSeek V4 Pro 0813","c":"DeepSeek","sc":58.7,"cache":0.15,"inp":4.5,"out":13.5,"cov":31,"cn":1,"o":1,"slug":"deepseek-v-4-pro-20260813","_id":"h47"},{"n":"GLM-5.3 Flash","c":"Z.ai","sc":58.5,"cache":0.23,"inp":0.8,"out":2.8,"cov":34,"cn":1,"o":1,"slug":"glm-5-3-flash","_id":"h48"},{"n":"Muse Spark 1.1","c":"Meta","sc":58.2,"cache":1.0,"inp":8.32,"out":28.28,"cov":17,"cn":0,"o":0,"slug":"muse-spark-1-1","_id":"h49"}]};</script>
+<script type="module">
+/* 模型斩杀线 v2 · 核心算法（纯函数，node --test 可测） */
+
+export const RATIOS = {
+  p80:  { label: '本站 80:13:7', w: [80, 13, 7],
+          hint: '本站自定义：缓存 : 输入 : 输出 = 80 : 13 : 7。由 AIHOT 综合 7:2:1 与编程 97:2:1 折中，按非程序员日常办公 / 轻 Agent 混合使用假设；不是实测账单，也不是 AIHOT 官方比例。' },
+  gen:  { label: '综合 7:2:1', w: [7, 2, 1],
+          hint: '缓存 : 输入 : 输出 = 7 : 2 : 1（日常用量，AIHOT 综合/专业办公口径）' },
+  code: { label: '编程 97:2:1', w: [97, 2, 1],
+          hint: '缓存 : 输入 : 输出 = 97 : 2 : 1（Agent 连续写代码，绝大多数 token 命中缓存）' },
+  sci:  { label: '科研 1:3', w: [0, 1, 3],
+          hint: '输入 : 输出 = 1 : 3，不计缓存（难题思考算输出）' },
+  qa:   { label: '问答 3:1', w: [0, 3, 1],
+          hint: '输入 : 输出 = 3 : 1，不计缓存（问答/创作场景）' }
 };
-const ORDER = ['ttfat','e2e','t','ttft','aihot','tpt'];
 
-const state = {
-  theme:'ttfat', mode:'chart', cn:false, open:false, merge:false,
-  xOp:'ge', xVal:25, xAuto:true, yOp:'ge', yVal:'', pm:'p80',
-  sort:null, dir:-1
-};
+const num = v => typeof v === 'number' && isFinite(v);
 
-const PICK_CN = ['DeepSeek V4.1 Flash 1017','GLM-5.3','Kimi K3.1 Pro','Qwen3.8 Max (0902)'];
-const PICK_AI = ['DeepSeek V4.1 Flash','GLM-5.3','Kimi K3.1 Pro','Qwen3.8 Max 0902'];
-
-/* ============ 工具 ============ */
-const T = () => THEMES[state.theme];
-const isPend = () => !!T().pending;
-const typ = () => T().src;
-
-const PM = {
-  p80:  { label:'本站',     f: d => (80*d.cache + 13*d.inp + 7*d.out) / 100,
-          hint:'本站自定义：缓存 : 输入 : 输出 = 80 : 13 : 7。由 AIHOT 综合 7:2:1 与编程 97:2:1 折中，按非程序员日常办公 / 轻 Agent 混合使用假设；不是实测账单，也不是 AIHOT 官方比例。' },
-  gen:  { label:'综合',     f: d => (7*d.cache + 2*d.inp + d.out) / 10,
-          hint:'缓存 : 输入 : 输出 = 7 : 2 : 1（日常用量，AIHOT 综合/专业办公口径）' },
-  code: { label:'编程',     f: d => (97*d.cache + 2*d.inp + d.out) / 100,
-          hint:'缓存 : 输入 : 输出 = 97 : 2 : 1（Agent 连续写代码，绝大多数 token 命中缓存）' },
-  sci:  { label:'科研',     f: d => (d.inp + 3*d.out) / 4,
-          hint:'输入 : 输出 = 1 : 3，不计缓存（难题思考算输出）' },
-  qa:   { label:'知识问答', f: d => (3*d.inp + d.out) / 4,
-          hint:'输入 : 输出 = 3 : 1，不计缓存（问答/创作场景）' }
-};
-function priceOf(d){ return PM[state.pm].f(d); }
-
-function yValOf(d){
-  const th = T();
-  if(typ() === 'aihot') return priceOf(d);
-  return d[th.field];
-}
-function xValOf(d){ return typ() === 'aihot' ? d.sc : d.i; }
-
-function fmtSec(v){ return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2); }
-function fmtMoney(v){ return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2); }
-function fmtY(v){
-  const u = T().unit;
-  if(u === 'tok/s') return v.toFixed(1);
-  if(u === 's') return fmtSec(v);
-  if(u === '¥/1M') return fmtMoney(v);
-  if(u === 'min') return v.toFixed(1);
-  return v.toFixed(1);
-}
-function fmtYFull(v){
-  const u = T().unit;
-  return fmtY(v) + (u === 's' ? ' s' : u === '¥/1M' ? ' 元/1M' : u === 'min' ? ' 分钟' : ' ' + u);
+/* 折算价：任一价格缺失返回 null，绝不把缺失当 0 */
+export function blendPrice(d, key = 'p80') {
+  if (!num(d.cache) || !num(d.inp) || !num(d.out)) return null;
+  const w = RATIOS[key].w, s = w[0] + w[1] + w[2];
+  return (w[0] * d.cache + w[1] * d.inp + w[2] * d.out) / s;
 }
 
-/* ============ 数据整形 ============ */
-AA.forEach((d,i)=>{ d._id = 'a'+i; d._src='aa'; d._y = d; });
-AI.forEach((d,i)=>{ d._id = 'h'+i; d._src='aihot'; });
-
-function baseList(){
-  return typ() === 'aihot' ? AI.slice() : AA.slice();
-}
-function passes(d){
-  if(state.cn && !d.cn) return false;
-  if(state.open && !d.o) return false;
-  const x = xValOf(d), y = yValOf(d);
-  if(x == null || y == null) return false;
-  if(state.xVal !== ''){
-    const v = +state.xVal;
-    if(state.xOp === 'ge' ? x < v : x > v) return false;
-  }
-  if(state.yVal !== ''){
-    const v = +state.yVal;
-    if(state.yOp === 'ge' ? y < v : y > v) return false;
-  }
-  return true;
-}
-function dedupe(list){
-  const m = new Map();
-  list.forEach(d=>{
-    const k = d.n;
-    const c = m.get(k);
-    if(!c || d.i > c.i) m.set(k, d);
+/* 帕累托前沿：xBetter/yBetter ∈ 'low'|'high'；返回按 x 升序的前沿点 */
+export function pareto(pts, xBetter, yBetter) {
+  const ps = pts.filter(p => num(p.x) && num(p.y));
+  const sx = xBetter === 'low' ? -1 : 1;
+  const sy = yBetter === 'low' ? -1 : 1;
+  const eps = 1e-9;
+  const front = ps.filter(p => !ps.some(q => q !== p &&
+    (sx * q.x >= sx * p.x - eps) && (sy * q.y >= sy * p.y - eps) &&
+    (sx * q.x > sx * p.x + eps || sy * q.y > sy * p.y + eps)));
+  const seen = new Set();
+  const uniq = front.filter(p => {
+    const k = p.x + '|' + p.y;
+    if (seen.has(k)) return false;
+    seen.add(k); return true;
   });
-  return Array.from(m.values());
-}
-function current(){
-  const l = baseList().filter(passes);
-  return (state.merge && typ() === 'aa') ? dedupe(l) : l;
+  return uniq.sort((a, b) => a.x - b.x || a.y - b.y);
 }
 
-function pareto(list){
-  const better = T().better;
-  const s = list.slice().sort((a,b)=>{
-    const xa = xValOf(a), xb = xValOf(b);
-    if(xb !== xa) return xb - xa;
-    return better === 'high' ? yValOf(b) - yValOf(a) : yValOf(a) - yValOf(b);
-  });
-  const out = [];
-  let best = null;
-  s.forEach(d=>{
-    const y = yValOf(d);
-    // 完全并列的点同样在前沿上：用「不劣于」而非「严格优于」
-    if(best === null || (better === 'high' ? y >= best - 1e-9 : y <= best + 1e-9)){
-      out.push(d);
-      best = best === null ? y : (better === 'high' ? Math.max(best, y) : Math.min(best, y));
-    }
-  });
-  return out;
-}
-
-/* ============ 主题栏 ============ */
-function renderThemes(){
-  const box = document.getElementById('themes');
-  box.innerHTML = '';
-  ORDER.forEach(k=>{
-    const th = THEMES[k];
-    const b = document.createElement('button');
-    b.className = 'th-btn' + (k === state.theme ? ' on' : '') + (th.pending ? ' pend' : '');
-    b.innerHTML = (th.pending ? '<span class="dot"></span>' : '') +
-      th.name + ' <small>' + th.abbr + '</small>';
-    b.addEventListener('click', ()=>{
-      state.theme = k; state.sort = null; state.dir = -1; state.xAuto = true;
-      syncFloor(); syncLabels(); render();
-    });
-    box.appendChild(b);
-  });
-}
-
-function syncLabels(){
-  const th = T();
-  document.getElementById('ledeMetric').textContent = th.name;
-  document.getElementById('yLb').textContent = th.name;
-  document.getElementById('yUnit').textContent = th.unit === '¥/1M' ? '元/1M' : th.unit === 'min' ? '分钟' : th.unit;
-  document.getElementById('xLb').textContent = typ() === 'aihot' ? 'AIHOT 评分' : 'AA 评分';
-  document.getElementById('eyebrow').textContent = typ() === 'aihot'
-    ? 'AIHOT 模型榜 · ' + SNAP + ' 快照 · ' + N_AI + ' 个模型'
-    : 'Artificial Analysis · ' + SNAP + ' 快照 · ' + N_CFG + ' 条配置 / ' + N_MODEL + ' 个模型';
-  document.getElementById('pmRow').style.display = typ() === 'aihot' ? 'flex' : 'none';
-  document.getElementById('pmHint').textContent = PM[state.pm].hint;
-  document.getElementById('fMerge').parentElement.style.display = typ() === 'aihot' ? 'none' : 'inline-flex';
-  document.getElementById('opY').textContent = state.yOp === 'ge' ? '≥' : '≤';
-  document.getElementById('opX').textContent = state.xOp === 'ge' ? '≥' : '≤';
-  document.getElementById('valX').value = state.xVal;
-  document.getElementById('valY').value = state.yVal;
-  document.getElementById('valY').placeholder = '不限';
-}
-
-/* ============ 榜单 ============ */
-function cols(){
-  if(typ() === 'aihot'){
-    return [
-      {k:'rk', t:'#', w:'52px'},
-      {k:'n', t:'模型', w:'29%'},
-      {k:'c', t:'厂商', w:'14%', cls:'hide-s'},
-      {k:'sc', t:'AIHOT 评分', w:'116px'},
-      {k:'main', t:T().name, w:'128px', metric:true},
-      {k:'cache', t:'缓存命中', w:'104px'},
-      {k:'inp', t:'输入价', w:'100px'},
-      {k:'out', t:'输出价', w:'100px', cls:'hide-s'},
-      {k:'cov', t:'评测覆盖', w:'92px', cls:'hide-s'},
-      {k:'tags', t:'属性', w:'140px'}
-    ];
+/* 阶梯斩杀线路径：横平竖直；head/tail 为两端虚线延伸 */
+export function stepPath(fr, sx, sy, x0, x1) {
+  if (!fr.length) return { solid: '', head: '', tail: '' };
+  let d = 'M' + sx(fr[0].x) + ',' + sy(fr[0].y);
+  for (let i = 1; i < fr.length; i++) {
+    d += ' L' + sx(fr[i].x) + ',' + sy(fr[i - 1].y) +
+         ' L' + sx(fr[i].x) + ',' + sy(fr[i].y);
   }
-  const cs = [
-    {k:'rk', t:'#', w:'52px'},
-    {k:'n', t:'模型', w:'26%'},
-    {k:'c', t:'厂商', w:'12%', cls:'hide-s'},
-    {k:'i', t:'AA 评分', w:'92px'},
-    {k:'main', t:T().name, w:'112px', metric:true}
-  ];
-  [
-    {k:'t', t:'输出速度', w:'96px'},
-    {k:'ttfat', t:'TTFAT', w:'92px', cls:'hide-s'},
-    {k:'e2e', t:'端到端', w:'92px'},
-    {k:'tpt', t:'任务耗时', w:'100px', cls:'hide-s'},
-    {k:'ct', t:'成本/任务', w:'100px', cls:'hide-s'}
-  ].forEach(c=>{ if(c.k !== T().field) cs.push(c); });
-  cs.push({k:'tags', t:'属性', w:'130px'});
-  return cs;
-}
-
-function sortKey(){ return state.sort || 'main'; }
-
-function getVal(d,k){
-  switch(k){
-    case 'rk': return 0;
-    case 'n': return d.n;
-    case 'c': return d.c || '';
-    case 'i': return d.i;
-    case 'sc': return d.sc;
-    case 'main': return yValOf(d);
-    case 't': return d.t;
-    case 'ttfat': return d.ttfat;
-    case 'e2e': return d.e2e;
-    case 'ttft': return d.ttft;
-    case 'tpt': return d.tpt == null ? -1 : d.tpt;
-    case 'ct': return d.ct == null ? -1 : d.ct;
-    case 'cache': return d.cache;
-    case 'inp': return d.inp;
-    case 'out': return d.out;
-    case 'cov': return d.cov == null ? -1 : d.cov;
-    default: return 0;
-  }
-}
-
-function isNullVal(d, k){
-  if(k === 'tpt') return d.tpt == null;
-  if(k === 'ct') return d.ct == null;
-  if(k === 'cov') return d.cov == null;
-  return false;
-}
-function sortList(list){
-  const k = sortKey();
-  if(k === 'n' || k === 'c'){
-    return list.slice().sort((a,b)=> String(getVal(a,k)).localeCompare(String(getVal(b,k)),'zh'));
-  }
-  const dir = state.sort ? state.dir : (k === 'main' && T().better === 'low' ? 1 : -1);
-  return list.slice().sort((a,b)=>{
-    const na = isNullVal(a,k), nb = isNullVal(b,k);
-    if(na !== nb) return na ? 1 : -1;            // 空值恒置底，不参与数值比较
-    if(na && nb) return a.n.localeCompare(b.n,'zh');
-    const d = (getVal(a,k) - getVal(b,k)) * dir;
-    return d || a.n.localeCompare(b.n,'zh');
-  });
-}
-
-function renderHead(){
-  const row = document.getElementById('theadRow');
-  row.innerHTML = '';
-  cols().forEach(c=>{
-    const th = document.createElement('th');
-    th.textContent = c.t;
-    th.style.width = c.w || '';
-    if(c.cls) th.className = c.cls;
-    if(c.metric) th.classList.add('metric');
-    if((state.sort || 'main') === c.k){
-      th.classList.add('sorted');
-      const dd = state.sort ? state.dir : (c.k === 'main' && T().better === 'low' ? 1 : -1);
-      th.innerHTML += '<span class="arw">' + (dd === -1 ? '▼' : '▲') + '</span>';
-    }
-    if(c.k === 'rk' || c.k === 'tags'){ th.style.cursor = 'default'; }
-    else{
-      th.addEventListener('click', ()=>{
-        if((state.sort || 'main') === c.k) state.dir = -state.dir;
-        else {
-          state.sort = c.k;
-          // 低优指标首点即升序（越小越靠前），与表头箭头一致
-          state.dir = (c.k === 'n' || c.k === 'c') ? 1
-            : (c.k === 'main' && T().better === 'low') ? 1 : -1;
-        }
-        render();
-      });
-    }
-    row.appendChild(th);
-  });
-}
-
-function cellOf(d, k, isF, idx){
-  switch(k){
-    case 'rk': return '<td class="rk">' + (idx+1) + '</td>';
-    case 'n': return '<td class="nm">' + (isF?'<span class="dot"></span>':'') + d.n +
-      (d.e?'<span class="eff">'+d.e+'</span>':'') + '</td>';
-    case 'c': return '<td class="by hide-s">' + d.c + '</td>';
-    case 'i': return '<td class="num">' + d.i.toFixed(1) + '</td>';
-    case 'sc': return '<td class="num hi">' + d.sc.toFixed(1) + '</td>';
-    case 'main': return '<td class="num hi">' + (typ()==='aihot'?'¥':'') + fmtY(yValOf(d)) + '</td>';
-    case 't': return '<td class="num">' + d.t.toFixed(1) + '</td>';
-    case 'ttfat': return '<td class="num mute hide-s">' + fmtSec(d.ttfat) + '</td>';
-    case 'e2e': return '<td class="num">' + fmtSec(d.e2e) + '</td>';
-    case 'tpt': return '<td class="num mute hide-s">' + (d.tpt==null?'—':d.tpt.toFixed(1) + ' min') + '</td>';
-    case 'ct': return '<td class="num mute hide-s">' + (d.ct==null?'—':'$'+d.ct.toFixed(2)) + '</td>';
-    case 'cache': return '<td class="num">¥' + fmtMoney(d.cache) + '</td>';
-    case 'inp': return '<td class="num">¥' + fmtMoney(d.inp) + '</td>';
-    case 'out': return '<td class="num hide-s">¥' + fmtMoney(d.out) + '</td>';
-    case 'cov': return '<td class="num mute hide-s">' + (d.cov==null?'—':d.cov + ' 项') + '</td>';
-    case 'tags': return '<td>' + (d.o?'<span class="tg o">开源</span>':'') + (d.cn?'<span class="tg c">国产</span>':'') +
-      (isF?'<span class="tg f">前沿</span>':'') + '</td>';
-    default: return '<td></td>';
-  }
-}
-
-function renderBoard(list, front){
-  renderHead();
-  const tbody = document.getElementById('tbody');
-  const emptyMsg = document.getElementById('emptyMsg');
-  const foot = document.getElementById('boardFoot');
-  const fs = new Set(front.map(d=>d._id));
-
-  const rows = sortList(list).slice(0, 30);
-  const sortLabel = state.sort ? ((cols().find(c=>c.k===state.sort)||{}).t || T().name) : T().name;
-  foot.innerHTML = '按 <b>' + sortLabel + '</b> 排序 · 显示前 <b>' + rows.length + '</b> / 共 <b>' + list.length + '</b> 条';
-  if(!rows.length){
-    tbody.innerHTML = ''; emptyMsg.style.display = 'block'; foot.style.display = 'none'; return;
-  }
-  emptyMsg.style.display = 'none'; foot.style.display = 'block';
-
-  const cs = cols();
-  let html = '';
-  rows.forEach((d,idx)=>{
-    const isF = fs.has(d._id);
-    html += '<tr class="' + (isF?'is-front':'') + '">' +
-      cs.map(c=> cellOf(d, c.k, isF, idx)).join('') + '</tr>';
-  });
-  tbody.innerHTML = html;
-}
-
-/* ============ 图表 ============ */
-const NS = 'http://www.w3.org/2000/svg';
-const W=1320, H=780, ML=92, MR=186, MT=34, MB=66;
-const PW = W-ML-MR, PH = H-MT-MB;
-
-const svg = document.getElementById('chart');
-const tip = document.getElementById('tip');
-
-function el(tag, attrs, txt){
-  const e = document.createElementNS(NS, tag);
-  for(const k in attrs) e.setAttribute(k, attrs[k]);
-  if(txt !== undefined) e.textContent = txt;
-  return e;
-}
-const colorOf = d => d.cn ? '#235446' : (d.o ? '#7E9C8C' : '#BFC3BA');
-
-function niceStep(x){
-  const e = Math.pow(10, Math.floor(Math.log10(x)));
-  const f = x/e;
-  return (f<=1?1:f<=2?2:f<=5?5:10)*e;
-}
-function ticks(lo, hi, isLog, div){
-  div = div || 5;
-  const out = [];
-  if(isLog){
-    const p0 = Math.floor(Math.log10(lo)), p1 = Math.ceil(Math.log10(hi));
-    for(let p=p0; p<=p1; p++) for(const m of [1,2,5]){
-      const v = m*Math.pow(10,p);
-      if(v >= lo*0.97 && v <= hi*1.03) out.push(v);
-    }
-  } else {
-    const step = niceStep((hi-lo)/div);
-    for(let v=Math.ceil(lo/step)*step; v<=hi; v+=step) out.push(+v.toFixed(4));
-  }
-  return out;
-}
-function fmtTick(v){
-  if(v>=1000) return (v/1000) + 'k';
-  if(v>=1) return String(+v.toFixed(2));
-  return String(+v.toFixed(2));
-}
-
-function domain(src){
-  const list = (src && src.length ? src : baseList()).filter(d=> xValOf(d)!=null && yValOf(d)!=null);
-  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
-  list.forEach(d=>{
-    const x=xValOf(d), y=yValOf(d);
-    x0=Math.min(x0,x); x1=Math.max(x1,x); y0=Math.min(y0,y); y1=Math.max(y1,y);
-  });
-  if(!isFinite(x0)){ x0=0;x1=100;y0=1;y1=2; }
-  const xpad=(x1-x0)*0.06 || 2;
+  const last = fr[fr.length - 1];
   return {
-    x0:x0-xpad, x1:x1+xpad,
-    y0:y0*(T().log?0.86:1)-(T().log?0:0.1*(y1-y0)),
-    y1:y1*(T().log?1.16:1)+(T().log?0:0.1*(y1-y0))
+    solid: d,
+    head: 'M' + sx(x0) + ',' + sy(fr[0].y) + ' L' + sx(fr[0].x) + ',' + sy(fr[0].y),
+    tail: 'M' + sx(last.x) + ',' + sy(last.y) + ' L' + sx(x1) + ',' + sy(last.y)
   };
 }
 
-function renderChart(list, front){
-  svg.innerHTML = '';
-  const g = el('g', {});
-  const fs = new Set(front.map(d=>d._id));
-  const th = T();
-  const dm = domain(list);
-  const isLog = !!th.log;
-  const ly = v => isLog ? Math.log10(Math.max(v, dm.y0*0.9)) : v;
-  const LY0 = ly(dm.y0), LY1 = ly(dm.y1);
-  const toX = x => ML + (x-dm.x0)/(dm.x1-dm.x0)*PW;
-  const toY = y => MT + (LY1-ly(y))/(LY1-LY0)*PH;
+/* 每榜前 N：跳过空值；dir='desc' 大者优先 */
+export function topN(arr, val, dir = 'desc', n = 30) {
+  const ok = arr.filter(d => num(val(d)));
+  ok.sort((a, b) => dir === 'desc' ? val(b) - val(a) : val(a) - val(b));
+  return ok.slice(0, n);
+}
 
-  ticks(dm.y0, dm.y1, isLog).forEach(v=>{
-    const y = toY(v);
-    if(y < MT-2 || y > MT+PH+2) return;
-    g.appendChild(el('line',{x1:ML,y1:y,x2:ML+PW,y2:y,class:'grid'}));
-    g.appendChild(el('text',{x:ML-12,y:y+4,'text-anchor':'end',class:'tick'}, fmtTick(v)));
-  });
-  ticks(dm.x0, dm.x1, false, 8).forEach(v=>{
-    const x = toX(v);
-    if(x < ML-2 || x > ML+PW+2) return;
-    g.appendChild(el('line',{x1:x,y1:MT,x2:x,y2:MT+PH,class:'grid'}));
-    g.appendChild(el('text',{x:x,y:MT+PH+24,'text-anchor':'middle',class:'tick'}, fmtTick(v)));
-  });
-  g.appendChild(el('line',{x1:ML,y1:MT+PH,x2:ML+PW,y2:MT+PH,class:'axis'}));
-  g.appendChild(el('line',{x1:ML,y1:MT,x2:ML,y2:MT+PH,class:'axis'}));
+export function unionBy(a, b, key = '_id') {
+  const m = new Map(a.map(d => [d[key], d]));
+  b.forEach(d => { if (!m.has(d[key])) m.set(d[key], d); });
+  return [...m.values()];
+}
 
-  const fr = front.slice().sort((a,b)=> xValOf(a) - xValOf(b));
-  if(fr.length > 1){
-    let d = 'M ' + toX(xValOf(fr[0])) + ' ' + toY(yValOf(fr[0]));
-    for(let k=0;k<fr.length;k++){
-      const cur=fr[k], nxt=fr[k+1];
-      if(nxt) d += ' L ' + toX(xValOf(nxt)) + ' ' + toY(yValOf(cur)) + ' L ' + toX(xValOf(nxt)) + ' ' + toY(yValOf(nxt));
+/* 对数刻度：1/2/5 步进；非法/非正区间返回空 */
+export function logTicks(min, max) {
+  const out = [];
+  if (!(min > 0) || !(max > 0) || max < min) return out;
+  const lo = Math.floor(Math.log10(min)), hi = Math.ceil(Math.log10(max));
+  for (let e = lo; e <= hi; e++)
+    for (const m of [1, 2, 5]) {
+      const v = m * Math.pow(10, e);
+      if (v >= min * (1 - 1e-9) && v <= max * (1 + 1e-9)) out.push(v);
     }
-    const lastX = toX(xValOf(fr[fr.length-1])), firstX = toX(xValOf(fr[0]));
-    const close = th.better === 'high'
-      ? ' L ' + lastX + ' ' + (MT+PH) + ' L ' + firstX + ' ' + (MT+PH) + ' Z'
-      : ' L ' + lastX + ' ' + MT + ' L ' + firstX + ' ' + MT + ' Z';
-    g.appendChild(el('path',{d: d + close, fill:'#EEF3EF', 'fill-opacity':.45, stroke:'none'}));
-    g.appendChild(el('path',{d: d, fill:'none', stroke:'#235446','stroke-width':2,'stroke-linejoin':'round',opacity:.85}));
+  return out;
+}
+
+export function linTicks(min, max, n = 6) {
+  const span = max - min || 1;
+  const step0 = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0) || mag * 10;
+  const out = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+export const fmt = {
+  sec: v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2),
+  money: v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3),
+  min: v => v >= 100 ? v.toFixed(0) : v.toFixed(1),
+  score: v => v.toFixed(1)
+};
+/* 模型斩杀线 v2 · 渲染层（与 core.js 同模块拼接，无 import） */
+const D = window.__DATA__;
+const META = D.meta;
+const state = { q: '', cn: false, open: false, pm: 'p80', ds: 'aa',
+                sort: { aa: { k: 'i', dir: -1 }, aihot: { k: 'sc', dir: -1 } } };
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
+  c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const CHARTS = [
+  { id: 'cost', src: 'aa', title: '智能 × 每任务成本', tier: 'budget',
+    x: { f: 'ct', better: 'low', log: true, label: '每任务成本（美元 · 对数刻度）', fmt: v => '$' + fmt.money(v) },
+    y: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    sub: 'AA 实测跑完智能指数全部任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。' },
+  { id: 'price', src: 'aihot', title: 'AIHOT 评分 × 折算价', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: '折算价（¥/百万 Token · 对数刻度）', fmt: v => '¥' + fmt.money(v) },
+    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT 评分', fmt: fmt.score },
+    sub: '评分来自 AIHOT 综合榜；价格按右侧所选口径折算，不是实测账单。' },
+  { id: 'time', src: 'aa', title: '智能 × 每任务时间', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', fmt: fmt.min },
+    sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。' },
+  { id: 'ttft', src: 'aa', title: '智能 × 首 Token 延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    y: { f: 'ttft', better: 'low', log: true, label: 'TTFT（秒 · 对数刻度）', fmt: fmt.sec },
+    sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。' },
+  { id: 'ttfat', src: 'aa', title: '智能 × 首答案延迟', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能指数', fmt: fmt.score },
+    y: { f: 'ttfat', better: 'low', log: true, label: 'TTFAT（秒 · 对数刻度）', fmt: fmt.sec },
+    sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。' }
+];
+
+function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
+function yval(d, ch) { return d[ch.y.f]; }
+function passes(d) {
+  if (state.cn && !d.cn) return false;
+  if (state.open && !d.o) return false;
+  if (state.q) {
+    const q = state.q.toLowerCase();
+    if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q))) return false;
   }
+  return true;
+}
+function points(ch) {
+  const src = ch.src === 'aa' ? D.aa : D.aihot;
+  return src.filter(passes).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
+            .filter(p => num(p._x) && num(p._y))
+            .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
+}
 
-  const picks = typ() === 'aihot' ? PICK_AI : PICK_CN;
-  const isPick = d => picks.indexOf(d.n) >= 0;
+/* ---------- 坐标 ---------- */
+const W = 980, H = 520, ML = 66, MR = 128, MT = 20, MB = 48;
+const IW = W - ML - MR, IH = H - MT - MB;
+function scaleLog(vs) {
+  const lo = Math.min(...vs) * 0.75, hi = Math.max(...vs) * 1.35;
+  const a = Math.log10(lo), b = Math.log10(hi);
+  return { lo, hi, ticks: logTicks(lo, hi), pos: v => (Math.log10(v) - a) / (b - a) };
+}
+function scaleLin(vs) {
+  const mn = Math.min(...vs), mx = Math.max(...vs), pad = (mx - mn || 1) * 0.08;
+  const lo = Math.max(0, mn - pad), hi = mx + pad;
+  return { lo, hi, ticks: linTicks(lo, hi, 6), pos: v => (v - lo) / (hi - lo) };
+}
 
-  list.forEach(d=>{
-    if(fs.has(d._id)) return;
-    const c = el('circle',{cx:toX(xValOf(d)), cy:toY(yValOf(d)), r:4.6, fill:colorOf(d), opacity:.75, class:'dot'});
-    c.dataset.id = d._id; g.appendChild(c);
+function renderChart(ch, animate) {
+  const pts = points(ch);
+  const svgEl = document.getElementById('svg-' + ch.id);
+  const tierEl = document.getElementById('tiers-' + ch.id);
+  const noteEl = document.getElementById('note-' + ch.id);
+  if (!pts.length) {
+    svgEl.innerHTML = '<text x="490" y="260" text-anchor="middle" class="empty-t">当前筛选下没有可用数据</text>';
+    tierEl.innerHTML = ''; noteEl.textContent = ''; return;
+  }
+  const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
+  const fr = pareto(pts.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
+  const frIds = new Set(fr.map(p => p._id));
+  const shown = unionBy(top, fr);
+  const sx = ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x));
+  const sy = ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y));
+  const X = v => ML + sx.pos(v) * IW;
+  const Y = v => MT + (1 - sy.pos(v)) * IH;
+
+  let g = '';
+  sx.ticks.forEach(t => {
+    g += `<line x1="${X(t)}" y1="${MT}" x2="${X(t)}" y2="${MT + IH}" class="grid"/>` +
+         `<text x="${X(t)}" y="${MT + IH + 18}" text-anchor="middle" class="tick">${esc(ch.x.fmt(t))}</text>`;
   });
-  list.filter(d=> isPick(d) && !fs.has(d._id)).forEach(d=>{
-    const cx=toX(xValOf(d)), cy=toY(yValOf(d));
-    const c = el('circle',{cx:cx, cy:cy, r:6.5, fill:colorOf(d), stroke:'#fff','stroke-width':2, class:'dot'});
-    c.dataset.id = d._id; g.appendChild(c);
-    g.appendChild(el('circle',{cx:cx, cy:cy, r:10.5, fill:'none', stroke:colorOf(d),'stroke-width':1.2, opacity:.4,'pointer-events':'none'}));
+  sy.ticks.forEach(t => {
+    g += `<line x1="${ML}" y1="${Y(t)}" x2="${ML + IW}" y2="${Y(t)}" class="grid"/>` +
+         `<text x="${ML - 8}" y="${Y(t) + 3.5}" text-anchor="end" class="tick">${esc(ch.y.fmt(t))}</text>`;
   });
-  front.forEach(d=>{
-    const c = el('circle',{cx:toX(xValOf(d)), cy:toY(yValOf(d)), r:6, fill:'#235446', stroke:'#fff','stroke-width':2, class:'dot'});
-    c.dataset.id = d._id; g.appendChild(c);
+  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis">${esc(ch.x.label)}</text>`;
+  g += `<text transform="translate(16 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis">${esc(ch.y.label)}</text>`;
+
+  const path = stepPath(fr, X, Y, ML, ML + IW);
+  g += `<path d="${path.head}" class="front-dash"/><path d="${path.tail}" class="front-dash"/>`;
+  g += `<path d="${path.solid}" class="front-solid" id="front-${ch.id}"/>`;
+
+  shown.forEach(p => {
+    const on = frIds.has(p._id);
+    g += `<circle cx="${X(p._x)}" cy="${Y(p._y)}" r="${on ? 5.5 : 4}" class="${on ? 'dot front' : 'dot'}" ` +
+         `fill="${esc(p.color || '#697068')}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" ` +
+         `role="img" aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}"/>`;
   });
-
-  const labels = [];
-  front.forEach(d=> labels.push({x:toX(xValOf(d)), y:toY(yValOf(d)), t:d.n, c:'#235446', p:3, v:fmtY(yValOf(d))}));
-  list.filter(d=> isPick(d) && !fs.has(d._id)).forEach(d=> labels.push({x:toX(xValOf(d)), y:toY(yValOf(d)), t:d.n, c:'#4A6F63', p:2, v:fmtY(yValOf(d))}));
-
   const placed = [];
-  labels.sort((a,b)=> b.p-a.p || a.y-b.y).forEach(L=>{
-    const num = ' ' + L.v;
-    const wEst = (L.t.length + num.length)*6.8 + 10, hEst = 17;
-    const leftFirst = L.x > ML + PW*0.84;
-    const cands = leftFirst
-      ? [[-14,-8],[-14,12],[-14,-30],[-14,32],[14,-8],[14,12],[0,-26],[0,28],[-14,-50],[14,-50]]
-      : [[14,-8],[14,12],[-14,-8],[-14,12],[14,-30],[-14,-30],[0,-26],[0,28],[14,-50],[-14,-50]];
-    let ok = null;
-    for(const cd of cands){
-      const dx = cd[0], dy = cd[1];
-      const anchor = dx>=0 ? 'start' : 'end';
-      const bx = dx>=0 ? L.x+dx : L.x+dx-wEst;
-      const by = L.y + dy - hEst/2;
-      const box = {x:bx, y:by, w:wEst, h:hEst};
-      if(box.x < ML-52 || box.x+box.w > W-6) continue;
-      if(placed.some(p=> !(box.x+p.w<p.x || box.x>p.x+p.w || box.y+p.h<p.y || box.y>p.y+p.h))) continue;
-      ok = {box:box, anchor:anchor, dx:dx, dy:dy};
+  const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  fr.forEach(p => {
+    const w = p.n.length * 6.1 + 10;
+    const right = X(p._x) > ML + IW - 90;
+    const x0 = right ? X(p._x) - 9 - w : X(p._x) + 9;
+    for (const dy of [-12, 18, -27, 33]) {
+      const box = [x0 - 2, Y(p._y) + dy - 11, x0 + w + 2, Y(p._y) + dy + 4];
+      if (box[0] < ML - 4 || box[2] > W - 4 || placed.some(b => hit(box, b))) continue;
+      placed.push(box);
+      g += `<text x="${right ? X(p._x) - 9 : X(p._x) + 9}" y="${Y(p._y) + dy}" text-anchor="${right ? 'end' : 'start'}" class="flab">${esc(p.n)}</text>`;
       break;
     }
-    if(!ok) ok = {box:{x:L.x+14,y:L.y-8,w:wEst,h:hEst}, anchor:'start', dx:14, dy:-8};
-    placed.push(ok.box);
-    const tx = L.x+ok.dx, ty = L.y+ok.dy;
-    if(Math.abs(ok.dy) > 18) g.appendChild(el('line',{x1:L.x,y1:L.y,x2:ok.dx>=0?tx-3:tx+3,y2:ty,class:'leader',stroke:L.c}));
-    const t = el('text',{x:tx,y:ty+4,'text-anchor':ok.anchor,class:'lbl',fill:L.c}, L.t);
-    const sp = document.createElementNS(NS,'tspan');
-    sp.setAttribute('fill','#A8A499'); sp.setAttribute('font-weight','400'); sp.textContent = num;
-    t.appendChild(sp); g.appendChild(t);
   });
+  svgEl.innerHTML = g;
+  svgEl.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
-  const noteY = th.better === 'high' ? toY(dm.y1) + 26 : toY(dm.y0) - 14;
-  g.appendChild(el('text',{x:toX(dm.x1) - 14, y:noteY,'text-anchor':'end',class:'lbl-s',fill:'#A6ADA3'},
-    th.better === 'high' ? '↑ 现有模型无人达到这一区域' : '↓ 现有模型无人达到这一区域'));
-  g.appendChild(el('text',{x:0,y:0,class:'axttl','text-anchor':'middle',transform:'translate(26,' + (MT+PH/2) + ') rotate(-90)'},
-    th.name + ' · ' + (th.unit === '¥/1M' ? '元/百万 token' : th.unit === 'min' ? '分钟' : th.unit) + (th.better === 'high' ? '（越高越好）' : '（越低越好）')));
-  g.appendChild(el('text',{x:ML+PW/2,y:H-14,'text-anchor':'middle',class:'axttl'},
-    typ() === 'aihot' ? 'AIHOT 评分（50 = 参照模型均值，越高越强）' : 'AA 智能指数（越高越聪明）'));
-
-  svg.appendChild(g);
-}
-
-/* ============ 洞察 ============ */
-function insights(list, front){
-  const th = T();
-  const band = th.better;
-  if(!list.length) return [];
-  const byX = list.slice().sort((a,b)=> xValOf(b)-xValOf(a));
-  const topX = xValOf(byX[0]);
-  const tier = list.filter(d=> xValOf(d) >= topX - (typ()==='aihot'?2:4));
-  const sortedY = tier.slice().sort((a,b)=> band==='high' ? yValOf(b)-yValOf(a) : yValOf(a)-yValOf(b));
-  const bestS = sortedY[0], worstS = sortedY[sortedY.length-1];
-
-  const sortedAll = list.slice().sort((a,b)=> band==='high' ? yValOf(b)-yValOf(a) : yValOf(a)-yValOf(b));
-  const bestY = sortedAll[0], worstY = sortedAll[sortedAll.length-1];
-
-  const out = [];
-  const bandW = typ()==='aihot' ? 2 : 4;
-  const priceY = th.unit === '¥/1M';
-  const bestWord = priceY ? '最便宜' : '最快';
-  if(tier.length > 1){
-    const ratio = band==='high'
-      ? yValOf(bestS) / Math.max(yValOf(worstS), 0.001)
-      : yValOf(worstS) / Math.max(yValOf(bestS), 0.001);
-    out.push({
-      t:'SAME TIER',
-      h:'评分最高这一档，差 ' + (ratio>=10 ? ratio.toFixed(0) : ratio.toFixed(1)) + ' 倍',
-      d:'评分 ≥ <b>' + (topX-bandW).toFixed(0) + '</b> 的 ' + tier.length + ' 条里，<b>' + bestS.n + '</b> 的' + th.name +
-        '是 <b>' + fmtYFull(yValOf(bestS)) + '</b>，<b>' + worstS.n + '</b> 是 <b>' + fmtYFull(yValOf(worstS)) + '</b>。'
-    });
+  if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const el = document.getElementById('front-' + ch.id);
+    const len = el.getTotalLength();
+    el.style.strokeDasharray = len;
+    el.style.strokeDashoffset = len;
+    el.getBoundingClientRect();
+    el.style.transition = 'stroke-dashoffset 1.1s ease-out';
+    el.style.strokeDashoffset = '0';
   }
-  const uniqFront = [...new Set(front.map(d=>d.n))];
-  out.push({
-    t:'FRONTIER',
-    h:'只有 ' + uniqFront.length + ' 款站在线上',
-    d: front.length
-      ? '当前筛选下，不被任何人全面压制的只有 <b>' + uniqFront.slice(0,3).join('、') + '</b>' +
-        (uniqFront.length>3 ? ' 等 <b>'+uniqFront.length+'</b> 款' : '') + '。其余 <b>' + (list.length-front.length) + '</b> 条配置都能被替代。'
-      : '当前筛选下没有可比较的点。'
-  });
-  out.push({
-    t:'RANGE',
-    h: bestWord + '的 ' + fmtYFull(yValOf(bestY)),
-    d:'<b>' + bestY.n + '</b> 是这一项的最优（' + xValOf(bestY).toFixed(1) + ' 分）；最差的是 <b>' + worstY.n +
-      '</b>，' + fmtYFull(yValOf(worstY)) + '，相差 <b>' +
-      (band==='high' ? (yValOf(bestY)/Math.max(yValOf(worstY),0.001)).toFixed(0) : (yValOf(worstY)/Math.max(yValOf(bestY),0.001)).toFixed(0)) + ' 倍</b>。'
-  });
-  return out.slice(0,3);
+
+  const rows = fr.map(p => {
+    const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(p._x) : '≥ ' + ch.x.fmt(p._x);
+    return `<li><span class="tgate num">${esc(gate)}</span>` +
+           `<span class="tname">${esc(p.n)}${p.e ? `<i class="eff num">${esc(p.e)}</i>` : ''}</span>` +
+           `<b class="tval num">${esc(ch.y.fmt(p._y))}</b></li>`;
+  }).join('');
+  tierEl.innerHTML = `<div class="tier-h"><span>斩杀线上 <b class="num">${fr.length}</b> 个配置</span>` +
+                     `<span>${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}</span></div>` +
+                     `<ul class="tier-list">${rows}</ul>`;
+  noteEl.textContent = `入图 ${shown.length} 个配置（按${ch.y.label}前 30 ∪ 全量前沿）；线外 ${pts.length - fr.length} 个被支配。`;
 }
 
-function renderInsights(list, front){
-  const box = document.getElementById('insights');
-  const items = insights(list, front);
-  box.innerHTML = items.map(x=>
-    '<div class="ins"><div class="t">' + x.t + '</div><div class="h">' + x.h + '</div><div class="d">' + x.d + '</div></div>'
-  ).join('');
-  box.style.display = items.length ? 'grid' : 'none';
+/* ---------- 明细表 ---------- */
+const COLS = {
+  aa: [
+    { k: 'n', t: '模型 / 配置', get: d => esc(d.n) + (d.e ? ` <i class="eff num">${esc(d.e)}</i>` : '') },
+    { k: 'c', t: '厂商', get: d => esc(d.c) },
+    { k: 'i', t: '智能指数', num: true, get: d => fmt.score(d.i) },
+    { k: 'ct', t: '每任务成本', num: true, get: d => num(d.ct) ? '$' + fmt.money(d.ct) : '—' },
+    { k: 'tpt', t: '每任务 min', num: true, get: d => num(d.tpt) ? fmt.min(d.tpt) : '—' },
+    { k: 'ttft', t: 'TTFT s', num: true, get: d => num(d.ttft) ? fmt.sec(d.ttft) : '—' },
+    { k: 'ttfat', t: 'TTFAT s', num: true, get: d => num(d.ttfat) ? fmt.sec(d.ttfat) : '—' },
+    { k: 't', t: 'tok/s', num: true, get: d => num(d.t) ? fmt.min(d.t) : '—' },
+    { k: 'tags', t: '属性', get: d => (d.cn ? '<span class="tag">国产</span>' : '') + (d.o ? '<span class="tag open">开源</span>' : '') }
+  ],
+  aihot: [
+    { k: 'n', t: '模型', get: d => esc(d.n) },
+    { k: 'c', t: '厂商', get: d => esc(d.c) },
+    { k: 'sc', t: 'AIHOT 评分', num: true, get: d => fmt.score(d.sc) },
+    { k: 'cache', t: '缓存 ¥', num: true, get: d => fmt.money(d.cache) },
+    { k: 'inp', t: '输入 ¥', num: true, get: d => fmt.money(d.inp) },
+    { k: 'out', t: '输出 ¥', num: true, get: d => fmt.money(d.out) },
+    { k: 'price', t: '折算价 ¥', num: true, get: d => { const v = blendPrice(d, state.pm); return num(v) ? fmt.money(v) : '—'; } },
+    { k: 'cov', t: '评测覆盖', num: true, get: d => d.cov == null ? '—' : d.cov + ' 项' },
+    { k: 'tags', t: '属性', get: d => (d.cn ? '<span class="tag">国产</span>' : '') + (d.o ? '<span class="tag open">开源</span>' : '') }
+  ]
+};
+function renderTable() {
+  const ds = state.ds, cols = COLS[ds], st = state.sort[ds];
+  const src = (ds === 'aa' ? D.aa : D.aihot).filter(passes);
+  const val = d => ds === 'aihot' && st.k === 'price' ? blendPrice(d, state.pm) : d[st.k];
+  const rows = topN(src, val, st.dir === -1 ? 'desc' : 'asc', 30);
+  const head = cols.map(c =>
+    `<th data-k="${c.k}" class="${c.num ? 'r' : ''} ${st.k === c.k ? 'sorted' : ''}">${c.t}` +
+    (st.k === c.k ? (st.dir === -1 ? ' ↓' : ' ↑') : '') + '</th>').join('');
+  const body = rows.map(d => '<tr>' + cols.map(c =>
+    `<td class="${c.num ? 'r num' : ''}">${c.get(d)}</td>`).join('') + '</tr>').join('');
+  document.getElementById('tbl').innerHTML = `<thead><tr>${head}</tr></thead><tbody>${body}</tbody>`;
+  document.getElementById('tbl-note').textContent =
+    `按当前排序显示前 ${rows.length} 条，共 ${src.length} 条符合筛选；点表头重排。`;
+  document.querySelectorAll('#tbl th').forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    if (st.k === k) st.dir = -st.dir; else { st.k = k; st.dir = -1; }
+    renderTable();
+  });
 }
 
-/* ============ 待接入 ============ */
-const PEND = {};   // 六个指标均已接入
-
-/* ============ 主渲染 ============ */
-function render(){
-  renderThemes();
-  const chartOn = state.mode === 'chart';
-
-  if(isPend()){
-    document.getElementById('chartView').style.display = 'none';
-    document.getElementById('boardView').style.display = 'none';
-    document.getElementById('pendingView').style.display = 'block';
-    document.getElementById('pendTitle').textContent = PEND[state.theme].title;
-    document.getElementById('pendDesc').innerHTML = PEND[state.theme].desc;
-    document.getElementById('insights').style.display = 'none';
-    document.getElementById('cnt').textContent = '0';
-    document.getElementById('cntAll').textContent = '0';
-    document.getElementById('fcnt').textContent = '–';
-    document.getElementById('countRow').style.display = 'none';
-    return;
-  }
-  document.getElementById('pendingView').style.display = 'none';
-
-  const list = current();
-  const front = pareto(list);
-  document.getElementById('countRow').style.display = 'flex';
-  document.getElementById('cnt').textContent = list.length;
-  document.getElementById('cntAll').textContent = baseList().filter(d=> xValOf(d)!=null && yValOf(d)!=null).length;
-  document.getElementById('fcnt').textContent = front.length;
-
-  document.getElementById('chartView').style.display = chartOn ? 'block' : 'none';
-  document.getElementById('boardView').style.display = chartOn ? 'none' : 'block';
-
-  if(chartOn){ renderChart(list, front); renderInsights(list, front); }
-  else { renderBoard(list, front); document.getElementById('insights').style.display = 'none'; }
-}
-
-/* ============ 交互 ============ */
-document.querySelectorAll('#viewSeg button').forEach(b=>{
-  b.addEventListener('click', ()=>{
-    document.querySelectorAll('#viewSeg button').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    state.mode = b.dataset.mode;
-    render();
-  });
-});
-document.getElementById('fCn').addEventListener('change', e=>{
-  state.cn = e.target.checked; render();
-});
-document.getElementById('fOpen').addEventListener('change', e=>{
-  state.open = e.target.checked; render();
-});
-document.getElementById('fMerge').addEventListener('change', e=>{
-  state.merge = e.target.checked; render();
-});
-function syncFloor(){
-  state.xVal = typ() === 'aihot' ? '' : 25;
-  document.getElementById('valX').value = state.xVal;
-}document.getElementById('opX').addEventListener('click', e=>{
-  state.xOp = state.xOp === 'ge' ? 'le' : 'ge';
-  e.target.textContent = state.xOp === 'ge' ? '≥' : '≤';
-  e.target.classList.toggle('le', state.xOp === 'le');
-  render();
-});
-document.getElementById('opY').addEventListener('click', e=>{
-  state.yOp = state.yOp === 'ge' ? 'le' : 'ge';
-  e.target.textContent = state.yOp === 'ge' ? '≥' : '≤';
-  e.target.classList.toggle('le', state.yOp === 'le');
-  render();
-});
-document.getElementById('valX').addEventListener('input', e=>{
-  state.xVal = e.target.value; state.xAuto = false; render();
-});
-document.getElementById('valY').addEventListener('input', e=>{
-  state.yVal = e.target.value; render();
-});
-document.querySelectorAll('#pmBox button').forEach(b=>{
-  b.addEventListener('click', ()=>{
-    document.querySelectorAll('#pmBox button').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    state.pm = b.dataset.pm;
-    document.getElementById('pmHint').textContent = PM[state.pm].hint;
-    render();
-  });
-});
-document.getElementById('btnReset').addEventListener('click', ()=>{
-  state.cn=false; state.open=false; state.merge=false; state.xOp='ge'; state.yOp='ge';
-  state.xAuto=true; state.yVal=''; state.pm='p80'; state.sort=null; state.dir=-1;
-  document.getElementById('fCn').checked=false;
-  document.getElementById('fOpen').checked=false;
-  document.getElementById('fMerge').checked=false;
-  document.getElementById('valY').value='';
-  document.querySelectorAll('#pmBox button').forEach(x=> x.classList.toggle('on', x.dataset.pm==='p80'));
-  ['opX','opY'].forEach(id=>{ const b=document.getElementById(id); b.textContent='≥'; b.classList.remove('le'); });
-  syncFloor();
-  render();
-});
-
-svg.addEventListener('mouseover', e=>{
-  const c = e.target.closest('.dot'); if(!c) return;
-  const d = (typ()==='aihot'?AI:AA).find(x=> x._id === c.dataset.id); if(!d) return;
-  let html = '<div class="tn">' + d.n + '</div>';
-  if(typ()==='aihot'){
-    html += '<div class="tc">' + d.c + ' · ' + (d.o?'开源权重':'闭源') + (d.cn?' · 中国厂商':'') + '</div>'
-      + '<div class="tr cur"><span>AIHOT 评分</span><span>' + d.sc.toFixed(1) + '</span></div>'
-      + '<div class="tr cur"><span>折合价（' + PM[state.pm].label + '）</span><span>¥' + fmtMoney(priceOf(d)) + '/1M</span></div>'
-      + '<div class="tr"><span>缓存命中</span><span>¥' + fmtMoney(d.cache) + '</span></div>'
-      + '<div class="tr"><span>输入 / 输出</span><span>¥' + fmtMoney(d.inp) + ' / ¥' + fmtMoney(d.out) + '</span></div>'
-      + (d.cov?'<div class="tr"><span>评测覆盖</span><span>' + d.cov + ' 项</span></div>':'');
+/* ---------- 提示浮层 ---------- */
+const tip = document.getElementById('tip');
+function showTip(circle) {
+  const ch = CHARTS.find(c => c.id === circle.dataset.ch);
+  const src = ch.src === 'aa' ? D.aa : D.aihot;
+  const d = src.find(x => x._id === circle.dataset.id);
+  if (!d) return;
+  const line = (k, v) => `<div class="tr"><span>${k}</span><span>${esc(v)}</span></div>`;
+  let h = `<div class="tip-h">${esc(d.n)}${d.e ? ` <i class="eff num">${esc(d.e)}</i>` : ''}</div>` +
+          `<div class="tip-c">${esc(d.c)}</div>`;
+  if (ch.src === 'aa') {
+    h += line('智能指数', fmt.score(d.i)) +
+         line('每任务成本', num(d.ct) ? '$' + fmt.money(d.ct) : '—') +
+         line('每任务时间', num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
+         line('TTFT / TTFAT', (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
+         line('输出速度', num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else {
-    html += '<div class="tc">' + d.c + ' · ' + (d.o?'开源权重':'闭源') + (d.cn?' · 中国厂商':'') + (d.e?' · '+d.e:'') + '</div>'
-      + '<div class="tr cur"><span>' + T().name + '</span><span>' + fmtYFull(yValOf(d)) + '</span></div>'
-      + '<div class="tr"><span>AA 评分</span><span>' + d.i.toFixed(1) + '</span></div>'
-      + '<div class="tr"><span>输出速度</span><span>' + d.t.toFixed(1) + ' tok/s</span></div>'
-      + '<div class="tr"><span>TTFT</span><span>' + fmtSec(d.ttft) + ' s</span></div>'
-      + '<div class="tr"><span>TTFAT</span><span>' + fmtSec(d.ttfat) + ' s</span></div>'
-      + '<div class="tr"><span>端到端</span><span>' + fmtSec(d.e2e) + ' s</span></div>'
-      + (d.tpt!=null?'<div class="tr"><span>任务耗时</span><span>' + d.tpt.toFixed(1) + ' 分钟</span></div>':'')
-      + (d.ct!=null?'<div class="tr"><span>成本/任务</span><span>$' + d.ct.toFixed(2) + '</span></div>':'');
+    h += line('AIHOT 评分', fmt.score(d.sc)) +
+         line('缓存/输入/输出', '¥' + fmt.money(d.cache) + ' / ¥' + fmt.money(d.inp) + ' / ¥' + fmt.money(d.out)) +
+         line('折算价（' + RATIOS[state.pm].label + '）', '¥' + fmt.money(blendPrice(d, state.pm))) +
+         line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
   }
-  tip.innerHTML = html;
-  tip.style.display = 'block';
-  tip.style.opacity = 1;
-});
-svg.addEventListener('mousemove', e=>{
-  if(!e.target.closest('.dot')) return;
-  const pad = 16;
-  let x = e.clientX+pad, y = e.clientY+pad;
-  const r = tip.getBoundingClientRect();
-  if(x + r.width > window.innerWidth-12) x = e.clientX - r.width - pad;
-  if(y + r.height > window.innerHeight-12) y = e.clientY - r.height - pad;
-  tip.style.left = x+'px'; tip.style.top = y+'px';
-});
-svg.addEventListener('mouseout', e=>{
-  if(e.target.closest('.dot')){ tip.style.opacity = 0; tip.style.display = 'none'; }
-});
-
-/* ============ 页脚 ============ */
-function renderFoot(){
-  document.getElementById('foot').innerHTML =
-    '<b>模型斩杀线 ' + VERSION + '</b> · 数据快照 ' + SNAP + '（AA 与 AIHOT 同日抓取）· 暖纸视觉重版：只改视觉层，数据与口径未动。<br>' +
-    '数据来源一：<a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">Artificial Analysis</a>，抓取于 ' + SNAP + '。' +
-    '四个速度指标取自免费 API 同一次测量：<code>median_output_tokens_per_second</code> / <code>median_time_to_first_token_seconds</code> / ' +
-    '<code>median_time_to_first_answer_token_seconds</code> / <code>median_end_to_end_response_time_seconds</code>，' +
-    '另取 <code>Intelligence Index</code> 与 <code>cost_per_task</code>，共 <b>' + N_CFG + '</b> 条配置、<b>' + N_MODEL + '</b> 款模型；' +
-    '榜单页有 1 条新配置（Ling 3.1 Flash 1019）官方 API 尚未收录，为保证口径一致未纳入。<br>' +
-    '<b>任务耗时</b>（<code>Time per Task Minutes</code>）来自 AA 榜单页 ' + SNAP + ' 改版后新增的公开列：' +
-    '<b>' + TPT_N + '</b> / <b>' + N_CFG + '</b> 条配置有值，无值的不入图。它是 Intelligence Index 每任务的加权折算时长（分钟），' +
-    '不等于真实墙钟耗时，不含工具调用与排队。<br>' +
-    '数据来源二：<a href="https://aihot.news/leaderboard" target="_blank" rel="noopener">AIHOT 模型榜</a>，抓取于 ' + SNAP + '，' +
-    '取得三项官方 API 参考价（人民币 / 百万 token）：<b>缓存命中、输入、输出</b>，以及 AIHOT 评分，共 <b>' + N_AI + '</b> 个模型有报价。' +
-    '三项单价在榜单弹窗与本站榜单列中都可逐项核对。<br>' +
-    '<b>四个速度指标的分工</b>：TTFT = 排队 + 网络 + 输入处理；TTFAT = 输入处理 + 思考（≥ TTFT，差值主要是思考时间）；' +
-    '端到端 = TTFAT + 生成 500 token；输出速度 = 生成阶段的纯吞吐。指标之间不可直接相加换算，只看排序。<br>' +
-    '<b>折合价（五种口径）</b>：<b>本站默认 = (80×缓存命中 + 13×输入 + 7×输出) ÷ 100</b>；' +
-    '综合 / 专业办公 = (7×缓存 + 2×输入 + 输出) ÷ 10；编程 Agent = (97×缓存 + 2×输入 + 输出) ÷ 100；' +
-    '科研 = (输入 + 3×输出) ÷ 4；知识问答 = (3×输入 + 输出) ÷ 4。后两种不计缓存。<br>' +
-    '<b>80:13:7 的来历</b>：本站自定义折中口径，<b>不是实测账单，也不是卡兹克原文或 AIHOT 官方比例</b>。' +
-    '它由 AIHOT「综合 / 专业办公」7:2:1 与「编程 Agent」97:2:1 折中而来；按非程序员的日常办公 / 轻 Agent 混合使用假设，' +
-    '认为缓存命中 token 占比高于 70:20:10、接近 90:6.7:3.3 量级，因此取 80:13:7，可随时切回四套原始口径对比。' +
-    '公开实测里缓存读 token 常占 91.7%–98.4%（PromptArmor 30 天 31 万条遥测为 97%），但 token 占比不等于成本占比。<br>' +
-    '<b>缓存价格的边界</b>：AIHOT 原文注明「缓存价格指命中后的输入价格，缓存写入、存储及订阅费用另计」。' +
-    '本站折合价只用缓存命中 / 输入 / 输出三项单价加权，不含缓存写入等费用，仅用于同榜横向排序，不代表真实账单。' +
-    '用 7:2:1 可复现榜单原价，例如 DeepSeek V4.1 Flash 1017：(7×0.02 + 2×1 + 4) ÷ 10 = ¥0.614 ≈ 榜单 ¥0.61。<br>' +
-    '<b>斩杀线</b>按当前筛选结果实时重算：线上每个点都不存在「评分不低于它、且这一项更好」的另一个模型。切换指标或筛选，线会跟着变。<br>' +
-    'AIHOT 评分口径：50 分为参照模型平均，每 15 分约一个标准差；只计第三方机构统一实测成绩，官方说明见 ' +
-    '<a href="https://aihot.news/leaderboard/rules" target="_blank" rel="noopener">排序怎么算</a>。' +
-    'AA 侧同一模型的不同推理档位按独立点绘制；「合并档位」只保留每款模型评分最高的一档。';
+  tip.innerHTML = h;
+  tip.hidden = false;
+  const r = circle.getBoundingClientRect();
+  const tw = tip.offsetWidth, thh = tip.offsetHeight;
+  let x = r.left + r.width / 2 - tw / 2, y = r.top - thh - 10;
+  x = Math.max(8, Math.min(innerWidth - tw - 8, x));
+  if (y < 8) y = r.bottom + 10;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
+document.addEventListener('mouseover', e => { if (e.target.classList.contains('dot')) showTip(e.target); });
+document.addEventListener('mouseout', e => { if (e.target.classList.contains('dot')) tip.hidden = true; });
+document.addEventListener('focusin', e => { if (e.target.classList.contains('dot')) showTip(e.target); });
+document.addEventListener('focusout', e => { if (e.target.classList.contains('dot')) tip.hidden = true; });
 
-
-/* ============ 启动 ============ */
-(function(){
-  const q = new URLSearchParams(location.search);
-  const t = q.get('theme');
-  if(t && THEMES[t]) state.theme = t;
-  const m = q.get('view') || (location.hash === '#board' ? 'board' : null);
-  if(m === 'board' || m === 'chart'){
-    state.mode = m;
-    document.querySelectorAll('#viewSeg button').forEach(x=> x.classList.toggle('on', x.dataset.mode === m));
-  }
-})();
-renderThemes();
-syncLabels();
-renderFoot();
-render();
+/* ---------- 装配 ---------- */
+function renderAll(animate) {
+  CHARTS.forEach((c, i) => renderChart(c, animate && i === 0));
+  renderTable();
+  document.getElementById('pm-hint').textContent = RATIOS[state.pm].hint;
+}
+function fillMeta() {
+  const c = META.counts;
+  const s = META.stamp;
+  document.getElementById('stamp').textContent =
+    `快照 ${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(9, 11)}:${s.slice(11, 13)} UTC`;
+  document.getElementById('m-universe').textContent = c.aa_universe;
+  document.getElementById('m-models').textContent = c.aa_unique_models;
+  document.getElementById('m-tpt').textContent = c.aa_universe - D.aa.filter(d => !num(d.tpt)).length;
+  document.getElementById('m-aihot').textContent = c.aihot;
+  document.getElementById('m-version').textContent = META.sources.aa_board.index_version || '5.0.2';
+  document.getElementById('foot-ver').textContent = 'v2.0.0';
+}
+document.getElementById('q').addEventListener('input', e => { state.q = e.target.value.trim(); renderAll(false); });
+document.getElementById('f-cn').addEventListener('click', e => { state.cn = !state.cn; e.currentTarget.classList.toggle('on', state.cn); renderAll(false); });
+document.getElementById('f-open').addEventListener('click', e => { state.open = !state.open; e.currentTarget.classList.toggle('on', state.open); renderAll(false); });
+document.querySelectorAll('#pm-box button').forEach(b => b.addEventListener('click', () => {
+  state.pm = b.dataset.pm;
+  document.querySelectorAll('#pm-box button').forEach(x => x.classList.toggle('on', x === b));
+  renderAll(false);
+}));
+document.querySelectorAll('#ds-box button').forEach(b => b.addEventListener('click', () => {
+  state.ds = b.dataset.ds;
+  document.querySelectorAll('#ds-box button').forEach(x => x.classList.toggle('on', x === b));
+  renderTable();
+}));
+fillMeta();
+renderAll(true);
 </script>
 </body>
 </html>

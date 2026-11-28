@@ -1,0 +1,219 @@
+"""模型斩杀线 v2 合并脚本：raw 快照 -> src/data/snapshot_<stamp>.json + latest.json。
+只读已抓好的 raw，不联网。解析闸门：任何一路解析过少立即报错退出，绝不静默空榜。
+用法：python build_data_v2.py [raw目录名]，默认取最新。
+"""
+import re, html, json, os, sys, gzip, glob
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def txt(c):
+    t = re.sub(r'<[^>]+>', ' ', html.unescape(c))
+    return ' '.join(t.split())
+
+
+def cells(row):
+    return [txt(c) for c in re.findall(r'<td[^>]*>(.*?)</td>', row, re.S)]
+
+
+def norm(s):
+    s = s.lower()
+    s = re.sub(r'[(),]', ' ', s)
+    s = s.replace('default fallback', 'fallback').replace('with fallback', 'fallback')
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+EFF_RE = re.compile(r'^(.*?)\s+(Max|Xhigh|High|Medium|Low|Non-Reasoning)'
+                    r'(?:,\s*Default Fallback| with fallback)?$', re.I)
+
+
+def split_name(n):
+    m = re.match(r'^(.*?)\s*\(([^()]*)\)$', n)
+    if m:
+        eff = re.sub(r',?\s*(default|with)\s+fallback', '', m.group(2), flags=re.I)
+        return m.group(1).strip(), eff.strip().lower()
+    m = EFF_RE.match(n)
+    if m:
+        return m.group(1).strip(), m.group(2).strip().lower()
+    return n.strip(), ''
+
+
+CN = {'Alibaba', 'DeepSeek', 'Kimi', 'Moonshot AI', 'MiniMax', 'StepFun', 'Xiaomi',
+      'Z AI', 'Z.ai', 'InclusionAI', 'Tencent', 'ByteDance', 'Baidu', '01.AI'}
+OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', 'Gemma',
+            'gpt-oss', 'Granite', 'Mistral', 'Muse Spark Open', 'K2 Horizon', 'Beam',
+            'Inkling', 'Ling ', 'Sarvam', 'Kimi K2', 'Hy3', 'Hy4')
+
+
+def is_open(n):
+    return 1 if any(n.startswith(f) for f in OPEN_FAM) else 0
+
+
+# ---------- AA 榜单页（2026-11 七列：模型/智能指数/每任务成本/每任务时间min/首答案s/上下文/提供商） ----------
+def parse_board(s):
+    out = []
+    for row in re.findall(r'<tr[^>]*>(.*?)</tr>', s, re.S):
+        c = cells(row)
+        if len(c) < 7:
+            continue
+        if not re.match(r'^[\d.]+$', c[1] or '') or not (c[2] or '').startswith('$'):
+            continue
+        base, eff = split_name(c[0])
+        out.append({
+            'name': c[0], 'base': base, 'eff': eff,
+            'i_page': float(c[1]),
+            'ct_page': float(c[2].replace('$', '').replace(',', '')),
+            'tpt': float(c[3]) if re.match(r'^[\d.]+$', c[3] or '') else None,
+            'ttfat_page': float(c[4]) if re.match(r'^[\d.]+$', c[4] or '') else None,
+            'ctx': c[5],
+        })
+    return out
+
+
+# ---------- AA 免费 API ----------
+def parse_api(pages):
+    api = []
+    for j in pages:
+        api += j.get('data', [])
+    return api
+
+
+def g(r, k):
+    return (r.get('performance') or {}).get(k)
+
+
+PERF = ('median_output_tokens_per_second', 'median_time_to_first_token_seconds',
+        'median_time_to_first_answer_token_seconds', 'median_end_to_end_response_time_seconds')
+
+
+def complete(r):
+    return all(g(r, k) is not None for k in PERF)
+
+
+def merge(board, api):
+    """宇宙 = API 中所有有智能指数的配置（158）；榜单页公开集（55）补每任务时间。"""
+    bmap = {}
+    for x in board:
+        bmap.setdefault(norm(x['name']), x)
+    aa, fallback, matched = [], {'i': 0, 'ct': 0}, set()
+    for r in api:
+        i = (r.get('evaluations') or {}).get('artificial_analysis_intelligence_index')
+        if i is None:
+            continue
+        base, eff = split_name(r['name'])
+        x = bmap.get(norm(r['name']))
+        if x:
+            matched.add(norm(x['name']))
+        ct = ((r.get('artificial_analysis_intelligence_index_cost') or {})
+              .get('cost_per_task') or {}).get('total_cost')
+        if ct is None and x:
+            ct = x['ct_page']; fallback['ct'] += 1
+        creator = (r.get('model_creator') or {}).get('name') or ''
+        aa.append({
+            'n': base, 'e': eff, 'c': creator,
+            'color': (r.get('model_creator') or {}).get('color') or '#697068',
+            'i': i, 'ct': round(ct, 4) if ct is not None else None,
+            'tpt': x['tpt'] if x else None,
+            't': g(r, 'median_output_tokens_per_second'),
+            'ttft': g(r, 'median_time_to_first_token_seconds'),
+            'ttfat': g(r, 'median_time_to_first_answer_token_seconds'),
+            'e2e': g(r, 'median_end_to_end_response_time_seconds'),
+            'cn': 1 if creator in CN else 0, 'o': is_open(base),
+            'slug': r.get('slug'),
+        })
+    missed = [x['name'] for x in board if norm(x['name']) not in matched]
+    return aa, missed, fallback
+
+
+# ---------- AIHOT 综合榜 ----------
+def parse_aihot(s):
+    out = []
+    for m in re.finditer(r'<tr[^>]*data-slug="([a-z0-9-]+)".*?</tr>', s, re.S):
+        row, slug = m.group(0), m.group(1)
+        nm = re.search(r'<strong[^>]*>([^<]+)</strong>', row)
+        sc = re.search(r'AIHOT 评分 ([\d.]+)', row)
+        prices = [float(v.replace(',', '')) for v in re.findall(r'¥([\d.,]+)', row)]
+        if not nm or not sc or len(prices) < 3:
+            continue
+        smalls = re.findall(r'<small[^>]*>(.*?)</small>', row, re.S)
+        creator = txt(smalls[0]) if smalls else ''
+        cov = re.search(r'(\d+)\s*项评测', row)
+        out.append({
+            'n': html.unescape(nm.group(1)).strip(), 'c': creator,
+            'sc': float(sc.group(1)),
+            'cache': prices[0], 'inp': prices[1], 'out': prices[2],
+            'cov': int(cov.group(1)) if cov else None,
+            'cn': 1 if creator in CN else 0,
+            'o': 1 if '开源' in row else 0,
+            'slug': slug,
+        })
+    return out
+
+
+def load_raw(rawdir):
+    pages = []
+    for p in sorted(glob.glob(os.path.join(rawdir, 'aa_api_p*.json.gz'))):
+        with gzip.open(p, 'rt', encoding='utf-8') as f:
+            pages.append(json.load(f))
+    with gzip.open(os.path.join(rawdir, 'aa_board.html.gz'), 'rt', encoding='utf-8') as f:
+        board = f.read()
+    with gzip.open(os.path.join(rawdir, 'aihot.html.gz'), 'rt', encoding='utf-8') as f:
+        aihot = f.read()
+    meta = json.load(open(os.path.join(rawdir, 'meta.json'), encoding='utf-8'))
+    return pages, board, aihot, meta
+
+
+def main():
+    rawroot = os.path.join(HERE, 'data', 'raw')
+    dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
+    if not dirs:
+        print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
+    rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
+    pages, board_s, aihot_s, meta = load_raw(rawdir)
+
+    board = parse_board(board_s)
+    api = parse_api(pages)
+    aihot = parse_aihot(aihot_s)
+    # 闸门：上游改版时立刻失败，而不是静默空榜。
+    # 榜单页服务端只渲染默认公开集（2026-11-28 为 55 条，覆盖 65→2 全智能档），
+    # 全量 158 条有分配置走免费 API；每任务时间仅公开集有值。
+    if len(board) < 50:
+        print('ERR: AA board parsed %d rows (<50), upstream layout changed?' % len(board)); sys.exit(1)
+    if len(aihot) < 40:
+        print('ERR: AIHOT parsed %d rows (<40), upstream layout changed?' % len(aihot)); sys.exit(1)
+    aa, missed, fallback = merge(board, api)
+    matched = len(board) - len(missed)
+    if matched < 0.8 * len(board):
+        print('ERR: matched %d/%d AA board configs (<80%%)' % (matched, len(board))); sys.exit(1)
+    if len(aa) < 100:
+        print('ERR: API universe %d configs with index (<100)' % len(aa)); sys.exit(1)
+
+    for k, d in enumerate(aa):
+        d['_id'] = 'a%d' % k
+    for k, d in enumerate(aihot):
+        d['_id'] = 'h%d' % k
+
+    stamp = os.path.basename(rawdir)
+    snap = {'meta': {**meta, 'stamp': stamp,
+                     'counts': {'aa_board': len(board), 'aa_matched': matched,
+                                'aa_universe': len(aa),
+                                'aa_unique_models': len({d['n'] for d in aa}),
+                                'aihot': len(aihot), 'api_configs': len(api)},
+                     'fallback': fallback, 'missed': missed},
+            'aa': aa, 'aihot': aihot}
+    dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
+    json.dump(snap, open(dest, 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump(snap, open(os.path.join(HERE, 'data', 'latest.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+
+    nn = lambda k: sum(1 for d in aa if d.get(k) is None)
+    print('== snapshot', stamp)
+    print('board %d | matched %d | universe %d | unique models %d | aihot %d' %
+          (len(board), matched, len(aa), snap['meta']['counts']['aa_unique_models'], len(aihot)))
+    print('aa null i/ct/tpt/t/ttft/ttfat/e2e:', *[nn(k) for k in ('i', 'ct', 'tpt', 't', 'ttft', 'ttfat', 'e2e')])
+    print('fallback i/ct:', fallback['i'], fallback['ct'], '| missed:', missed[:8])
+    print('aihot open/cn:', sum(d['o'] for d in aihot), sum(d['cn'] for d in aihot))
+    print('DEST:', dest)
+
+
+if __name__ == '__main__':
+    main()

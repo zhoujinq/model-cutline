@@ -1,0 +1,64 @@
+"""模型斩杀线 v2 抓取脚本：AA 免费 API + AA 榜单页 + AIHOT 榜单页。
+原始响应 gzip 落盘到 src/data/raw/<UTC时间戳>/，保证快照可复现（v1 的 TEMP 清理事故不再重演）。
+用法：AA_API_KEY=xxx python fetch_v2.py
+"""
+import os, sys, json, gzip, urllib.request, datetime, re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KEY = os.environ.get('AA_API_KEY', '')
+UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+
+if not KEY:
+    print('ERR: AA_API_KEY not set'); sys.exit(1)
+
+
+def fetch(url, headers=None):
+    h = {'User-Agent': UA, 'Accept': '*/*'}
+    h.update(headers or {})
+    req = urllib.request.Request(url, headers=h)
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def main():
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    out = os.path.join(HERE, 'data', 'raw', stamp)
+    os.makedirs(out, exist_ok=True)
+    meta = {'fetched_at': stamp, 'sources': {}}
+
+    total = 0
+    for p in range(1, 11):
+        url = 'https://artificialanalysis.ai/api/v2/language/models/free?page=%d' % p
+        raw = fetch(url, {'x-api-key': KEY})
+        j = json.loads(raw.decode('utf-8'))
+        n = len(j.get('data', []))
+        with gzip.open(os.path.join(out, 'aa_api_p%d.json.gz' % p), 'wb') as f:
+            f.write(raw)
+        total += n
+        print('api page %d: %d models' % (p, n))
+        if n < 200:
+            break
+    meta['sources']['aa_api'] = {'url': 'https://artificialanalysis.ai/api/v2/language/models/free', 'configs': total}
+
+    board = fetch('https://artificialanalysis.ai/leaderboards/models')
+    with gzip.open(os.path.join(out, 'aa_board.html.gz'), 'wb') as f:
+        f.write(board)
+    mv = re.search(rb'Intelligence Index v(\d+\.\d+(?:\.\d+)?)', board)
+    meta['sources']['aa_board'] = {'url': 'https://artificialanalysis.ai/leaderboards/models',
+                                   'index_version': mv.group(1).decode() if mv else None}
+    print('board: %d bytes, index version %s' % (len(board), meta['sources']['aa_board']['index_version']))
+
+    aihot = fetch('https://aihot.news/leaderboard')
+    with gzip.open(os.path.join(out, 'aihot.html.gz'), 'wb') as f:
+        f.write(aihot)
+    meta['sources']['aihot'] = {'url': 'https://aihot.news/leaderboard', 'bytes': len(aihot)}
+    print('aihot: %d bytes' % len(aihot))
+
+    with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    print('RAW DIR:', out)
+
+
+if __name__ == '__main__':
+    main()
