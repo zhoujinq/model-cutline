@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.1.1 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.2.0 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -139,7 +139,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.1.1</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.2.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -150,7 +150,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <div class="wrap toolbar">
   <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
   <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
-  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="筛掉 AA 智能低于 30 的配置；成本主图（AA 指数榜）豁免"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">智能 ≥ 30</span></button>
+  <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：只收 AA 智能 ≥ 30 的配置，全榜生效；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">智能 ≥ 30</span></button>
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
   <select id="ratio" aria-label="折算价口径"></select>
@@ -213,11 +213,11 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       </ul>
       <h3>收录与标签</h3>
       <ul>
-        <li>每张图＝按纵轴取前 30 个配置 ∪ 全量数据的帕累托前沿；推理档（如 high/max）分开计配置。</li>
+        <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
+        <li>起评线「智能 ≥ 30」默认开启、全榜生效（含成本主图），筛掉野鸡模型；开关可关闭看全量。</li>
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环＝前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
-        <li>质量闸「智能 ≥ 30」默认开启：除成本主图（AA 指数榜本身）外，其余视图与榜单只收 AA 智能 ≥ 30 的配置，筛掉野鸡模型；可关闭看全量。</li>
       </ul>
       <h3>局限</h3>
       <ul>
@@ -232,7 +232,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <footer class="wrap">
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 __SNAP__</span>
-  <span id="foot-ver">v2.1.1</span>
+  <span id="foot-ver">v2.2.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="tip" hidden></div>

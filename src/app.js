@@ -35,9 +35,9 @@ const CHARTS = [
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
 function passes(d, ch) {
-  if (state.minI && (!ch || ch.id !== 'cost')) {
+  if (state.minI) {
     const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
-    if (num(i) && i < 30) return false;      // 质量闸：筛掉野鸡配置；成本主图豁免
+    if (num(i) && i < 30) return false;      // 起评线：AA 智能 ≥ 30，全榜生效
   }
   if (state.cn && !d.cn) return false;
   if (state.open && !d.o) return false;
@@ -49,9 +49,19 @@ function passes(d, ch) {
 }
 function points(ch) {
   const src = ch.src === 'aa' ? D.aa : D.aihot;
-  return src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
+  let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
+  if (ch.src === 'aa') {                    // 每模型只留最高思考档（AA 智能最高者）
+    const best = new Map();
+    for (const p of arr) {
+      const k = nk(p.n) + '|' + nk(p.c);
+      const cur = best.get(k);
+      if (!cur || (num(p.i) && (!num(cur.i) || p.i > cur.i))) best.set(k, p);
+    }
+    arr = [...best.values()];
+  }
+  return arr;
 }
 
 /* ---------- 坐标 ---------- */
@@ -81,9 +91,9 @@ function renderChart(ch, animate) {
     return;
   }
   const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
-  const fr = pareto(pts.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
+  const fr = pareto(top.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
   const frIds = new Set(fr.map(p => p._id));
-  const shown = unionBy(top, fr);
+  const shown = top;                        // 斩杀线只统计每榜前 30 个模型
   const sx = ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x));
   const sy = ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y));
   const X = v => ML + sx.pos(v) * IW;
@@ -180,7 +190,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}；入图 ${shown.length}（前 30 ∪ 全量前沿），线外 ${pts.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -197,7 +207,13 @@ function renderChart(ch, animate) {
 /* ---------- 全量榜单（AA ⋈ AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
-  const rows = D.aa.filter(d => passes(d, null)).map(d => {
+  const best = new Map();
+  D.aa.filter(d => passes(d, null)).forEach(d => {
+    const k = nk(d.n) + '|' + nk(d.c);
+    const cur = best.get(k);
+    if (!cur || (num(d.i) && (!num(cur.i) || d.i > cur.i))) best.set(k, d);
+  });
+  const rows = [...best.values()].map(d => {
     const a = AIHOT_BY_NAME.get(nk(d.n) + '|' + nk(d.c));
     return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
