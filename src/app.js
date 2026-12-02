@@ -118,7 +118,7 @@ function renderChart(ch, animate) {
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
-    return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" role="img" ` +
+    return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" role="button" ` +
            `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
            `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${r}" fill="${p.logoDark ? 'var(--ink)' : 'var(--surface)'}" ` +
            `stroke="${on ? (low ? 'var(--danger)' : 'var(--accent)') : 'var(--line)'}" stroke-width="${on ? 2 : 1}" ${on && low ? 'stroke-dasharray="4 3"' : ''} opacity="${on ? 1 : 0.62}"/>` +
@@ -168,10 +168,10 @@ function renderChart(ch, animate) {
       const cb = chipBox(p);
       const lx = side === 'right' ? x0 : side === 'left' ? x0 + w : cx;
       const ly = side === 'above' ? y0 + h : side === 'below' ? y0 : cy;
-      const ex = side === 'right' ? cb[0] : side === 'left' ? cb[2] : cx;
+      const ex = side === 'right' ? cb[2] : side === 'left' ? cb[0] : cx;
       const ey = side === 'above' ? cb[1] : side === 'below' ? cb[3] : cy;
       if (Math.abs(lx - ex) + Math.abs(ly - ey) > 26)
-        g += `<line x1="${ex}" y1="${ey}" x2="${lx}" y2="${ly}" stroke="var(--muted)" stroke-width="1" opacity=".55"/>`;
+        g += `<line x1="${ex}" y1="${ey}" x2="${lx}" y2="${ly}" stroke="var(--muted)" stroke-width="1" opacity=".55" class="lead"/>`;
       const tx = side === 'left' ? x0 + w : side === 'right' ? x0 : cx;
       const anch = side === 'left' ? 'end' : side === 'right' ? 'start' : 'middle';
       g += `<text x="${tx}" y="${y0 + 12}" text-anchor="${anch}" class="flab">${esc(p.n)}</text>` +
@@ -191,7 +191,7 @@ function renderChart(ch, animate) {
     const best = list.reduce((m, p) => scoreOf(p) > scoreOf(m) ? p : m, list[0]);
     const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(best._x) : '≥ ' + ch.x.fmt(best._x);
     const items = list.sort((a, c) => scoreOf(c) - scoreOf(a)).map(p =>
-      `<li>${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
+      `<li data-id="${esc(p._id)}" title="点击查看模型详情">${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
       `<span class="vv">${esc(ch.y.fmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
     return `<div class="tier"><div class="tier-head"><span class="t">${esc(ch.y.fmt(scoreOf(best)))} 分档</span>` +
            `<span class="v">${esc(gate)}</span></div><ul>${items}</ul></div>`;
@@ -254,7 +254,7 @@ function renderTable() {
     return esc(d[k]);
   };
   document.getElementById('tbody').innerHTML = sorted.map(d =>
-    '<tr>' + ['n', 'i', 'ct', 'tpt', 'sc', 'pr', 'ttft', 'ttfat', 'e2e'].map(k =>
+    `<tr data-id="${esc(d._id)}" title="点击查看模型详情">` + ['n', 'i', 'ct', 'tpt', 'sc', 'pr', 'ttft', 'ttfat', 'e2e'].map(k =>
       `<td class="${k === 'n' ? '' : 'num-c'}">${cell(d, k)}</td>`).join('') + '</tr>').join('');
   document.getElementById('tcount').textContent = `${sorted.length} 个配置（AA 与 AIHOT 合并）`;
   document.querySelectorAll('#tbl thead th').forEach(th => {
@@ -266,6 +266,85 @@ function renderTable() {
     };
   });
 }
+
+/* ---------- 模型详情弹层（点芯片 / 右侧清单 / 榜单行；照 AIHOT 点按看详情的交互） ---------- */
+const EV_LABEL = { code: '编程', agent: '智能体', eng: '工程', econ: '经济',
+                   fin: '金融会计', med: '医疗健康', law: '法律', ops: '战略运营' };
+const modal = document.getElementById('modal');
+const mcard = document.getElementById('modal-card');
+let lastFocus = null;
+function openModel(id) {
+  const a = D.aa.find(x => x._id === id);
+  const ah = a ? AIHOT_BY_NAME.get(nk(a.n) + '|' + nk(a.c)) : D.aihot.find(x => x._id === id);
+  const d = a || ah;
+  if (!d) return;
+  const usd = a && Array.isArray(a.pr) ? a.pr : null;
+  const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const money = (v, cur) => num(v) ? cur + fmt.money(v) : '—';
+  const plain = v => num(v) ? fmt.money(v) : '—';   // 标签已带币种符号时用，避免 $$ 双符号
+  let h = `<div class="m-head">` +
+    (d.logo ? `<span class="m-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(d.logo)}" alt=""></span>`
+            : `<span class="m-logo"><span class="mono-init" style="color:${esc(d.color || '#697068')}">${esc((d.c || '?').slice(0, 1))}</span></span>`) +
+    `<div><div class="m-name" id="m-name">${esc(d.n)}${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</div>` +
+    `<div class="m-sub">${esc(d.c)}${d.rel ? ' · ' + esc(d.rel) + ' 上线' : ''} ${badges(d)}</div></div>` +
+    `<button id="m-close" aria-label="关闭详情">×</button></div>`;
+  h += `<div class="m-sec"><h4>官方价格（每百万 Token）</h4><div class="m-grid">`;
+  if (usd) h += cell('缓存命中 $', plain(usd[0])) + cell('输入 $', plain(usd[1])) +
+                cell('输出 $', plain(usd[2])) + (num(usd[3]) ? cell('缓存写入 $', plain(usd[3])) : '');
+  if (ah) h += cell('缓存输入 ¥', plain(ah.cache)) + cell('输入 ¥', plain(ah.inp)) + cell('输出 ¥', plain(ah.out));
+  if (!usd && !ah) h += cell('价格', '未收录');
+  h += `</div>` +
+       (usd && ah ? `<p class="m-note">美元价来自 AA 官方 API；人民币价为 AIHOT 同日收录的官方人民币价。</p>`
+        : usd ? `<p class="m-note">美元价来自 AA 官方 API。</p>`
+        : ah ? `<p class="m-note">人民币价为 AIHOT 同日收录的官方人民币价。</p>` : '') + `</div>`;
+  h += `<div class="m-sec"><h4>权威榜单分数</h4><div class="m-big">`;
+  if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || ''), fmt.score(a.i));
+  if (ah) h += cell('AIHOT评分', fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖', ah.cov + ' 项') : '');
+  if (!a && !ah) h += cell('分数', '未收录');
+  h += `</div>`;
+  if (a && a.ev) {
+    const bars = Object.entries(EV_LABEL).filter(([k]) => num(a.ev[k])).map(([k, lab]) =>
+      `<div class="m-bar"><span>${lab}</span><span class="track"><span class="fill" style="width:${Math.max(2, Math.min(100, a.ev[k]))}%"></span></span><span class="v">${fmt.score(a.ev[k])}</span></div>`).join('');
+    if (bars) h += bars + `<p class="m-note">子指数为 AA 官方实测子榜，与智能分同快照。</p>`;
+  }
+  h += `</div>`;
+  if (a) h += `<div class="m-sec"><h4>AA 实测速度与成本</h4><div class="m-grid">` +
+    cell('每任务成本', money(a.ct, '$')) + cell('每任务时间', num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
+    cell('TTFT', num(a.ttft) ? fmt.sec(a.ttft) + ' s' : '—') + cell('TTFAT', num(a.ttfat) ? fmt.sec(a.ttfat) + ' s' : '—') +
+    cell('输出速度', num(a.t) ? fmt.min(a.t) + ' tok/s' : '—') + cell('端到端', num(a.e2e) ? fmt.sec(a.e2e) + ' s' : '—') +
+    `</div></div>`;
+  const links = [];
+  if (d.web) links.push(`<a href="${esc(d.web)}" target="_blank" rel="noopener">厂商官网</a>`);
+  if (a && a.slug) links.push(`<a href="https://artificialanalysis.ai/models/${esc(a.slug)}" target="_blank" rel="noopener">AA 模型页</a>`);
+  if (ah && ah.slug) links.push(`<a href="https://aihot.news/leaderboard/${esc(ah.slug)}" target="_blank" rel="noopener">AIHOT 详情</a>`);
+  if (links.length) h += `<div class="m-sec"><h4>链接</h4><div class="m-links">${links.join('')}</div></div>`;
+  h += `<p class="m-foot">快照 ${esc(META.stamp)} · <a href="#method" id="m-method">口径与数据来源</a> · Esc 或点遮罩关闭</p>`;
+  mcard.innerHTML = h;
+  modal.hidden = false;
+  document.body.classList.add('modal-open');
+  lastFocus = document.activeElement;
+  tip.hidden = true;
+  document.getElementById('m-close').focus();
+}
+function closeModal() {
+  modal.hidden = true;
+  document.body.classList.remove('modal-open');
+  if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+document.addEventListener('click', e => {
+  const c = chipOf(e);
+  if (c) { openModel(c.dataset.id); return; }
+  const li = e.target.closest ? e.target.closest('.front-list li[data-id]') : null;
+  if (li) { openModel(li.dataset.id); return; }
+  const tr = e.target.closest ? e.target.closest('#tbody tr[data-id]') : null;
+  if (tr) { openModel(tr.dataset.id); return; }
+  if (e.target.closest && (e.target.closest('#m-close') || e.target.closest('#m-method') || e.target.classList.contains('modal-back'))) closeModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !modal.hidden) { closeModal(); return; }
+  const c = chipOf(e);
+  if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openModel(c.dataset.id); }
+});
 
 /* ---------- 提示浮层 ---------- */
 const tip = document.getElementById('tip');

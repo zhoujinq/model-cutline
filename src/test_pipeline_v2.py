@@ -13,7 +13,12 @@ BOARD = """
 API = [{
     'name': 'Claude Fable 5.2 (Max, Default Fallback)', 'slug': 'claude-fable-5-2-max',
     'model_creator': {'name': 'Anthropic', 'color': '#cc785c'},
-    'evaluations': {'artificial_analysis_intelligence_index': 65.4},
+    'evaluations': {'artificial_analysis_intelligence_index': 65.4,
+                    'artificial_analysis_coding_index': 71.2,
+                    'artificial_analysis_agentic_index': 60.5},
+    'pricing': {'price_1m_input_tokens': 5.0, 'price_1m_output_tokens': 25.0,
+                'price_1m_cache_hit_tokens': 0.5, 'price_1m_cache_write_tokens': None},
+    'release_date': '2026-11-09',
     'artificial_analysis_intelligence_index_cost': {'cost_per_task': {'total_cost': 26.5412}},
     'performance': {'median_output_tokens_per_second': 55.0,
                     'median_time_to_first_token_seconds': 2.0,
@@ -34,6 +39,7 @@ AIHOT = """
 <tr data-slug="claude-fable-5-2" class="x"><td>01</td>
 <td><a href="/leaderboard/claude-fable-5-2"><strong class="a">Claude Fable 5.2</strong></a>
 <small class="b">Anthropic</small></td>
+<td><time dateTime="2026-11-09">2026-11-09</time></td>
 <td><span class="num">38 项评测</span><span>覆盖 90%</span></td>
 <td>¥1.33</td><td>¥53.24</td><td>¥266.18</td>
 <td><strong aria-label="Claude Fable 5.2 AIHOT 评分 78.3">78.3</strong></td></tr>
@@ -109,6 +115,23 @@ class TestParsers(unittest.TestCase):
 
     def test_aihot_empty_gate_input(self):
         self.assertEqual(b.parse_aihot('<html></html>'), [])
+
+    def test_merge_detail_fields(self):
+        aa, _, _ = b.merge(b.parse_board(BOARD), API)
+        f = aa[0]
+        self.assertEqual(f['pr'], [0.5, 5.0, 25.0, None])   # 缓存命中/输入/输出/缓存写入
+        self.assertEqual(f['ev']['code'], 71.2)
+        self.assertEqual(f['ev']['agent'], 60.5)
+        self.assertEqual(f['rel'], '2026-11-09')
+        self.assertEqual(f['web'], 'https://www.anthropic.com')
+        self.assertEqual(aa[1]['web'], 'https://www.deepseek.com')
+        self.assertEqual(aa[1]['pr'], [None, None, None, None])  # 缺价绝不补 0
+
+    def test_aihot_rel_and_web(self):
+        rows = b.parse_aihot(AIHOT)
+        self.assertEqual(rows[0]['rel'], '2026-11-09')
+        self.assertEqual(rows[0]['web'], 'https://www.anthropic.com')
+        self.assertIsNone(rows[1]['rel'])
 
 
 if __name__ == '__main__':

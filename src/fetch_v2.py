@@ -5,7 +5,12 @@
 import os, sys, json, gzip, urllib.request, datetime, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# key 永不入库：优先环境变量，其次用户_home 下的本地 key 文件（每周定时任务走这条路）
 KEY = os.environ.get('AA_API_KEY', '')
+if not KEY:
+    _kf = os.path.join(os.path.expanduser('~'), '.aa_api_key')
+    if os.path.exists(_kf):
+        KEY = open(_kf, encoding='utf-8').read().strip()
 UA = ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
 

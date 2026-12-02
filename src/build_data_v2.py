@@ -53,6 +53,27 @@ def logo_of(creator):
     return 'assets/logos/%s.svg' % s if s else None
 
 
+# 厂商官网（详情弹层外链用；只收稳定主域，不收营销落地页）
+OFFICIAL = {'Anthropic': 'https://www.anthropic.com', 'OpenAI': 'https://openai.com',
+            'Google': 'https://deepmind.google', 'DeepSeek': 'https://www.deepseek.com',
+            'Alibaba': 'https://www.qwen.ai', 'Kimi': 'https://www.kimi.com',
+            'Moonshot AI': 'https://www.moonshot.cn', 'MiniMax': 'https://www.minimax.io',
+            'StepFun': 'https://www.stepfun.com', 'Xiaomi': 'https://www.mi.com',
+            'Tencent': 'https://hunyuan.tencent.com', 'Z AI': 'https://z.ai', 'Z.ai': 'https://z.ai',
+            'Mistral': 'https://mistral.ai', 'NVIDIA': 'https://www.nvidia.com',
+            'Meta': 'https://www.llama.com', 'Upstage': 'https://www.upstage.ai',
+            'Baidu': 'https://yiyan.baidu.com', 'xAI': 'https://x.ai', 'SpaceXAI': 'https://x.ai',
+            'IBM': 'https://www.ibm.com', 'InclusionAI': 'https://github.com/inclusionAI',
+            'ByteDance': 'https://www.volcengine.com', '01.AI': 'https://www.lingyiwanwu.com'}
+
+# AA 子指数（详情弹层"权威榜单分数"用）：短键 -> API evaluations 键
+EV = {'code': 'artificial_analysis_coding_index', 'agent': 'artificial_analysis_agentic_index',
+      'eng': 'artificial_analysis_engineering_index', 'econ': 'artificial_analysis_economics_index',
+      'fin': 'artificial_analysis_finance_and_accounting_index',
+      'med': 'artificial_analysis_healthcare_and_medical_index',
+      'law': 'artificial_analysis_legal_index', 'ops': 'artificial_analysis_strategy_and_ops_index'}
+
+
 # 白形 logo（为深色底设计）需深色芯片底，否则在白底上看不见
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DARK_LOGOS = set()
@@ -134,6 +155,8 @@ def merge(board, api):
         if ct is None and x:
             ct = x['ct_page']; fallback['ct'] += 1
         creator = (r.get('model_creator') or {}).get('name') or ''
+        pz = r.get('pricing') or {}
+        evs = r.get('evaluations') or {}
         aa.append({
             'n': base, 'e': eff, 'c': creator,
             'color': (r.get('model_creator') or {}).get('color') or '#697068',
@@ -145,6 +168,11 @@ def merge(board, api):
             'e2e': g(r, 'median_end_to_end_response_time_seconds'),
             'cn': 1 if creator in CN else 0, 'o': is_open(base),
             'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
+            # 详情弹层：官方美元价（$/百万 Token，缓存命中/输入/输出/缓存写入）、AA 子指数、上线日期、官网
+            'pr': [pz.get('price_1m_cache_hit_tokens'), pz.get('price_1m_input_tokens'),
+                   pz.get('price_1m_output_tokens'), pz.get('price_1m_cache_write_tokens')],
+            'ev': {k: evs[v] for k, v in EV.items() if evs.get(v) is not None},
+            'rel': r.get('release_date'), 'web': OFFICIAL.get(creator),
         })
     missed = [x['name'] for x in board if norm(x['name']) not in matched]
     return aa, missed, fallback
@@ -163,6 +191,7 @@ def parse_aihot(s):
         smalls = re.findall(r'<small[^>]*>(.*?)</small>', row, re.S)
         creator = txt(smalls[0]) if smalls else ''
         cov = re.search(r'(\d+)\s*项评测', row)
+        rel = re.search(r'<time dateTime="([^"]+)"', row)
         out.append({
             'n': html.unescape(nm.group(1)).strip(), 'c': creator,
             'sc': float(sc.group(1)),
@@ -171,6 +200,7 @@ def parse_aihot(s):
             'cn': 1 if creator in CN else 0,
             'o': 1 if '开源' in row else 0,
             'slug': slug, 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
+            'rel': rel.group(1) if rel else None, 'web': OFFICIAL.get(creator),
         })
     return out
 
