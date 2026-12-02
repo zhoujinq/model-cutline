@@ -133,6 +133,17 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(rows[0]['web'], 'https://www.anthropic.com')
         self.assertIsNone(rows[1]['rel'])
 
+    def test_country_three_buckets(self):
+        aa, _, _ = b.merge(b.parse_board(BOARD), API)
+        self.assertEqual(aa[0]['country'], 'us')     # Anthropic
+        self.assertEqual(aa[1]['country'], 'cn')     # DeepSeek
+        self.assertEqual(b.country_of('Mistral'), 'other')
+        self.assertEqual(b.country_of('Upstage'), 'other')
+        self.assertEqual(b.country_of('Google'), 'us')
+        rows = b.parse_aihot(AIHOT)
+        self.assertEqual(rows[0]['country'], 'us')
+        self.assertEqual(rows[1]['country'], 'cn')
+
 
 if __name__ == '__main__':
     unittest.main()

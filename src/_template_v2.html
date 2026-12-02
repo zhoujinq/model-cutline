@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.3.0 · AA v5.0.2 × AIHOT</title>
+<title>模型斩杀线 v2.4.0 · AA v5.0.2 × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -47,6 +47,15 @@ a{color:var(--accent)}
 .toolbar select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .ratio-label{font-size:12px;color:var(--muted)}
 .min-input{width:58px;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+/* 国家三分类分段开关 */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:none}
+.seg button{font:inherit;font-size:12px;padding:4px 11px;background:var(--surface);border:0;color:var(--muted);cursor:pointer}
+.seg button + button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{color:#fff;font-weight:600}
+.seg-country button[data-country="all"][aria-pressed="true"]{background:var(--muted)}
+.seg-country button[data-country="cn"][aria-pressed="true"]{background:var(--accent)}
+.seg-country button[data-country="us"][aria-pressed="true"]{background:var(--accent2)}
+.seg-country button[data-country="other"][aria-pressed="true"]{background:var(--ink)}
 /* 品类位（规划中禁用） */
 .cats{display:flex;gap:6px;align-items:center;margin-left:auto}
 .cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
@@ -181,7 +190,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.3.0</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.4.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -197,6 +206,17 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
   <select id="ratio" aria-label="折算价口径"></select>
+  <label class="ratio-label" for="f-maker">厂商</label>
+  <select id="f-maker" aria-label="厂商筛选"></select>
+  <div class="seg seg-country" role="group" aria-label="国家筛选">
+    <button data-country="all" aria-pressed="true">全部</button>
+    <button data-country="cn" aria-pressed="false">中国</button>
+    <button data-country="us" aria-pressed="false">美国</button>
+    <button data-country="other" aria-pressed="false">其他</button>
+  </div>
+  <label class="ratio-label" for="f-eff">思考档</label>
+  <select id="f-eff" aria-label="思考强度筛选"></select>
+  <button id="f-top" class="switch" role="switch" aria-checked="true" title="开启：每个模型只保留思考强度最高（AA 智能分最高）的一档；关闭：全部思考档入图（仍每榜前 30）"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">每模型仅最高档</span></button>
   <div class="cats" aria-label="模型品类">
     <span class="cat on">LLM</span>
     <button class="cat" disabled title="规划中">视频生成</button>
@@ -261,6 +281,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环=前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
+        <li>v2.4.0 新增筛选：厂商品牌下拉（ChatGPT/Anthropic/DeepSeek/智谱/Kimi/千问…，同厂别名合并）、国家三分类（中国/美国/其他，分段开关）、思考档下拉（max/xhigh/high/medium/low/non-reasoning）、「每模型仅最高档」开关（关闭后全思考档入图，仍每榜前 30）。搜索框保留且同时认品牌词（搜"智谱"即滤智谱）。默认全部关闭=中美模型一起看、每模型仅最高档，与旧版完全一致。</li>
+        <li>任一收窄筛选（国产/开源/厂商/国家/思考档）开启时，起评线让位筛选范围，避免"筛完只剩几个"；低于阈值者仍以锈红徽标+虚线框标出。</li>
       </ul>
       <h3>详情弹层</h3>
       <ul>
@@ -281,7 +303,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.3.0</span>
+  <span id="foot-ver">v2.4.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">

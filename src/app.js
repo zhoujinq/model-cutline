@@ -2,8 +2,23 @@
 const D = window.__DATA__;
 const META = D.meta;
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
+                maker: 'all', country: 'all', eff: 'all', topOnly: true,
                 sort: { k: 'i', dir: -1 } };
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
+
+/* 厂商品牌分组（v2.4.0 下拉用品牌名：ChatGPT/智谱/Kimi/千问…；同厂别名合并） */
+const MAKER = {
+  OpenAI: ['openai', 'ChatGPT'], Anthropic: ['anthropic', 'Anthropic'], Google: ['google', 'Gemini'],
+  DeepSeek: ['deepseek', 'DeepSeek'], 'Z AI': ['zai', '智谱'], 'Z.ai': ['zai', '智谱'],
+  Kimi: ['moonshot', 'Kimi'], 'Moonshot AI': ['moonshot', 'Kimi'], Alibaba: ['alibaba', '千问'],
+  MiniMax: ['minimax', 'MiniMax'], StepFun: ['stepfun', '阶跃'], Xiaomi: ['xiaomi', 'MiMo'],
+  Tencent: ['tencent', '混元'], Baidu: ['baidu', '文心'], xAI: ['xai', 'Grok'], SpaceXAI: ['xai', 'Grok'],
+  Meta: ['meta', 'Llama'], NVIDIA: ['nvidia', 'Nemotron'], IBM: ['ibm', 'Granite'],
+  Mistral: ['mistral', 'Mistral'], Upstage: ['upstage', 'Solar'], InclusionAI: ['inclusionai', 'Ling'],
+  ByteDance: ['bytedance', '豆包'], '01.AI': ['01ai', 'Yi']
+};
+const groupOf = c => (MAKER[c] || [nk(c) || 'other'])[0];
+const labelOf = c => (MAKER[c] || [null, c])[1] || c;
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,12 +55,18 @@ function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch
 function yval(d, ch) { return d[ch.y.f]; }
 function passes(d, ch) {
   const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
-  if (!gatePass(i, state.minI, state.cn || state.open, state.minScore)) return false;
+  // 任一收窄筛选开启时起评线让位筛选范围（沿用国产/开源的拍板逻辑）
+  const scoped = state.cn || state.open || state.maker !== 'all' || state.country !== 'all' || state.eff !== 'all' || !!state.q;
+  if (!gatePass(i, state.minI, scoped, state.minScore)) return false;
   if (state.cn && !d.cn) return false;
   if (state.open && !d.o) return false;
+  if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
+  if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
+  if (state.eff !== 'all' && (d.e || '') !== state.eff) return false;
   if (state.q) {
     const q = state.q.toLowerCase();
-    if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q))) return false;
+    if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q) ||
+          labelOf(d.c).toLowerCase().includes(q))) return false;
   }
   return true;
 }
@@ -54,7 +75,7 @@ function points(ch) {
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
-  if (ch.src === 'aa') {                    // 每模型只留最高思考档（AA 智能最高者）
+  if (ch.src === 'aa' && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
     arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
@@ -118,7 +139,7 @@ function renderChart(ch, animate) {
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
-    return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" tabindex="0" role="button" ` +
+    return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" data-c="${esc(p.c)}" data-mk="${esc(groupOf(p.c))}" data-country="${esc(p.country || 'other')}" data-e="${esc(p.e || '')}" tabindex="0" role="button" ` +
            `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
            `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${r}" fill="${p.logoDark ? 'var(--ink)' : 'var(--surface)'}" ` +
            `stroke="${on ? (low ? 'var(--danger)' : 'var(--accent)') : 'var(--line)'}" stroke-width="${on ? 2 : 1}" ${on && low ? 'stroke-dasharray="4 3"' : ''} opacity="${on ? 1 : 0.62}"/>` +
@@ -201,7 +222,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30、每模型仅最高思考档），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30${state.topOnly ? '、每模型仅最高思考档' : '、全思考档'}），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -218,7 +239,8 @@ function renderChart(ch, animate) {
 /* ---------- 全量榜单（AA 与 AIHOT 按模型名合并） ---------- */
 const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
 function tableRows() {
-  const rows = bestPerModel(D.aa.filter(d => passes(d, null)), d => nk(d.n) + '|' + nk(d.c), d => d.i).map(d => {
+  const base = D.aa.filter(d => passes(d, null));
+  const rows = (state.topOnly ? bestPerModel(base, d => nk(d.n) + '|' + nk(d.c), d => d.i) : base).map(d => {
     const a = AIHOT_BY_NAME.get(nk(d.n) + '|' + nk(d.c));
     return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
@@ -426,6 +448,25 @@ minInput.addEventListener('change', e => {
   state.minScore = v; e.target.value = v;
   minLabel.textContent = 'AA 智能分 ≥ ' + v;
   renderAll(false);
+});
+/* ---------- v2.4.0 筛选器：厂商 / 国家 / 思考档 / 仅最高档 ---------- */
+const makerSel = document.getElementById('f-maker');
+const makerGroups = [...new Map(D.aa.concat(D.aihot).map(d => d.c).filter(Boolean)
+  .map(c => [groupOf(c), labelOf(c)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'zh'));
+makerSel.innerHTML = '<option value="all">全部厂商</option>' +
+  makerGroups.map(([k, lab]) => `<option value="${esc(k)}">${esc(lab)}</option>`).join('');
+makerSel.addEventListener('change', e => { state.maker = e.target.value; renderAll(false); });
+const effSel = document.getElementById('f-eff');
+const effs = ['max', 'xhigh', 'high', 'medium', 'low', 'non-reasoning'].filter(v => D.aa.some(d => d.e === v));
+effSel.innerHTML = '<option value="all">全部档位</option>' + effs.map(v => `<option value="${v}">${v}</option>`).join('');
+effSel.addEventListener('change', e => { state.eff = e.target.value; renderAll(false); });
+document.querySelectorAll('.seg-country button').forEach(b => b.addEventListener('click', () => {
+  state.country = b.dataset.country;
+  document.querySelectorAll('.seg-country button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderAll(false);
+}));
+document.getElementById('f-top').addEventListener('click', e => {
+  state.topOnly = !state.topOnly; e.currentTarget.setAttribute('aria-checked', String(state.topOnly)); renderAll(false);
 });
 setView(location.hash.slice(1) || 'cost', true);
 renderAll(true);

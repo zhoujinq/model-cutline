@@ -40,6 +40,12 @@ def split_name(n):
 
 CN = {'Alibaba', 'DeepSeek', 'Kimi', 'Moonshot AI', 'MiniMax', 'StepFun', 'Xiaomi',
       'Z AI', 'Z.ai', 'InclusionAI', 'Tencent', 'ByteDance', 'Baidu', '01.AI'}
+# 国家三分类：中国 / 美国 / 其他（v2.4.0 国家筛选器用）
+US = {'OpenAI', 'Anthropic', 'Google', 'Meta', 'xAI', 'SpaceXAI', 'NVIDIA', 'IBM'}
+
+
+def country_of(creator):
+    return 'cn' if creator in CN else 'us' if creator in US else 'other'
 # 厂商 logo（素材来自 AIHOT 公开厂商图标）；无素材者前端回退为首字母 monogram 方块
 LOGO = {'Anthropic': 'anthropic', 'OpenAI': 'openai', 'Google': 'google', 'DeepSeek': 'deepseek',
         'Alibaba': 'qianwen', 'Kimi': 'moonshot', 'Moonshot AI': 'moonshot', 'Xiaomi': 'xiaomi-mimo',
@@ -167,6 +173,7 @@ def merge(board, api):
             'ttfat': g(r, 'median_time_to_first_answer_token_seconds'),
             'e2e': g(r, 'median_end_to_end_response_time_seconds'),
             'cn': 1 if creator in CN else 0, 'o': is_open(base),
+            'country': country_of(creator),
             'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
             # 详情弹层：官方美元价（$/百万 Token，缓存命中/输入/输出/缓存写入）、AA 子指数、上线日期、官网
             'pr': [pz.get('price_1m_cache_hit_tokens'), pz.get('price_1m_input_tokens'),
@@ -199,6 +206,7 @@ def parse_aihot(s):
             'cov': int(cov.group(1)) if cov else None,
             'cn': 1 if creator in CN else 0,
             'o': 1 if '开源' in row else 0,
+            'country': country_of(creator),
             'slug': slug, 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
             'rel': rel.group(1) if rel else None, 'web': OFFICIAL.get(creator),
         })
