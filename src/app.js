@@ -2,7 +2,7 @@
 const D = window.__DATA__;
 const META = D.meta;
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
-                maker: 'all', country: 'all', eff: 'all', topOnly: true,
+                maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny',
                 sort: { k: 'i', dir: -1 } };
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
@@ -20,17 +20,23 @@ const MAKER = {
 const groupOf = c => (MAKER[c] || [nk(c) || 'other'])[0];
 const labelOf = c => (MAKER[c] || [null, c])[1] || c;
 
+/* v2.5.0 计价币种：默认人民币；AA 源美元、AIHOT 源人民币，按固定汇率 6.7 统一到所选币种 */
+const curSym = () => CUR_SYM[state.cur];
+const cv = (v, from) => convPrice(v, from, state.cur);
+const moneyCur = (v, from) => num(v) ? curSym() + fmt.money(cv(v, from)) : '—';
+const curName = () => state.cur === 'cny' ? '人民币' : '美元';
+
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const CHARTS = [
   { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', tier: 'budget',
-    x: { f: 'ct', better: 'low', log: true, label: '每任务成本（美元 · 对数刻度）', fmt: v => '$' + fmt.money(v) },
+    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
     y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
     sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
   { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: '折算价（¥/百万 Token · 对数刻度）', fmt: v => '¥' + fmt.money(v) },
+    x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, fmt: v => moneyCur(v, 'cny') },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', fmt: fmt.score },
     sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
@@ -126,7 +132,7 @@ function renderChart(ch, animate) {
     g += `<line x1="${ML}" y1="${Y(t)}" x2="${ML + IW}" y2="${Y(t)}" class="grid-line"/>` +
          `<text x="${ML - 8}" y="${Y(t) + 3.5}" text-anchor="end" class="tick">${esc(ch.y.fmt(t))}</text>`;
   });
-  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis-title">${esc(ch.x.label)}</text>`;
+  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis-title">${esc(typeof ch.x.label === 'function' ? ch.x.label() : ch.x.label)}</text>`;
   g += `<text transform="translate(16 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>`;
 
   const path = stepPath(fr, X, Y, ML, ML + IW);
@@ -267,8 +273,8 @@ function renderTable() {
   });
   const cell = (d, k) => {
     if (k === 'n') return esc(d.n) + (d.e ? `<span class="eff">${esc(d.e)}</span>` : '') + ' ' + badges(d);
-    if (k === 'pr') return num(d.pr) ? '¥' + fmt.money(d.pr) : '<span class="null">—</span>';
-    if (k === 'ct') return num(d.ct) ? '$' + fmt.money(d.ct) : '<span class="null">—</span>';
+    if (k === 'pr') return num(d.pr) ? moneyCur(d.pr, 'cny') : '<span class="null">—</span>';
+    if (k === 'ct') return num(d.ct) ? moneyCur(d.ct, 'usd') : '<span class="null">—</span>';
     if (k === 'tpt') return num(d.tpt) ? fmt.min(d.tpt) : '<span class="null">—</span>';
     if (k === 'ttft' || k === 'ttfat') return num(d[k]) ? fmt.sec(d[k]) : '<span class="null">—</span>';
     if (k === 'e2e') return num(d.t) ? fmt.min(d.t) : '<span class="null">—</span>';
@@ -292,33 +298,38 @@ function renderTable() {
 /* ---------- 模型详情弹层（点芯片 / 右侧清单 / 榜单行；照 AIHOT 点按看详情的交互） ---------- */
 const EV_LABEL = { code: '编程', agent: '智能体', eng: '工程', econ: '经济',
                    fin: '金融会计', med: '医疗健康', law: '法律', ops: '战略运营' };
+/* v2.5.0 AIHOT 分类子分（权重来自卡兹克评分标准；真人盲选 10% 无独立公开页） */
+const CATW = { coding: ['编程', 38], reasoning: ['科研', 19], professional: ['专业办公', 19], knowledge: ['知识问答', 14] };
 const modal = document.getElementById('modal');
 const mcard = document.getElementById('modal-card');
 let lastFocus = null;
+let lastModalId = null;
 function openModel(id) {
   const a = D.aa.find(x => x._id === id);
   const ah = a ? AIHOT_BY_NAME.get(nk(a.n) + '|' + nk(a.c)) : D.aihot.find(x => x._id === id);
   const d = a || ah;
   if (!d) return;
+  lastModalId = id;
   const usd = a && Array.isArray(a.pr) ? a.pr : null;
   const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const money = (v, cur) => num(v) ? cur + fmt.money(v) : '—';
   const plain = v => num(v) ? fmt.money(v) : '—';   // 标签已带币种符号时用，避免 $$ 双符号
+  const sym = curSym();
   let h = `<div class="m-head">` +
     (d.logo ? `<span class="m-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(d.logo)}" alt=""></span>`
             : `<span class="m-logo"><span class="mono-init" style="color:${esc(d.color || '#697068')}">${esc((d.c || '?').slice(0, 1))}</span></span>`) +
     `<div><div class="m-name" id="m-name">${esc(d.n)}${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</div>` +
     `<div class="m-sub">${esc(d.c)}${d.rel ? ' · ' + esc(d.rel) + ' 上线' : ''} ${badges(d)}</div></div>` +
     `<button id="m-close" aria-label="关闭详情">×</button></div>`;
-  h += `<div class="m-sec"><h4>官方价格（每百万 Token）</h4><div class="m-grid">`;
-  if (usd) h += cell('缓存命中 $', plain(usd[0])) + cell('输入 $', plain(usd[1])) +
-                cell('输出 $', plain(usd[2])) + (num(usd[3]) ? cell('缓存写入 $', plain(usd[3])) : '');
-  if (ah) h += cell('缓存输入 ¥', plain(ah.cache)) + cell('输入 ¥', plain(ah.inp)) + cell('输出 ¥', plain(ah.out));
+  h += `<div class="m-sec"><h4>官方价格（每百万 Token · ${curName()}）</h4><div class="m-grid">`;
+  if (usd) h += cell('缓存命中 ' + sym, plain(cv(usd[0], 'usd'))) + cell('输入 ' + sym, plain(cv(usd[1], 'usd'))) +
+                cell('输出 ' + sym, plain(cv(usd[2], 'usd'))) + (num(usd[3]) ? cell('缓存写入 ' + sym, plain(cv(usd[3], 'usd'))) : '');
+  if (ah) h += cell('缓存输入 ' + sym, plain(cv(ah.cache, 'cny'))) + cell('输入 ' + sym, plain(cv(ah.inp, 'cny'))) + cell('输出 ' + sym, plain(cv(ah.out, 'cny')));
   if (!usd && !ah) h += cell('价格', '未收录');
   h += `</div>` +
-       (usd && ah ? `<p class="m-note">美元价来自 AA 官方 API；人民币价为 AIHOT 同日收录的官方人民币价。</p>`
-        : usd ? `<p class="m-note">美元价来自 AA 官方 API。</p>`
-        : ah ? `<p class="m-note">人民币价为 AIHOT 同日收录的官方人民币价。</p>` : '') + `</div>`;
+       (usd && ah ? `<p class="m-note">美元源为 AA 官方 API，人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币统一折算为${curName()}。</p>`
+        : usd ? `<p class="m-note">美元源为 AA 官方 API；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>`
+        : ah ? `<p class="m-note">人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>` : '') + `</div>`;
   h += `<div class="m-sec"><h4>权威榜单分数</h4><div class="m-big">`;
   if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || ''), fmt.score(a.i));
   if (ah) h += cell('AIHOT评分', fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖', ah.cov + ' 项') : '');
@@ -330,8 +341,14 @@ function openModel(id) {
     if (bars) h += bars + `<p class="m-note">子指数为 AA 官方实测子榜，与智能分同快照。</p>`;
   }
   h += `</div>`;
+  if (ah && ah.cats) {
+    const cb = Object.entries(CATW).filter(([k]) => num(ah.cats[k])).map(([k, [lab, w]]) =>
+      `<div class="m-bar"><span>${lab} ${w}%</span><span class="track"><span class="fill" style="width:${Math.max(2, Math.min(100, ah.cats[k]))}%"></span></span><span class="v">${fmt.score(ah.cats[k])}</span></div>`).join('');
+    if (cb) h += `<div class="m-sec"><h4>AIHOT 分类子分</h4>` + cb +
+      `<p class="m-note">权重：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（无独立公开页，未列）。子分与综合榜同快照。</p></div>`;
+  }
   if (a) h += `<div class="m-sec"><h4>AA 实测速度与成本</h4><div class="m-grid">` +
-    cell('每任务成本', money(a.ct, '$')) + cell('每任务时间', num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
+    cell('每任务成本', moneyCur(a.ct, 'usd')) + cell('每任务时间', num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
     cell('TTFT', num(a.ttft) ? fmt.sec(a.ttft) + ' s' : '—') + cell('TTFAT', num(a.ttfat) ? fmt.sec(a.ttfat) + ' s' : '—') +
     cell('输出速度', num(a.t) ? fmt.min(a.t) + ' tok/s' : '—') + cell('端到端', num(a.e2e) ? fmt.sec(a.e2e) + ' s' : '—') +
     `</div></div>`;
@@ -380,14 +397,14 @@ function showTip(node) {
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa') {
     h += line('智能分', fmt.score(d.i)) +
-         line('每任务成本', num(d.ct) ? '$' + fmt.money(d.ct) : '—') +
+         line('每任务成本', moneyCur(d.ct, 'usd')) +
          line('每任务时间', num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT', (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
          line('输出速度', num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else {
     h += line('AIHOT评分', fmt.score(d.sc)) +
-         line('缓存/输入/输出', '¥' + fmt.money(d.cache) + ' / ¥' + fmt.money(d.inp) + ' / ¥' + fmt.money(d.out)) +
-         line('折算价（' + RATIOS[state.pm].label + '）', '¥' + fmt.money(blendPrice(d, state.pm))) +
+         line('缓存/输入/输出', moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
+         line('折算价（' + RATIOS[state.pm].label + '）', moneyCur(blendPrice(d, state.pm), 'cny')) +
          line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
   }
   tip.innerHTML = h + '</dl>';
@@ -468,5 +485,12 @@ document.querySelectorAll('.seg-country button').forEach(b => b.addEventListener
 document.getElementById('f-top').addEventListener('click', e => {
   state.topOnly = !state.topOnly; e.currentTarget.setAttribute('aria-checked', String(state.topOnly)); renderAll(false);
 });
+/* v2.5.0 计价币种切换：默认人民币；切美元时弹层若开着同步重算 */
+document.querySelectorAll('.seg-cur button').forEach(b => b.addEventListener('click', () => {
+  state.cur = b.dataset.cur;
+  document.querySelectorAll('.seg-cur button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderAll(false);
+  if (!modal.hidden && lastModalId) openModel(lastModalId);
+}));
 setView(location.hash.slice(1) || 'cost', true);
 renderAll(true);

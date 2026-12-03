@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass } from './core.js';
+import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, FX_USD_CNY, CUR_SYM } from './core.js';
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
@@ -110,4 +110,29 @@ test('对数刻度非正区间返回空（0 成本配置保护）', () => {
 test('线性刻度覆盖区间', () => {
   const t = linTicks(0, 70, 7);
   assert.ok(t[0] >= 0 && t[t.length - 1] <= 70 && t.length >= 5);
+});
+
+test('v2.5.0 固定汇率 6.7：美元→人民币乘、人民币→美元除', () => {
+  assert.equal(FX_USD_CNY, 6.7);
+  assert.ok(Math.abs(convPrice(2, 'usd', 'cny') - 13.4) < 1e-9);
+  assert.ok(Math.abs(convPrice(13.4, 'cny', 'usd') - 2) < 1e-9);
+});
+
+test('v2.5.0 同币种不变换、缺价返回 null 不补 0', () => {
+  assert.equal(convPrice(3.5, 'usd', 'usd'), 3.5);
+  assert.equal(convPrice(3.5, 'cny', 'cny'), 3.5);
+  assert.equal(convPrice(null, 'usd', 'cny'), null);
+  assert.equal(convPrice(undefined, 'cny', 'usd'), null);
+  assert.equal(convPrice('', 'usd', 'cny'), null);
+});
+
+test('v2.5.0 币种符号表', () => {
+  assert.deepEqual(CUR_SYM, { cny: '¥', usd: '$' });
+});
+
+test('v2.5.0 换算单调：美元价排序与人民币价排序一致（前沿/前30不受币种影响）', () => {
+  const usd = [0.1, 2, 0.5, 10];
+  const cny = usd.map(v => convPrice(v, 'usd', 'cny'));
+  const ord = a => a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]).map(p => p[1]);
+  assert.deepEqual(ord(usd), ord(cny));
 });

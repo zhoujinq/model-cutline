@@ -186,6 +186,9 @@ def merge(board, api):
 
 
 # ---------- AIHOT 综合榜 ----------
+CATKEYS = ('coding', 'reasoning', 'professional', 'knowledge')  # 编程/科研/专业办公/知识问答
+
+
 def parse_aihot(s):
     out = []
     for m in re.finditer(r'<tr[^>]*data-slug="([a-z0-9-]+)".*?</tr>', s, re.S):
@@ -222,8 +225,21 @@ def load_raw(rawdir):
         board = f.read()
     with gzip.open(os.path.join(rawdir, 'aihot.html.gz'), 'rt', encoding='utf-8') as f:
         aihot = f.read()
+    cats = {}
+    for key in CATKEYS:
+        p = os.path.join(rawdir, 'aihot_cat_%s.html.gz' % key)
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                cats[key] = f.read()
     meta = json.load(open(os.path.join(rawdir, 'meta.json'), encoding='utf-8'))
-    return pages, board, aihot, meta
+    return pages, board, aihot, meta, cats
+
+
+def attach_cats(aihot, catmaps):
+    """分类子分按 slug 挂到综合榜行；缺的分类不补 0（前端显示 —）。"""
+    for d in aihot:
+        d['cats'] = {k: catmaps[k][d['slug']] for k in catmaps if d['slug'] in catmaps[k]}
+    return aihot
 
 
 def main():
@@ -232,11 +248,18 @@ def main():
     if not dirs:
         print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
     rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
-    pages, board_s, aihot_s, meta = load_raw(rawdir)
+    pages, board_s, aihot_s, meta, cats_html = load_raw(rawdir)
 
     board = parse_board(board_s)
     api = parse_api(pages)
     aihot = parse_aihot(aihot_s)
+    catmaps = {}
+    for k, cs in cats_html.items():
+        rows = parse_aihot(cs)   # 分类页行结构同综合榜，分数列即该分类子分
+        if len(rows) < 30:
+            print('ERR: AIHOT cat %s parsed %d rows (<30), upstream layout changed?' % (k, len(rows))); sys.exit(1)
+        catmaps[k] = {r['slug']: r['sc'] for r in rows}
+    attach_cats(aihot, catmaps)
     # 闸门：上游改版时立刻失败，而不是静默空榜。
     # 榜单页服务端只渲染默认公开集（2026-11-28 为 55 条，覆盖 65→2 全智能档），
     # 全量 158 条有分配置走免费 API；每任务时间仅公开集有值。
@@ -261,7 +284,8 @@ def main():
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
                                 'aa_unique_models': len({d['n'] for d in aa}),
-                                'aihot': len(aihot), 'api_configs': len(api)},
+                                'aihot': len(aihot), 'api_configs': len(api),
+                                'aihot_cats': {k: len(v) for k, v in catmaps.items()}},
                      'fallback': fallback, 'missed': missed},
             'aa': aa, 'aihot': aihot}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)

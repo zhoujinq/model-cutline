@@ -60,6 +60,17 @@ def main():
     meta['sources']['aihot'] = {'url': 'https://aihot.news/leaderboard', 'bytes': len(aihot)}
     print('aihot: %d bytes' % len(aihot))
 
+    # v2.5.0：四个分类榜（编程/科研/专业办公/知识问答），弹层分类子分用；周更自动带上
+    cats = {}
+    for key in ('coding', 'reasoning', 'professional', 'knowledge'):
+        url = 'https://aihot.news/leaderboard/category/' + key
+        rawc = fetch(url)
+        with gzip.open(os.path.join(out, 'aihot_cat_%s.html.gz' % key), 'wb') as f:
+            f.write(rawc)
+        cats[key] = {'url': url, 'bytes': len(rawc)}
+        print('aihot cat %s: %d bytes' % (key, len(rawc)))
+    meta['sources']['aihot_cats'] = cats
+
     with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     print('RAW DIR:', out)

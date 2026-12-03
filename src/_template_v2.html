@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.4.0 · AA v5.0.2 × AIHOT</title>
-<meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index v5.0.2 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
+<title>模型斩杀线 v2.5.0 · AA __AAV__ × AIHOT</title>
+<meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
 @font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -56,6 +56,8 @@ a{color:var(--accent)}
 .seg-country button[data-country="cn"][aria-pressed="true"]{background:var(--accent)}
 .seg-country button[data-country="us"][aria-pressed="true"]{background:var(--accent2)}
 .seg-country button[data-country="other"][aria-pressed="true"]{background:var(--ink)}
+.seg-cur button[data-cur="cny"][aria-pressed="true"]{background:var(--accent)}
+.seg-cur button[data-cur="usd"][aria-pressed="true"]{background:var(--accent2)}
 /* 品类位（规划中禁用） */
 .cats{display:flex;gap:6px;align-items:center;margin-left:auto}
 .cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
@@ -190,7 +192,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.4.0</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.5.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -206,6 +208,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
   <label class="ratio-label" for="ratio">折算价口径</label>
   <select id="ratio" aria-label="折算价口径"></select>
+  <div class="seg seg-cur" role="group" aria-label="计价币种">
+    <button data-cur="cny" aria-pressed="true" title="默认人民币；固定汇率 1 美元 = 6.7 人民币">¥ 人民币</button>
+    <button data-cur="usd" aria-pressed="false" title="切美元计价；固定汇率 1 美元 = 6.7 人民币">$ 美元</button>
+  </div>
   <label class="ratio-label" for="f-maker">厂商</label>
   <select id="f-maker" aria-label="厂商筛选"></select>
   <div class="seg seg-country" role="group" aria-label="国家筛选">
@@ -265,28 +271,29 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
       <h3>数据源（全部第三方实测）</h3>
       <ul>
-        <li><b>AA 智能分（Intelligence Index）v5.0.2</b>：Artificial Analysis 免费 API（768 个配置中 158 个有智能分）+榜单页公开 55 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
-        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（50 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。</li>
-        <li>每任务时间仅榜单页公开 55 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
+        <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
+        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
+        <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
       </ul>
       <h3>折算价</h3>
       <ul>
         <li>默认 <span class="num">(80×缓存输入 + 13×输入 + 7×输出) ÷ 100</span>，即 80:13:7；可切换 7:2:1（复现 AIHOT 原榜口径）、编程 97:2:1、科研 0:1:3、问答 0:3:1。</li>
         <li>价格取 AIHOT 同日人民币价；汇率与厂商调价会造成 ±几% 偏差。</li>
+        <li>v2.5.0 计价币种：默认<b>人民币</b>，工具条可切美元；固定汇率 <span class="num">1 美元 = 6.7 人民币</span>（用户拍板，不随市场浮动）。AA 美元源与 AIHOT 人民币源统一折算到所选币种；换算是单调缩放，不改变前沿与每榜前 30 的成员。</li>
       </ul>
       <h3>收录与标签</h3>
       <ul>
-        <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。</li>
+        <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。前 30 的排序轴维持各图纵轴（2026-12-03 拍板：不改全局 AA 智能排序；低于起评线的边缘模型由起评线负责筛除）。</li>
         <li>起评线「AA 智能分 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标+虚线框标出。</li>
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环=前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
         <li>v2.4.0 新增筛选：厂商品牌下拉（ChatGPT/Anthropic/DeepSeek/智谱/Kimi/千问…，同厂别名合并）、国家三分类（中国/美国/其他，分段开关）、思考档下拉（max/xhigh/high/medium/low/non-reasoning）、「每模型仅最高档」开关（关闭后全思考档入图，仍每榜前 30）。搜索框保留且同时认品牌词（搜"智谱"即滤智谱）。默认全部关闭=中美模型一起看、每模型仅最高档，与旧版完全一致。</li>
-        <li>任一收窄筛选（国产/开源/厂商/国家/思考档）开启时，起评线让位筛选范围，避免"筛完只剩几个"；低于阈值者仍以锈红徽标+虚线框标出。</li>
+        <li>任一收窄筛选（国产/开源/厂商/国家/思考档/搜索）开启时，起评线让位筛选范围，避免"筛完只剩几个"；低于阈值者仍以锈红徽标+虚线框标出。</li>
       </ul>
       <h3>详情弹层</h3>
       <ul>
-        <li>点芯片、右侧斩杀线清单或榜单行弹出模型详情：AA 官方美元价（缓存命中/输入/输出，含缓存写入若有）、AA 子指数（编程/智能体/工程等）、AIHOT评分与人民币三段价、AA 实测速度，以及厂商官网 / AA 模型页 / AIHOT 详情外链。</li>
+        <li>点芯片、右侧斩杀线清单或榜单行弹出模型详情：官方三段价（缓存命中/输入/输出，含缓存写入若有，按所选币种显示）、AA 子指数（编程/智能体/工程等）、AIHOT评分与分类子分（编程/科研/专业办公/知识问答，带权重）、AA 实测速度，以及厂商官网 / AA 模型页 / AIHOT 详情外链。</li>
         <li>Esc、点遮罩或右上角 × 关闭；弹层不改变当前视图与筛选。数据与主榜同快照，不另抓详情页。</li>
       </ul>
       <h3>局限</h3>
@@ -300,10 +307,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </main>
 <footer class="wrap">
-  <span>数据：Artificial Analysis（实测）× AIHOT（评分/人民币价）</span>
+  <span>数据：Artificial Analysis（实测）× AIHOT（评分/官方价）</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.4.0</span>
+  <span id="foot-ver">v2.5.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">

@@ -144,6 +144,25 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(rows[0]['country'], 'us')
         self.assertEqual(rows[1]['country'], 'cn')
 
+    def test_cat_page_parse_and_attach(self):
+        # 分类页行结构同综合榜，分数列即分类子分（v2.5.0 实测：coding 77.5 / reasoning 82.6）
+        cat = ('<tr data-slug="m-one"><td><strong>Model One</strong><small>Anthropic</small></td>'
+               '<td>AIHOT 评分 77.5</td><td>¥1.33</td><td>¥53.28</td><td>¥266.42</td></tr>')
+        rows = b.parse_aihot(cat)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['sc'], 77.5)
+        catmaps = {'coding': {'m-one': 77.5}, 'reasoning': {'m-one': 82.6}}
+        aihot = [{'slug': 'm-one'}, {'slug': 'm-two'}]
+        b.attach_cats(aihot, catmaps)
+        self.assertEqual(aihot[0]['cats'], {'coding': 77.5, 'reasoning': 82.6})
+        self.assertEqual(aihot[1]['cats'], {})
+
+    def test_cat_missing_not_zero(self):
+        aihot = [{'slug': 'm-one'}]
+        b.attach_cats(aihot, {'coding': {}, 'knowledge': {'m-one': 60.3}})
+        self.assertNotIn('coding', aihot[0]['cats'])   # 缺的分类不补 0
+        self.assertEqual(aihot[0]['cats']['knowledge'], 60.3)
+
 
 if __name__ == '__main__':
     unittest.main()

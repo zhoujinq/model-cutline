@@ -124,6 +124,15 @@ export function linTicks(min, max, n = 6) {
   return out;
 }
 
+/* v2.5.0 计价币种：默认人民币，固定汇率 1 美元 = 6.7 人民币（用户拍板，不随市场浮动） */
+export const FX_USD_CNY = 6.7;
+export const CUR_SYM = { cny: '¥', usd: '$' };
+export function convPrice(v, from, cur) {
+  if (v == null || v === '' || isNaN(v)) return null;
+  if (from === cur) return v;
+  return cur === 'cny' ? v * FX_USD_CNY : v / FX_USD_CNY;
+}
+
 export const fmt = {
   sec: v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2),
   money: v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3),
