@@ -71,6 +71,17 @@ def main():
         print('aihot cat %s: %d bytes' % (key, len(rawc)))
     meta['sources']['aihot_cats'] = cats
 
+    # v2.6.0：图像/视频 Arena 榜单（Elo + 官方价），类别管道 MVP
+    media = {}
+    for key, url in (('image', 'https://artificialanalysis.ai/image/leaderboard/text-to-image'),
+                     ('video', 'https://artificialanalysis.ai/video/leaderboard/text-to-video')):
+        rawm = fetch(url)
+        with gzip.open(os.path.join(out, 'aa_%s_board.html.gz' % key), 'wb') as f:
+            f.write(rawm)
+        media[key] = {'url': url, 'bytes': len(rawm)}
+        print('aa %s board: %d bytes' % (key, len(rawm)))
+    meta['sources']['aa_media'] = media
+
     with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     print('RAW DIR:', out)

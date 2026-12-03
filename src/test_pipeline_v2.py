@@ -163,6 +163,35 @@ class TestParsers(unittest.TestCase):
         self.assertNotIn('coding', aihot[0]['cats'])   # 缺的分类不补 0
         self.assertEqual(aihot[0]['cats']['knowledge'], 60.3)
 
+    def test_media_parse_fields_and_units(self):
+        row = ('<tr><td>1</td><td>1-2</td>'
+               '<td class="x [&>[role=checkbox]]:translate-y-[2px]"><img alt="OpenAI logo" src="/x.svg"/><span class="font-medium min-w-0 truncate group-hover:underline" data-state="closed">GPT Image X</span></td>'
+               '<td><span>1266</span><span>±14</span></td><td class="a [&amp;&gt;[role=checkbox]]:x">5,716</td><td class="b [&amp;&gt;[role=checkbox]]:y">Nov 2026</td>'
+               '<td>$210.72 /1k imgs</td></tr>')
+        rows = b.parse_media(row)
+        self.assertEqual(len(rows), 1)
+        d = rows[0]
+        self.assertEqual(d['n'], 'GPT Image X')
+        self.assertEqual(d['c'], 'OpenAI')
+        self.assertEqual(d['elo'], 1266)
+        self.assertEqual(d['samples'], 5716)
+        self.assertEqual(d['rel'], 'Nov 2026')
+        self.assertEqual(d['unit'], 'img')
+        self.assertAlmostEqual(d['price'], 0.21072)
+        self.assertEqual(d['country'], 'us')
+
+    def test_media_no_api_null_and_dedup(self):
+        row = ('<tr><td>1</td><td>1</td><td><span class="font-medium min-w-0 truncate">V</span></td>'
+               '<td><span>1175</span></td><td>8,758</td><td>Sep 2026</td><td>No API available</td></tr>')
+        rows = b.parse_media(row + row)
+        self.assertEqual(len(rows), 1)          # 重复行去重
+        self.assertIsNone(rows[0]['price'])     # 无 API 不补 0
+        self.assertIsNone(rows[0]['unit'])
+        vmin = ('<tr><td>2</td><td>2</td><td><span class="font-medium min-w-0 truncate">W</span></td>'
+                '<td><span>1100</span></td><td>100</td><td>Oct 2026</td><td>$12.00 /min</td></tr>')
+        self.assertEqual(b.parse_media(vmin)[0]['price'], 12.0)
+        self.assertEqual(b.parse_media(vmin)[0]['unit'], 'min')
+
 
 if __name__ == '__main__':
     unittest.main()

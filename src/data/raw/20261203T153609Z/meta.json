@@ -1,0 +1,45 @@
+{
+ "fetched_at": "20261203T153609Z",
+ "sources": {
+  "aa_api": {
+   "url": "https://artificialanalysis.ai/api/v2/language/models/free",
+   "configs": 774
+  },
+  "aa_board": {
+   "url": "https://artificialanalysis.ai/leaderboards/models",
+   "index_version": "5.0.2"
+  },
+  "aihot": {
+   "url": "https://aihot.news/leaderboard",
+   "bytes": 314539
+  },
+  "aihot_cats": {
+   "coding": {
+    "url": "https://aihot.news/leaderboard/category/coding",
+    "bytes": 300429
+   },
+   "reasoning": {
+    "url": "https://aihot.news/leaderboard/category/reasoning",
+    "bytes": 303238
+   },
+   "professional": {
+    "url": "https://aihot.news/leaderboard/category/professional",
+    "bytes": 304594
+   },
+   "knowledge": {
+    "url": "https://aihot.news/leaderboard/category/knowledge",
+    "bytes": 304007
+   }
+  },
+  "aa_media": {
+   "image": {
+    "url": "https://artificialanalysis.ai/image/leaderboard/text-to-image",
+    "bytes": 2552604
+   },
+   "video": {
+    "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+    "bytes": 1999499
+   }
+  }
+ }
+}

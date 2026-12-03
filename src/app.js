@@ -2,7 +2,7 @@
 const D = window.__DATA__;
 const META = D.meta;
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
-                maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny',
+                maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
                 sort: { k: 'i', dir: -1 } };
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
@@ -59,7 +59,31 @@ const CHARTS = [
 
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
+/* v2.6.0 类别管道：图像/视频 Arena（Elo × 官方单价），无思考档/起评线概念 */
+const MEDIA = {
+  image: { id: 'image', src: 'image', title: '图像 Elo × 每张图价格', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每张图价格（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'elo', better: 'high', log: false, label: 'AA 图像 Elo', fmt: fmt.score },
+    sub: 'AA Image Arena 人类盲投 Elo；价格按 AA 收录官方 API 价折算每张图（$/1k imgs ÷ 1000）。无 API 者不入图。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } },
+  video: { id: 'video', src: 'video', title: '视频 Elo × 每分钟视频价格', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每分钟视频价格（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'elo', better: 'high', log: false, label: 'AA 视频 Elo', fmt: fmt.score },
+    sub: 'AA Video Arena 人类盲投 Elo；价格按 AA 收录官方 API 价（$/min 生成视频）。无 API 者不入图。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } }
+};
+const isMedia = ch => ch && (ch.src === 'image' || ch.src === 'video');
 function passes(d, ch) {
+  if (isMedia(ch)) {   // 媒体类别只认厂商/国家/搜索；无 AA 智能分，起评线不适用
+    if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
+    if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
+    if (state.q) {
+      const q = state.q.toLowerCase();
+      if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q) ||
+            labelOf(d.c).toLowerCase().includes(q))) return false;
+    }
+    return true;
+  }
   const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
   // 任一收窄筛选开启时起评线让位筛选范围（沿用国产/开源的拍板逻辑）
   const scoped = state.cn || state.open || state.maker !== 'all' || state.country !== 'all' || state.eff !== 'all' || !!state.q;
@@ -77,7 +101,7 @@ function passes(d, ch) {
   return true;
 }
 function points(ch) {
-  const src = ch.src === 'aa' ? D.aa : D.aihot;
+  const src = { aa: D.aa, aihot: D.aihot, image: D.image || [], video: D.video || [] }[ch.src];
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
@@ -107,7 +131,7 @@ function badges(d) {
 }
 
 function renderChart(ch, animate) {
-  const panel = document.getElementById('panel-' + ch.id);
+  const panel = document.getElementById(isMedia(ch) ? 'panel-media' : 'panel-' + ch.id);
   const pts = points(ch);
   const head = `<div class="chart-head"><h2>${esc(ch.title)}</h2><span class="sub">${esc(ch.sub)}</span></div>`;
   if (!pts.length) {
@@ -228,7 +252,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30${state.topOnly ? '、每模型仅最高思考档' : '、全思考档'}），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30${ch.src === 'aa' ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -307,9 +331,40 @@ let lastModalId = null;
 function openModel(id) {
   const a = D.aa.find(x => x._id === id);
   const ah = a ? AIHOT_BY_NAME.get(nk(a.n) + '|' + nk(a.c)) : D.aihot.find(x => x._id === id);
-  const d = a || ah;
+  const md = (D.image || []).concat(D.video || []).find(x => x._id === id);
+  const d = a || ah || md;
   if (!d) return;
   lastModalId = id;
+  if (md) {   // v2.6.0 媒体类别弹层：Elo + 样本 + 官方单价 + 外链
+    const sym = curSym();
+    const plain = v => num(v) ? fmt.money(v) : '—';
+    const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+    const isImg = (D.image || []).some(x => x._id === id);
+    let h = `<div class="m-head">` +
+      (md.logo ? `<span class="m-logo${md.logoDark ? ' dark' : ''}"><img src="${esc(md.logo)}" alt=""></span>`
+               : `<span class="m-logo"><span class="mono-init" style="color:${esc(md.color || '#697068')}">${esc((md.c || '?').slice(0, 1))}</span></span>`) +
+      `<div><div class="m-name" id="m-name">${esc(md.n)}</div>` +
+      `<div class="m-sub">${esc(md.c)}${md.rel ? ' · ' + esc(md.rel) + ' 上线' : ''} ${badges(md)}</div></div>` +
+      `<button id="m-close" aria-label="关闭详情">×</button></div>`;
+    h += `<div class="m-sec"><h4>权威榜单分数</h4><div class="m-big">` +
+      cell('AA ' + (isImg ? '图像' : '视频') + ' Elo', fmt.score(md.elo)) +
+      cell('盲投样本', md.samples == null ? '—' : md.samples) + `</div></div>`;
+    h += `<div class="m-sec"><h4>官方价格（${curName()}）</h4><div class="m-grid">` +
+      cell(isImg ? '每张图 ' + sym : '每分钟视频 ' + sym, plain(cv(md.price, 'usd'))) + `</div>` +
+      `<p class="m-note">AA 收录官方 API 价：图像 $/1k imgs ÷ 1000、视频 $/min；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。无 API 者显示 —。</p></div>`;
+    const links = [];
+    if (md.web) links.push(`<a href="${esc(md.web)}" target="_blank" rel="noopener">厂商官网</a>`);
+    links.push(`<a href="https://artificialanalysis.ai/${isImg ? 'image' : 'video'}/leaderboard/${isImg ? 'text-to-image' : 'text-to-video'}" target="_blank" rel="noopener">AA ${isImg ? '图像' : '视频'}榜</a>`);
+    h += `<div class="m-sec"><h4>链接</h4><div class="m-links">${links.join('')}</div></div>`;
+    h += `<p class="m-foot">快照 ${esc(META.stamp)} · <a href="#method" id="m-method">口径与数据来源</a> · Esc 或点遮罩关闭</p>`;
+    mcard.innerHTML = h;
+    modal.hidden = false;
+    document.body.classList.add('modal-open');
+    lastFocus = document.activeElement;
+    tip.hidden = true;
+    document.getElementById('m-close').focus();
+    return;
+  }
   const usd = a && Array.isArray(a.pr) ? a.pr : null;
   const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
   const money = (v, cur) => num(v) ? cur + fmt.money(v) : '—';
@@ -435,15 +490,51 @@ function setView(v, replace) {
   }
   if (v === 'table') renderTable();
 }
-document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view, false)));
-addEventListener('hashchange', () => setView(location.hash.slice(1), true));
-addEventListener('popstate', () => setView(location.hash.slice(1), true));
+document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => {
+  if (state.cat !== 'llm') setCat('llm', true);
+  setView(b.dataset.view, false);
+}));
+addEventListener('hashchange', () => {
+  const h = location.hash.slice(1);
+  if (h === 'image' || h === 'video') { setCat(h, true); return; }
+  if (state.cat !== 'llm') setCat('llm', true);
+  setView(h, true);
+});
+addEventListener('popstate', () => {
+  const h = location.hash.slice(1);
+  if (h === 'image' || h === 'video') { setCat(h, true); return; }
+  if (state.cat !== 'llm') setCat('llm', true);
+  setView(h, true);
+});
 
 /* ---------- 装配 ---------- */
 function renderAll(animate) {
+  if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
   CHARTS.forEach(c => renderChart(c, animate && c.id === state.view));
   if (state.view === 'table') renderTable();
 }
+/* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */
+function setCat(cat, replace) {
+  state.cat = cat;
+  document.body.classList.toggle('cat-media', cat !== 'llm');
+  document.querySelectorAll('.cats [data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
+  const pm = document.getElementById('panel-media');
+  if (cat !== 'llm') {
+    VIEWS.forEach(id => { document.getElementById('panel-' + id).hidden = true; });
+    document.querySelectorAll('.vtab').forEach(b => b.setAttribute('aria-selected', 'false'));
+    pm.hidden = false;
+    renderChart(MEDIA[cat], true);
+    const hash = '#' + cat;
+    if (location.hash !== hash) {
+      if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
+    }
+  } else {
+    pm.hidden = true;
+    setView(VIEWS.includes(state.view) ? state.view : 'cost', true);
+    renderAll(false);
+  }
+}
+document.querySelectorAll('.cats [data-cat]').forEach(b => b.addEventListener('click', () => setCat(b.dataset.cat, false)));
 const ratioSel = document.getElementById('ratio');
 ratioSel.innerHTML = Object.entries(RATIOS).map(([k, r]) =>
   `<option value="${k}"${k === state.pm ? ' selected' : ''}>${esc(r.label)}</option>`).join('');
@@ -492,5 +583,7 @@ document.querySelectorAll('.seg-cur button').forEach(b => b.addEventListener('cl
   renderAll(false);
   if (!modal.hidden && lastModalId) openModel(lastModalId);
 }));
-setView(location.hash.slice(1) || 'cost', true);
+const h0 = location.hash.slice(1);
+setView(h0 || 'cost', true);
+if (h0 === 'image' || h0 === 'video') setCat(h0, true);
 renderAll(true);

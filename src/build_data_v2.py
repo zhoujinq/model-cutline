@@ -232,7 +232,13 @@ def load_raw(rawdir):
             with gzip.open(p, 'rt', encoding='utf-8') as f:
                 cats[key] = f.read()
     meta = json.load(open(os.path.join(rawdir, 'meta.json'), encoding='utf-8'))
-    return pages, board, aihot, meta, cats
+    media = {}
+    for key in ('image', 'video'):
+        p = os.path.join(rawdir, 'aa_%s_board.html.gz' % key)
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                media[key] = f.read()
+    return pages, board, aihot, meta, cats, media
 
 
 def attach_cats(aihot, catmaps):
@@ -242,13 +248,67 @@ def attach_cats(aihot, catmaps):
     return aihot
 
 
+# ---------- AA 图像/视频 Arena 榜（v2.6.0 类别管道 MVP） ----------
+def mtxt(c):
+    """先剥标签再 unescape：td 的 class 含 &gt;，先 unescape 会产生裸 '>' 截断剥标签。"""
+    return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', c)).split())
+
+
+def parse_media(s):
+    """行结构：名次/Range/模型(logo alt=厂商)/Elo±区间/样本/上线/价格($/1k imgs 或 $/min)。
+    价格归一：图像→每张图(÷1000)，视频→每分钟视频(原值)；No API/Coming soon→None 不补 0。"""
+    out, seen = [], set()
+    for m in re.finditer(r'<tr[^>]*>.*?</tr>', s, re.S):
+        # td 的 class 属性值里含 '>'（如 [&>...]），必须尊重引号边界
+        tds = re.findall(r'<td\b(?:"[^"]*"|\'[^\']*\'|[^>])*>.*?</td>', m.group(0), re.S)
+        if len(tds) < 7:
+            continue
+        nm_m = re.search(r'<span class="font-medium min-w-0 truncate[^"]*"[^>]*>(.*?)</span>', tds[2], re.S)
+        elo = re.search(r'>(\d{3,4})<', tds[3])
+        if not nm_m or not elo:
+            continue
+        # 名字先在原始 markup 上剥标签再 unescape：txt() 先 unescape 会把 class 里的 &gt; 变成裸 '>' 截断剥标签
+        nm = html.unescape(re.sub(r'<[^>]+>', '', nm_m.group(1))).strip()
+        if not nm:
+            continue
+        key = (nm, elo.group(1))
+        if key in seen:
+            continue
+        seen.add(key)
+        cr = re.search(r'alt="([^"]+) logo"', tds[2])
+        creator = cr.group(1) if cr else ''
+        pr = re.search(r'\$([\d.,]+)\s*/\s*(1k imgs|min)', tds[6])
+        price = None
+        unit = None
+        if pr:
+            v = float(pr.group(1).replace(',', ''))
+            unit = 'img' if pr.group(2) == '1k imgs' else 'min'
+            price = v / 1000.0 if unit == 'img' else v
+        samples = re.search(r'([\d,]+)', mtxt(tds[4]))
+        out.append({
+            'n': nm, 'c': creator, 'elo': int(elo.group(1)),
+            'samples': int(samples.group(1).replace(',', '')) if samples else None,
+            'rel': mtxt(tds[5]) or None,
+            'price': price, 'unit': unit,
+            'cn': 1 if creator in CN else 0, 'o': 0,
+            'country': country_of(creator),
+            'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
+            'web': OFFICIAL.get(creator),
+        })
+    return out
+
+
 def main():
     rawroot = os.path.join(HERE, 'data', 'raw')
     dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
+    # 只选完整快照：抓取中途网络失败会留下半成品目录，绝不能被当成最新快照
+    dirs = [d for d in dirs if all(os.path.exists(os.path.join(d, f)) for f in
+            ('aa_api_p1.json.gz', 'aa_board.html.gz', 'aihot.html.gz', 'meta.json',
+             'aa_image_board.html.gz', 'aa_video_board.html.gz'))]
     if not dirs:
         print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
     rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
-    pages, board_s, aihot_s, meta, cats_html = load_raw(rawdir)
+    pages, board_s, aihot_s, meta, cats_html, media_html = load_raw(rawdir)
 
     board = parse_board(board_s)
     api = parse_api(pages)
@@ -260,6 +320,12 @@ def main():
             print('ERR: AIHOT cat %s parsed %d rows (<30), upstream layout changed?' % (k, len(rows))); sys.exit(1)
         catmaps[k] = {r['slug']: r['sc'] for r in rows}
     attach_cats(aihot, catmaps)
+    media = {}
+    for k, ms in media_html.items():
+        rows = parse_media(ms)
+        if len(rows) < (40 if k == 'image' else 20):
+            print('ERR: AA %s arena parsed %d rows, upstream layout changed?' % (k, len(rows))); sys.exit(1)
+        media[k] = rows
     # 闸门：上游改版时立刻失败，而不是静默空榜。
     # 榜单页服务端只渲染默认公开集（2026-11-28 为 55 条，覆盖 65→2 全智能档），
     # 全量 158 条有分配置走免费 API；每任务时间仅公开集有值。
@@ -278,6 +344,10 @@ def main():
         d['_id'] = 'a%d' % k
     for k, d in enumerate(aihot):
         d['_id'] = 'h%d' % k
+    for k, d in enumerate(media.get('image', [])):
+        d['_id'] = 'i%d' % k
+    for k, d in enumerate(media.get('video', [])):
+        d['_id'] = 'v%d' % k
 
     stamp = os.path.basename(rawdir)
     snap = {'meta': {**meta, 'stamp': stamp,
@@ -285,9 +355,11 @@ def main():
                                 'aa_universe': len(aa),
                                 'aa_unique_models': len({d['n'] for d in aa}),
                                 'aihot': len(aihot), 'api_configs': len(api),
-                                'aihot_cats': {k: len(v) for k, v in catmaps.items()}},
+                                'aihot_cats': {k: len(v) for k, v in catmaps.items()},
+                                'aa_media': {k: len(v) for k, v in media.items()}},
                      'fallback': fallback, 'missed': missed},
-            'aa': aa, 'aihot': aihot}
+            'aa': aa, 'aihot': aihot,
+            'image': media.get('image', []), 'video': media.get('video', [])}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
     json.dump(snap, open(dest, 'w', encoding='utf-8'), ensure_ascii=False)
     json.dump(snap, open(os.path.join(HERE, 'data', 'latest.json'), 'w', encoding='utf-8'), ensure_ascii=False)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.5.0 · AA __AAV__ × AIHOT</title>
+<title>模型斩杀线 v2.6.0 · AA __AAV__ × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -58,6 +58,8 @@ a{color:var(--accent)}
 .seg-country button[data-country="other"][aria-pressed="true"]{background:var(--ink)}
 .seg-cur button[data-cur="cny"][aria-pressed="true"]{background:var(--accent)}
 .seg-cur button[data-cur="usd"][aria-pressed="true"]{background:var(--accent2)}
+/* v2.6.0 媒体类别态：隐藏 LLM 专属控件与视图条 */
+.cat-media #f-cn,.cat-media #f-open,.cat-media #f-min,.cat-media #min-score,.cat-media #f-eff,.cat-media #f-top,.cat-media #ratio,.cat-media label[for="ratio"],.cat-media label[for="f-eff"],.cat-media .viewbar{display:none}
 /* 品类位（规划中禁用） */
 .cats{display:flex;gap:6px;align-items:center;margin-left:auto}
 .cat{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;background:var(--surface);color:var(--muted)}
@@ -192,7 +194,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.5.0</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.6.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -224,9 +226,9 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <select id="f-eff" aria-label="思考强度筛选"></select>
   <button id="f-top" class="switch" role="switch" aria-checked="true" title="开启：每个模型只保留思考强度最高（AA 智能分最高）的一档；关闭：全部思考档入图（仍每榜前 30）"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">每模型仅最高档</span></button>
   <div class="cats" aria-label="模型品类">
-    <span class="cat on">LLM</span>
-    <button class="cat" disabled title="规划中">视频生成</button>
-    <button class="cat" disabled title="规划中">图像生成</button>
+    <button class="cat on" data-cat="llm">LLM</button>
+    <button class="cat" data-cat="video" title="AA Video Arena：Elo × 每分钟视频价格">视频生成</button>
+    <button class="cat" data-cat="image" title="AA Image Arena：Elo × 每张图价格">图像生成</button>
     <button class="cat" disabled title="规划中">Agent</button>
     <button class="cat" disabled title="规划中">具身 / VLA</button>
   </div>
@@ -265,6 +267,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       </table>
     </div>
   </div>
+  <div class="panel" id="panel-media" role="tabpanel" hidden></div>
   <div class="panel" id="panel-method" role="tabpanel" hidden>
     <div class="method-box">
       <h2>口径与数据来源</h2>
@@ -274,6 +277,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
+        <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
       </ul>
       <h3>折算价</h3>
       <ul>
@@ -310,7 +314,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/官方价）</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.5.0</span>
+  <span id="foot-ver">v2.6.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">
