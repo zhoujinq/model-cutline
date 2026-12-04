@@ -20,19 +20,17 @@ API = [{
                 'price_1m_cache_hit_tokens': 0.5, 'price_1m_cache_write_tokens': None},
     'release_date': '2026-11-09',
     'artificial_analysis_intelligence_index_cost': {'cost_per_task': {'total_cost': 26.5412}},
-    'performance': {'median_output_tokens_per_second': 55.0,
-                    'median_time_to_first_token_seconds': 2.0,
-                    'median_time_to_first_answer_token_seconds': 240.0,
-                    'median_end_to_end_response_time_seconds': 250.0},
+    'performance_v3': {'mean_output_tokens_per_second': 55.0,
+                       'mean_time_to_first_token_seconds': 2.0,
+                       'mean_time_to_first_answer_token_seconds': 240.0},
 }, {
     'name': 'DeepSeek V4.1 Flash 1017 (Max)', 'slug': 'deepseek-v4-1-flash-1017-max',
     'model_creator': {'name': 'DeepSeek', 'color': '#4d6bfe'},
     'evaluations': {'artificial_analysis_intelligence_index': 32.4},
     'artificial_analysis_intelligence_index_cost': {},
-    'performance': {'median_output_tokens_per_second': 190.0,
-                    'median_time_to_first_token_seconds': 0.9,
-                    'median_time_to_first_answer_token_seconds': 11.3,
-                    'median_end_to_end_response_time_seconds': 14.0},
+    'performance_v3': {'mean_output_tokens_per_second': 190.0,
+                       'mean_time_to_first_token_seconds': 0.9,
+                       'mean_time_to_first_answer_token_seconds': 11.3},
 }]
 
 AIHOT = """
@@ -179,6 +177,53 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(d['unit'], 'img')
         self.assertAlmostEqual(d['price'], 0.21072)
         self.assertEqual(d['country'], 'us')
+
+
+    def test_perf_v3_maps_headline_means(self):
+        aa, _, _ = b.merge(b.parse_board(BOARD), API)
+        f = aa[0]
+        self.assertEqual(f['t'], 55.0)
+        self.assertEqual(f['ttft'], 2.0)
+        self.assertEqual(f['ttfat'], 240.0)
+        self.assertIsNone(f['e2e'])  # 免费 v3 无端到端耗时
+        self.assertEqual(aa[1]['t'], 190.0)
+        self.assertTrue(b.complete(API[0]))
+        self.assertFalse(b.complete({'performance_v3': {'mean_output_tokens_per_second': 1}}))
+
+    def test_perf_v3_used_when_deprecated_performance_is_null(self):
+        rec = dict(API[0])
+        rec['performance'] = None  # 2026-12-10 起的线上形态
+        rec['performance_v3'] = {'mean_output_tokens_per_second': 12.5,
+                                 'mean_time_to_first_token_seconds': 1.5,
+                                 'mean_time_to_first_answer_token_seconds': 4.0}
+        aa, _, _ = b.merge(b.parse_board(BOARD), [rec])
+        self.assertEqual(aa[0]['t'], 12.5)
+        self.assertEqual(aa[0]['ttft'], 1.5)
+        self.assertEqual(aa[0]['ttfat'], 4.0)
+        self.assertIsNone(aa[0]['e2e'])
+
+    def test_perf_v3_does_not_fall_back_to_old_performance(self):
+        rec = dict(API[0])
+        rec['performance'] = {'median_output_tokens_per_second': 999.0,
+                              'median_time_to_first_token_seconds': 0.1,
+                              'median_time_to_first_answer_token_seconds': 0.2,
+                              'median_end_to_end_response_time_seconds': 0.3}
+        rec['performance_v3'] = None
+        aa, _, _ = b.merge(b.parse_board(BOARD), [rec])
+        self.assertIsNone(aa[0]['t'])
+        self.assertIsNone(aa[0]['ttft'])
+        self.assertIsNone(aa[0]['ttfat'])
+        self.assertIsNone(aa[0]['e2e'])
+        # 两套同时存在时也只读 v3，不用旧中位数
+        rec['performance_v3'] = {'mean_output_tokens_per_second': 10.0,
+                                 'mean_time_to_first_token_seconds': 2.0,
+                                 'mean_time_to_first_answer_token_seconds': 3.0}
+        aa, _, _ = b.merge(b.parse_board(BOARD), [rec])
+        self.assertEqual(aa[0]['t'], 10.0)
+        self.assertEqual(aa[0]['ttft'], 2.0)
+        self.assertEqual(aa[0]['ttfat'], 3.0)
+        self.assertIsNone(aa[0]['e2e'])
+
 
     def test_media_no_api_null_and_dedup(self):
         row = ('<tr><td>1</td><td>1</td><td><span class="font-medium min-w-0 truncate">V</span></td>'

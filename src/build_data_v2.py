@@ -130,12 +130,17 @@ def parse_api(pages):
     return api
 
 
+# 2026-12-10 起免费语言模型接口的 `performance` 返回 null，改读 `performance_v3`。
+# 键名以 OpenAPI `FreeModelPerformanceV3` 与 raw 快照 aa_api_p*.json.gz 对照为准：
+# mean_output_tokens_per_second / mean_time_to_first_token_seconds /
+# mean_time_to_first_answer_token_seconds。免费 v3 没有端到端耗时字段。
+# 不回退已弃用的 `performance`（当天起即为 null，fallback 无意义）。
+PERF = ('mean_output_tokens_per_second', 'mean_time_to_first_token_seconds',
+        'mean_time_to_first_answer_token_seconds')
+
+
 def g(r, k):
-    return (r.get('performance') or {}).get(k)
-
-
-PERF = ('median_output_tokens_per_second', 'median_time_to_first_token_seconds',
-        'median_time_to_first_answer_token_seconds', 'median_end_to_end_response_time_seconds')
+    return (r.get('performance_v3') or {}).get(k)
 
 
 def complete(r):
@@ -168,10 +173,11 @@ def merge(board, api):
             'color': (r.get('model_creator') or {}).get('color') or '#697068',
             'i': i, 'ct': round(ct, 4) if ct is not None else None,
             'tpt': x['tpt'] if x else None,
-            't': g(r, 'median_output_tokens_per_second'),
-            'ttft': g(r, 'median_time_to_first_token_seconds'),
-            'ttfat': g(r, 'median_time_to_first_answer_token_seconds'),
-            'e2e': g(r, 'median_end_to_end_response_time_seconds'),
+            't': g(r, 'mean_output_tokens_per_second'),
+            'ttft': g(r, 'mean_time_to_first_token_seconds'),
+            'ttfat': g(r, 'mean_time_to_first_answer_token_seconds'),
+            # 免费 performance_v3 无端到端耗时；不反推、不回退旧字段
+            'e2e': None,
             'cn': 1 if creator in CN else 0, 'o': is_open(base),
             'country': country_of(creator),
             'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
