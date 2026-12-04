@@ -86,13 +86,14 @@ for r in api:
     idx.setdefault(norm(r['name']), []).append(r)
 
 
+# 与 v2 相同：2026-12-10 起改读 performance_v3 的 mean_*，不回退旧 performance。
+# 免费 v3 无端到端耗时，complete() 只要求三个 headline 字段。
 def g(r, k):
-    p = r.get('performance') or {}
-    return p.get(k)
+    return (r.get('performance_v3') or {}).get(k)
 
 
-FULL = ('median_output_tokens_per_second', 'median_time_to_first_token_seconds',
-        'median_time_to_first_answer_token_seconds', 'median_end_to_end_response_time_seconds')
+FULL = ('mean_output_tokens_per_second', 'mean_time_to_first_token_seconds',
+        'mean_time_to_first_answer_token_seconds')
 
 
 def complete(r):
@@ -123,11 +124,11 @@ for x in raw:
     i = (r.get('evaluations') or {}).get('artificial_analysis_intelligence_index')
     if i is None:
         i = x['i']          # API 暂缺评分时，退回榜单页同日的整数分
-    t = g(r, 'median_output_tokens_per_second')
-    ttft = g(r, 'median_time_to_first_token_seconds')
-    ttfat = g(r, 'median_time_to_first_answer_token_seconds')
-    e2e = g(r, 'median_end_to_end_response_time_seconds')
-    if None in (t, ttft, ttfat, e2e):
+    t = g(r, 'mean_output_tokens_per_second')
+    ttft = g(r, 'mean_time_to_first_token_seconds')
+    ttfat = g(r, 'mean_time_to_first_answer_token_seconds')
+    e2e = None  # 免费 performance_v3 无此字段
+    if None in (t, ttft, ttfat):
         missed.append(key + ' (null)')
         continue
     aa.append({

@@ -970,8 +970,8 @@ function renderFoot(){
   document.getElementById('foot').innerHTML =
     '<b>模型斩杀线 ' + VERSION + '</b> · 数据快照 ' + SNAP + '（AA 与 AIHOT 同日抓取）· 暖纸视觉重版：只改视觉层，数据与口径未动。<br>' +
     '数据来源一：<a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">Artificial Analysis</a>，抓取于 ' + SNAP + '。' +
-    '四个速度指标取自免费 API 同一次测量：<code>median_output_tokens_per_second</code> / <code>median_time_to_first_token_seconds</code> / ' +
-    '<code>median_time_to_first_answer_token_seconds</code> / <code>median_end_to_end_response_time_seconds</code>，' +
+    '三个速度指标取自免费 API 的 performance_v3：<code>mean_output_tokens_per_second</code> / <code>mean_time_to_first_token_seconds</code> / ' +
+    '<code>mean_time_to_first_answer_token_seconds</code>（2026-12-10 起旧 performance 中位数停更；免费 v3 无端到端耗时），' +
     '另取 <code>Intelligence Index</code> 与 <code>cost_per_task</code>，共 <b>' + N_CFG + '</b> 条配置、<b>' + N_MODEL + '</b> 款模型；' +
     '榜单页有 1 条新配置（Ling 3.1 Flash 1019）官方 API 尚未收录，为保证口径一致未纳入。<br>' +
     '<b>任务耗时</b>（<code>Time per Task Minutes</code>）来自 AA 榜单页 ' + SNAP + ' 改版后新增的公开列：' +

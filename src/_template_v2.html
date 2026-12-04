@@ -304,6 +304,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <ul>
         <li>分差不到 3 分时，换一组评测可能换位；斩杀线是"当前快照下的不被支配集合"，不是质量绝对排名。</li>
         <li>每任务成本/时间依赖 AA 的任务组合与 token 用量假设，跨厂商口径一致但与实际账单仍有差距。</li>
+        <li>AA 输出速度 / TTFT / TTFAT 取自免费 API 的 <span class="num">performance_v3</span>（跨 workload 均值、滚动 5 日窗口）。2026-12-10 起旧 <span class="num">performance</span> 中位数返回 null，本站不回退旧字段。免费 v3 不再提供端到端耗时（e2e），详情弹层该列记空，也不用速度反推。</li>
         <li>品类目前仅 LLM；视频生成、图像生成、Agent harness、具身/VLA 为规划中，未混入本榜。</li>
       </ul>
       <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> + <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
