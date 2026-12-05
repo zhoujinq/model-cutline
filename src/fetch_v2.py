@@ -21,9 +21,18 @@ if not KEY:
 def fetch(url, headers=None):
     h = {'User-Agent': UA, 'Accept': '*/*'}
     h.update(headers or {})
-    req = urllib.request.Request(url, headers=h)
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read()
+    last = None
+    for attempt in range(3):   # 网络抖动重试≤2（周更无人值守，不能一次超时就死）
+        try:
+            req = urllib.request.Request(url, headers=h)
+            with urllib.request.urlopen(req, timeout=120) as r:
+                return r.read()
+        except Exception as e:
+            last = e
+            if attempt < 2:
+                import time
+                time.sleep(5 * (attempt + 1))
+    raise last
 
 
 def main():
@@ -33,6 +42,7 @@ def main():
     meta = {'fetched_at': stamp, 'sources': {}}
 
     total = 0
+    slugs = []
     for p in range(1, 11):
         url = 'https://artificialanalysis.ai/api/v2/language/models/free?page=%d' % p
         raw = fetch(url, {'x-api-key': KEY})
@@ -41,6 +51,11 @@ def main():
         with gzip.open(os.path.join(out, 'aa_api_p%d.json.gz' % p), 'wb') as f:
             f.write(raw)
         total += n
+        for r in j.get('data', []):
+            if (r.get('evaluations') or {}).get('artificial_analysis_intelligence_index') is not None:
+                s = r.get('slug')
+                if s and s not in slugs:
+                    slugs.append(s)
         print('api page %d: %d models' % (p, n))
         if n < 200:
             break
@@ -81,6 +96,30 @@ def main():
         media[key] = {'url': url, 'bytes': len(rawm)}
         print('aa %s board: %d bytes' % (key, len(rawm)))
     meta['sources']['aa_media'] = media
+
+    # v2.7.1：AA 模型页开源权重标记（面包屑 Open weights model / Proprietary model）。
+    # 全量有分 slug 每周自抓 → 新模型上榜当周自动定源，不留人工尾巴；单页失败重试≤2，
+    # 仍失败记 missing（build 侧回退 AIHOT/家族兜底并在周更报告列出）。
+    models_ok, models_missing = 0, []
+    for s in slugs:
+        url = 'https://artificialanalysis.ai/models/' + s
+        rawm = None
+        for attempt in range(3):
+            try:
+                rawm = fetch(url)
+                break
+            except Exception as e:
+                if attempt == 2:
+                    print('model page FAIL %s: %s' % (s, e))
+        if rawm is None:
+            models_missing.append(s)
+            continue
+        with gzip.open(os.path.join(out, 'aa_model_%s.html.gz' % s), 'wb') as f:
+            f.write(rawm)
+        models_ok += 1
+    meta['sources']['aa_models'] = {'url_pattern': 'https://artificialanalysis.ai/models/<slug>',
+                                    'ok': models_ok, 'missing': models_missing}
+    print('aa model pages: %d ok, %d missing' % (models_ok, len(models_missing)))
 
     with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)

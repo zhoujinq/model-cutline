@@ -263,5 +263,20 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(aa[0]['o'], 0)
 
 
+    def test_model_open_parse_and_chain(self):
+        # v2.7.1：AA 模型页标记解析＋定源优先级 override > AA页 > AIHOT > 家族
+        self.assertEqual(b.parse_model_open('<li>Open weights model</li>'), 1)
+        self.assertEqual(b.parse_model_open('<li>Proprietary model</li>'), 0)
+        self.assertEqual(b.parse_model_open('Yes, X is open weights.'), 1)
+        self.assertEqual(b.parse_model_open('No, X is proprietary.'), 0)
+        self.assertIsNone(b.parse_model_open('<html></html>'))
+        omap = {b.open_key('Mistral Large 4'): 1}
+        pmap = {'mistral-large-4': 0, 'kimi-k3-1-pro': 1}
+        self.assertEqual(b.is_open('Mistral Large 4', omap, pmap, 'mistral-large-4'), 0)  # AA页压AIHOT
+        self.assertEqual(b.is_open('Kimi K3.1 Pro', omap, pmap, 'kimi-k3-1-pro'), 1)
+        self.assertEqual(b.is_open('Qwen4 Max', omap, {'qwen4-max': 1}, 'qwen4-max'), 0)  # override压AA页
+        self.assertEqual(b.is_open('Qwen3.8 27B', omap, pmap, 'qwen3-8-27b'), 1)          # 家族兜底
+
+
 if __name__ == '__main__':
     unittest.main()

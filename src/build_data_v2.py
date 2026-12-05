@@ -110,10 +110,26 @@ def open_key(s):
     return norm(s).replace('-', ' ')
 
 
-def is_open(n, open_map=None):
+def parse_model_open(s):
+    """AA 模型页服务端渲染的开源权重标记（v2.7.1 自动定源主源）。
+    面包屑 'Open weights model' / 'Proprietary model'；FAQ 'is open weights' / 'is proprietary' 兜底。"""
+    if 'Open weights model' in s:
+        return 1
+    if 'Proprietary model' in s:
+        return 0
+    if 'is open weights' in s:
+        return 1
+    if 'is proprietary' in s:
+        return 0
+    return None
+
+
+def is_open(n, open_map=None, page_map=None, slug=None):
     k = open_key(n)
     if k in OPEN_OVERRIDE:
         return OPEN_OVERRIDE[k]
+    if page_map and slug in page_map and page_map[slug] is not None:
+        return page_map[slug]          # AA 模型页＝权重可得性主源，新模型周更自动覆盖
     if open_map and k in open_map:
         return open_map[k]
     if n.startswith('Qwen') and re.search(r'\b(Max|Plus)\b', n):
@@ -167,7 +183,7 @@ def complete(r):
     return all(g(r, k) is not None for k in PERF)
 
 
-def merge(board, api, open_map=None):
+def merge(board, api, open_map=None, page_map=None):
     """宇宙 = API 中所有有智能指数的配置（158）；榜单页公开集（55）补每任务时间。"""
     bmap = {}
     for x in board:
@@ -198,7 +214,7 @@ def merge(board, api, open_map=None):
             'ttfat': g(r, 'mean_time_to_first_answer_token_seconds'),
             # 免费 performance_v3 无端到端耗时；不反推、不回退旧字段
             'e2e': None,
-            'cn': 1 if creator in CN else 0, 'o': is_open(base, open_map),
+            'cn': 1 if creator in CN else 0, 'o': is_open(base, open_map, page_map, r.get('slug')),
             'country': country_of(creator),
             'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
             # 详情弹层：官方美元价（$/百万 Token，缓存命中/输入/输出/缓存写入）、AA 子指数、上线日期、官网
@@ -264,7 +280,12 @@ def load_raw(rawdir):
         if os.path.exists(p):
             with gzip.open(p, 'rt', encoding='utf-8') as f:
                 media[key] = f.read()
-    return pages, board, aihot, meta, cats, media
+    models = {}
+    for p in sorted(glob.glob(os.path.join(rawdir, 'aa_model_*.html.gz'))):
+        slug = os.path.basename(p)[len('aa_model_'):-len('.html.gz')]
+        with gzip.open(p, 'rt', encoding='utf-8') as f:
+            models[slug] = f.read()
+    return pages, board, aihot, meta, cats, media, models
 
 
 def attach_cats(aihot, catmaps):
@@ -334,7 +355,7 @@ def main():
     if not dirs:
         print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
     rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
-    pages, board_s, aihot_s, meta, cats_html, media_html = load_raw(rawdir)
+    pages, board_s, aihot_s, meta, cats_html, media_html, models_html = load_raw(rawdir)
 
     board = parse_board(board_s)
     api = parse_api(pages)
@@ -360,7 +381,9 @@ def main():
     if len(aihot) < 40:
         print('ERR: AIHOT parsed %d rows (<40), upstream layout changed?' % len(aihot)); sys.exit(1)
     open_map = {open_key(d['n']): d['o'] for d in aihot}
-    aa, missed, fallback = merge(board, api, open_map)
+    page_map = {s: parse_model_open(h) for s, h in models_html.items()}
+    page_map = {s: v for s, v in page_map.items() if v is not None}
+    aa, missed, fallback = merge(board, api, open_map, page_map)
     matched = len(board) - len(missed)
     if matched < 0.8 * len(board):
         print('ERR: matched %d/%d AA board configs (<80%%)' % (matched, len(board))); sys.exit(1)
@@ -377,13 +400,35 @@ def main():
         d['_id'] = 'v%d' % k
 
     stamp = os.path.basename(rawdir)
+    # v2.7.1 开源定源审计：周更报告自动带，无需人工调表
+    open_src, open_conflicts, open_unresolved = {}, [], []
+    for d in aa:
+        k = open_key(d['n'])
+        if k in OPEN_OVERRIDE:
+            src = 'override'
+        elif d.get('slug') in page_map:
+            src = 'aapage'
+        elif k in open_map:
+            src = 'aihot'
+        elif any(d['n'].startswith(f) for f in OPEN_FAM):
+            src = 'family'
+        else:
+            src = 'default'
+        open_src[src] = open_src.get(src, 0) + 1
+        if src in ('family', 'default'):
+            open_unresolved.append(d['n'])
+        if k in open_map and d.get('slug') in page_map and open_map[k] != page_map[d['slug']]:
+            open_conflicts.append({'n': d['n'], 'aihot': open_map[k], 'aa_page': page_map[d['slug']]})
     snap = {'meta': {**meta, 'stamp': stamp,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
                                 'aa_unique_models': len({d['n'] for d in aa}),
                                 'aihot': len(aihot), 'api_configs': len(api),
                                 'aihot_cats': {k: len(v) for k, v in catmaps.items()},
-                                'aa_media': {k: len(v) for k, v in media.items()}},
+                                'aa_media': {k: len(v) for k, v in media.items()},
+                                'aa_model_pages': len(page_map),
+                                'open_src': open_src},
+                     'open_conflicts': open_conflicts, 'open_unresolved': open_unresolved,
                      'fallback': fallback, 'missed': missed},
             'aa': aa, 'aihot': aihot,
             'image': media.get('image', []), 'video': media.get('video', [])}
@@ -398,6 +443,7 @@ def main():
     print('aa null i/ct/tpt/t/ttft/ttfat/e2e:', *[nn(k) for k in ('i', 'ct', 'tpt', 't', 'ttft', 'ttfat', 'e2e')])
     print('fallback i/ct:', fallback['i'], fallback['ct'], '| missed:', missed[:8])
     print('aihot open/cn:', sum(d['o'] for d in aihot), sum(d['cn'] for d in aihot))
+    print('open_src:', open_src, '| conflicts:', len(open_conflicts), '| unresolved:', len(open_unresolved))
     print('DEST:', dest)
 
 
