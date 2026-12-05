@@ -238,5 +238,30 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(b.parse_media(vmin)[0]['unit'], 'min')
 
 
+    def test_split_name_product_max_vs_effort(self):
+        # v2.7.0：裸 Max 是闭源产品档（Qwen Max 系），不是思考档；思考档 max 带括号
+        self.assertEqual(b.split_name('Qwen4 Max'), ('Qwen4 Max', ''))
+        self.assertEqual(b.split_name('Qwen3.8 Max'), ('Qwen3.8 Max', ''))
+        self.assertEqual(b.split_name('Kimi K3 (Max)'), ('Kimi K3', 'max'))
+        self.assertEqual(b.split_name('Qwen4 Max (xhigh)'), ('Qwen4 Max', 'xhigh'))
+
+    def test_open_authority_chain(self):
+        # v2.7.0：override > AIHOT 标记 > 家族前缀＋Qwen Max/Plus 闭源守卫
+        omap = {b.open_key('Qwen4 Max'): 0, b.open_key('Kimi K3.1 Pro'): 1,
+                b.open_key('Qwen3.8 Flash Next'): 1}
+        self.assertEqual(b.is_open('Qwen4 Max', omap), 0)
+        self.assertEqual(b.is_open('Kimi K3.1 Pro', omap), 1)
+        self.assertEqual(b.is_open('Qwen3.8-Flash-Next', omap), 1)   # 连字符归一
+        self.assertEqual(b.is_open('Qwen3.8 Max'), 0)                # 无 AIHOT 时守卫兜底
+        self.assertEqual(b.is_open('Qwen3.8 27B'), 1)
+        self.assertEqual(b.is_open('Kimi K3'), 1)                    # 家族＋override
+        self.assertEqual(b.is_open('Claude Fable 5.2'), 0)
+        api = [dict(API[0], name='Qwen4 Max',
+                    evaluations={'artificial_analysis_intelligence_index': 44.0})]
+        aa, _, _ = b.merge(b.parse_board(BOARD), api, omap)
+        self.assertEqual(aa[0]['n'], 'Qwen4 Max')
+        self.assertEqual(aa[0]['o'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

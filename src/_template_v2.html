@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.6.0 · AA __AAV__ × AIHOT</title>
+<title>模型斩杀线 v2.7.0 · AA __AAV__ × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:,">
 <style>
@@ -194,7 +194,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <span class="brand">模型斩杀线</span><span class="ver num">v2.6.0</span>
+      <span class="brand">模型斩杀线</span><span class="ver num">v2.7.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -278,6 +278,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
         <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
+        <li><b>v2.7.0 开源判定</b>：开源标记三层定源——人工确认 override &gt; AIHOT 榜开源标记 &gt; 家族前缀 + 闭源产品档守卫。Qwen Max/Plus 系为闭源产品档（不再因 Qwen 家族标开源）；Kimi K3/K3.1 Pro 为开放权重（K3.1 Pro 2.8T）入开源集。裸 Max 后缀仅带 fallback 注记时才算思考档，否则保留为产品档名（Qwen4 Max 不再被拆成 Qwen4 (max)）。</li>
       </ul>
       <h3>折算价</h3>
       <ul>
@@ -315,7 +316,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/官方价）</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.6.0</span>
+  <span id="foot-ver">v2.7.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">

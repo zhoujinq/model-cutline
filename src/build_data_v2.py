@@ -23,8 +23,11 @@ def norm(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
-EFF_RE = re.compile(r'^(.*?)\s+(Max|Xhigh|High|Medium|Low|Non-Reasoning)'
+EFF_RE = re.compile(r'^(.*?)\s+(Xhigh|High|Medium|Low|Non-Reasoning)'
                     r'(?:,\s*Default Fallback| with fallback)?$', re.I)
+# 裸 Max 仅当带 fallback 后缀才是思考档（fallback 注记只跟思考档）；
+# 不带后缀的裸 Max 是闭源产品档（Qwen Max 系，slug *-max），思考档 max 通常带括号 '(max)'（v2.7.0 修）。
+EFF_MAX_RE = re.compile(r'^(.*?)\s+Max(?:,\s*Default Fallback| with fallback)$', re.I)
 
 
 def split_name(n):
@@ -35,6 +38,9 @@ def split_name(n):
     m = EFF_RE.match(n)
     if m:
         return m.group(1).strip(), m.group(2).strip().lower()
+    m = EFF_MAX_RE.match(n)
+    if m:
+        return m.group(1).strip(), 'max'
     return n.strip(), ''
 
 
@@ -94,10 +100,24 @@ def logo_dark(path):
     return 1 if path in DARK_LOGOS else 0
 OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', 'Gemma',
             'gpt-oss', 'Granite', 'Mistral', 'Muse Spark Open', 'K2 Horizon', 'Beam',
-            'Inkling', 'Ling ', 'Sarvam', 'Kimi K2', 'Hy3', 'Hy4')
+            'Inkling', 'Ling ', 'Sarvam', 'Kimi K2', 'Kimi K3', 'Hy3', 'Hy4')
+# v2.7.0 开源判定三层：用户确认 override > AIHOT 榜开源标记（权威源）> 家族前缀＋闭源产品档守卫。
+# 家族前缀一刀切曾把闭源 Qwen Max 系标开源、漏掉开源 Kimi K3.1 Pro（2.8T 开放权重）。
+OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1}
 
 
-def is_open(n):
+def open_key(s):
+    return norm(s).replace('-', ' ')
+
+
+def is_open(n, open_map=None):
+    k = open_key(n)
+    if k in OPEN_OVERRIDE:
+        return OPEN_OVERRIDE[k]
+    if open_map and k in open_map:
+        return open_map[k]
+    if n.startswith('Qwen') and re.search(r'\b(Max|Plus)\b', n):
+        return 0  # Qwen 开放权重不含 Max/Plus 闭源产品档
     return 1 if any(n.startswith(f) for f in OPEN_FAM) else 0
 
 
@@ -147,7 +167,7 @@ def complete(r):
     return all(g(r, k) is not None for k in PERF)
 
 
-def merge(board, api):
+def merge(board, api, open_map=None):
     """宇宙 = API 中所有有智能指数的配置（158）；榜单页公开集（55）补每任务时间。"""
     bmap = {}
     for x in board:
@@ -178,7 +198,7 @@ def merge(board, api):
             'ttfat': g(r, 'mean_time_to_first_answer_token_seconds'),
             # 免费 performance_v3 无端到端耗时；不反推、不回退旧字段
             'e2e': None,
-            'cn': 1 if creator in CN else 0, 'o': is_open(base),
+            'cn': 1 if creator in CN else 0, 'o': is_open(base, open_map),
             'country': country_of(creator),
             'slug': r.get('slug'), 'logo': logo_of(creator), 'logoDark': logo_dark(logo_of(creator)),
             # 详情弹层：官方美元价（$/百万 Token，缓存命中/输入/输出/缓存写入）、AA 子指数、上线日期、官网
@@ -339,7 +359,8 @@ def main():
         print('ERR: AA board parsed %d rows (<50), upstream layout changed?' % len(board)); sys.exit(1)
     if len(aihot) < 40:
         print('ERR: AIHOT parsed %d rows (<40), upstream layout changed?' % len(aihot)); sys.exit(1)
-    aa, missed, fallback = merge(board, api)
+    open_map = {open_key(d['n']): d['o'] for d in aihot}
+    aa, missed, fallback = merge(board, api, open_map)
     matched = len(board) - len(missed)
     if matched < 0.8 * len(board):
         print('ERR: matched %d/%d AA board configs (<80%%)' % (matched, len(board))); sys.exit(1)
