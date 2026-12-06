@@ -5,7 +5,7 @@
 - 项目预览：<https://zhoujinq.github.io/model-cutline/>
 - 项目介绍（站内说明区）：<https://zhoujinq.github.io/model-cutline/#method>
 - 代码仓库：<https://github.com/zhoujinq/model-cutline>
-- 当前版本：**v2.8.0** ｜ 数据快照：见页头（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
+- 当前版本：**v2.9.0** ｜ 数据快照：见页头（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
 - 离线单文件版（可直接下载发给朋友，双击即开）：<https://zhoujinq.github.io/model-cutline/offline/model-cutline-offline.html>
 - 交接与复盘（对话封板、回归检查点、可复用配方）：[docs/交接与复盘.md](docs/交接与复盘.md)
 
@@ -45,7 +45,7 @@
 ## 口径
 
 - **AA 智能指数 / 每任务成本 / TTFT / TTFAT / 输出速度**：Artificial Analysis 统一实测（免费 API `performance_v3` 跨 workload 均值与每任务加权成本；2026-12-10 起旧 `performance` 中位数返回 null，本站不回退），厂商自报不计。免费 v3 不再提供端到端耗时（e2e）。
-- **每任务时间**：AA 榜单页公开实测分钟数；仅公开集配置有值（本快照 54 条），无值不入时间图、不置前。
+- **每任务时间（Time per Task, min）**：AA 榜单页公开实测**分钟**数（官方表头 `Time per Task Minutes`，不是秒）；仅公开集配置有值（本快照 54 条），无值不入时间图、不置前。
 - **AIHOT 评分**：卡兹克 AIHOT 综合榜，只计第三方实测，各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（权重与折算归 AIHOT）。50 分为参照模型平均，每 15 分约一个标准差。
 - **分差不到 3 分时，换一组评测可能换位。**
 - **折算价**（默认本站口径，可切换）：
@@ -96,6 +96,7 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版本
 
+- **v2.9.0**（2026-12-06）：中文指标名下方加一行小灰字英文名（图表标题、坐标轴、榜单表头、详情弹层、悬浮提示），英文名与单位直接取 AA 榜单页官方表头：`AA-Intelligence Index` / `Cost per Task (USD)` / `Time per Task (min)` / `Time to First Token (s)` / `Time to First Answer Token (s)` / `AIHOT Score` / `Blended Price (per 1M tokens)` / `Output Speed (tok/s)`，彻底消除"每任务时间"是秒还是分钟的歧义（AA 官方表头为 **Time per Task Minutes**，站内口径一直是分钟）；开源定源新增用户确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 页暂标 Proprietary）；画布底部留白 48→60 让出两行轴标题，绘图区 492→480，单屏不滚动、标签零重叠；47 项测试。
 - **v2.8.0**（2026-12-06）：恢复 v1 站标（favicon + 页头徽标，v2 重建时遗失为 `data:,`）；新增离线单文件版 `offline/model-cutline-offline.html`（字体与厂商 logo 内联，可直接分享）并纳入周更重建；开源定源解析修正（AA 面包屑标签插入 + 裸字面串误判闭源为开源，冲突 89→1，新增冲突率>30% 阻断闸门）；模型页只存定源证据片段（24.6MB→0.09MB/周）；本周快照刷新（MiniMax-M4 等新入榜，AA 页自动定源）；46 项测试。
 - **v2.7.1**（2026-12-05）：开源定源纳入周更自动回归（全量 AA 模型页开源权重标记自抓，override＞AA页＞AIHOT＞家族；定源审计入快照与周更报告）；41 项测试；回归点 R19。
 - **v2.7.0**（2026-12-05）：开源判定修正（Qwen4 Max 闭源误标、Kimi K3.1 Pro 开源漏纳）；三层定源 override＞AIHOT 标记＞家族＋守卫；split_name 保护裸 Max 产品档；40 项测试；回归点 R18。

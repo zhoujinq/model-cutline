@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.8.0 · AA __AAV__ × AIHOT</title>
+<title>模型斩杀线 v2.9.0 · AA __AAV__ × AIHOT</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23A14D35'/><path d='M7 23 L13 15 L19 19 L25 9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
@@ -106,6 +106,11 @@ main{flex:1;min-height:0}
 .axis-line{stroke:var(--muted);stroke-width:1}
 .tick{font-family:var(--mono);font-size:10.5px;fill:var(--muted)}
 .axis-title{font-family:var(--cjk);font-size:11.5px;fill:var(--muted)}
+text.axis-en{font-family:var(--mono);font-size:9.5px;fill:var(--muted)}
+/* v2.9.0 中文指标名下的英文小灰字（英文名与单位取 AA 榜单页官方表头） */
+.en-sub{display:block;font-family:var(--mono);font-size:10px;line-height:1.3;font-weight:400;color:var(--muted);letter-spacing:.01em;margin-top:1px}
+thead th .en-sub{font-size:9.5px;margin-top:2px}
+#tip .en-sub{color:#93A096;font-size:9.5px;line-height:1.2}
 .front-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4}
 .chip{cursor:pointer}
 .chip:hover rect,.chip:focus-visible rect{stroke:var(--ink);stroke-width:2}
@@ -133,7 +138,7 @@ td .eff{display:block;font-size:10.5px;color:var(--muted)}
 .method-box p,.method-box li{font-size:12.5px;color:var(--ink)}
 .method-box ul{margin:4px 0;padding-left:18px}
 /* 浮层 */
-#tip{position:fixed;z-index:50;max-width:280px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;pointer-events:none;box-shadow:0 6px 24px rgba(32,39,33,.28)}
+#tip{position:fixed;z-index:50;max-width:340px;background:var(--ink);color:var(--paper);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;pointer-events:none;box-shadow:0 6px 24px rgba(32,39,33,.28)}
 #tip .t-name{font-weight:700;font-size:13px}
 #tip .t-eff{color:#B9C4BB;font-size:11px}
 #tip dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:6px 0 0}
@@ -195,7 +200,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.8.0</span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.9.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -255,14 +260,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <table id="tbl">
         <thead><tr>
           <th data-k="n">模型 / 配置</th>
-          <th data-k="i" class="num-h">AA 智能分</th>
-          <th data-k="ct" class="num-h">每任务成本</th>
-          <th data-k="tpt" class="num-h">每任务时间</th>
-          <th data-k="sc" class="num-h">AIHOT评分</th>
-          <th data-k="pr" class="num-h">折算价 ¥/M</th>
-          <th data-k="ttft" class="num-h">TTFT</th>
-          <th data-k="ttfat" class="num-h">TTFAT</th>
-          <th data-k="e2e" class="num-h">输出速度</th>
+          <th data-k="i" class="num-h">AA 智能分<span class="en-sub">AA-Intelligence Index</span></th>
+          <th data-k="ct" class="num-h">每任务成本<span class="en-sub">Cost per Task (USD)</span></th>
+          <th data-k="tpt" class="num-h">每任务时间<span class="en-sub">Time per Task (min)</span></th>
+          <th data-k="sc" class="num-h">AIHOT评分<span class="en-sub">AIHOT Score</span></th>
+          <th data-k="pr" class="num-h">折算价 ¥/M<span class="en-sub">Blended Price (per 1M tokens)</span></th>
+          <th data-k="ttft" class="num-h">TTFT<span class="en-sub">Time to First Token (s)</span></th>
+          <th data-k="ttfat" class="num-h">TTFAT<span class="en-sub">Time to First Answer Token (s)</span></th>
+          <th data-k="e2e" class="num-h">输出速度<span class="en-sub">Output Speed (tok/s)</span></th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -277,11 +282,12 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <ul>
         <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
-        <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。</li>
+        <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
         <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
         <li><b>v2.7.0 开源判定</b>：开源标记三层定源——人工确认 override &gt; AIHOT 榜开源标记 &gt; 家族前缀 + 闭源产品档守卫。Qwen Max/Plus 系为闭源产品档（不再因 Qwen 家族标开源）；Kimi K3/K3.1 Pro 为开放权重（K3.1 Pro 2.8T）入开源集。裸 Max 后缀仅带 fallback 注记时才算思考档，否则保留为产品档名（Qwen4 Max 不再被拆成 Qwen4 (max)）。</li>
         <li><b>v2.7.1 开源定源自动化</b>：每周刷新同抓全量 AA 模型页的开源权重标记（Open weights / Proprietary），定源优先级 override &gt; AA 模型页 &gt; AIHOT 标记 &gt; 家族兜底；新模型上榜当周自动定源，无需人工调表。快照自带定源审计（各来源计数、AIHOT 与 AA 页冲突清单、未定源清单），周更报告自动带出。</li>
         <li><b>v2.8.0 站标恢复</b>：恢复 v1 的锈红圆角折线站标（浏览器标签图标 + 页头徽标），v2 重建时遗失；其余视觉与口径不变。</li>
+        <li><b>v2.9.0 指标英文名 + 开源 override</b>：图表标题、坐标轴、榜单表头、详情弹层、悬浮提示与工具条的中文指标名下方各加一行小灰字英文名，英文名与单位直接取 AA 榜单页官方表头，避免歧义：AA-Intelligence Index、Cost per Task (USD)、Time per Task (min)、Time to First Token (s)、Time to First Answer Token (s)、AIHOT Score、Blended Price (per 1M tokens)、Output Speed (tok/s)。开源定源新增人工确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 模型页暂标 Proprietary），站内按开放权重计入开源集。</li>
       </ul>
       <h3>折算价</h3>
       <ul>
@@ -319,7 +325,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：Artificial Analysis（实测）× AIHOT（评分/官方价）</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.8.0</span>
+  <span id="foot-ver">v2.9.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">

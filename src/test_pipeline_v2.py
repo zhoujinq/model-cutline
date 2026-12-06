@@ -263,6 +263,17 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(aa[0]['o'], 0)
 
 
+    def test_open_override_minimax_m4_m3(self):
+        # v2.9.0 用户确认：MiniMax-M4 / M3 为开放权重（权重尚未公开下载，AA 页暂标 Proprietary）
+        # override 优先级最高，压过 AA 模型页与 AIHOT 标记
+        self.assertEqual(b.open_key('MiniMax-M4'), 'minimax m4')
+        self.assertEqual(b.open_key('MiniMax-M3'), 'minimax m3')
+        pmap = {'minimax-m4': 0, 'minimax-m3': 0}
+        omap = {b.open_key('MiniMax-M4'): 0}
+        self.assertEqual(b.is_open('MiniMax-M4', omap, pmap, 'minimax-m4'), 1)
+        self.assertEqual(b.is_open('MiniMax-M3', {}, pmap, 'minimax-m3'), 1)
+        self.assertEqual(b.is_open('MiniMax-M3.1-Flash', {}, {}, 'minimax-m3-1-flash'), 1)  # 家族兜底不受影响
+
     def test_model_open_parse_and_chain(self):
         # v2.7.1：AA 模型页标记解析＋定源优先级 override > AA页 > AIHOT > 家族
         # v2.8.0：面包屑标签可插入（<p>Open weights <span>model</span></p>）；裸字面串每页都有，不可用

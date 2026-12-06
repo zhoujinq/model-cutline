@@ -29,30 +29,41 @@ const curName = () => state.cur === 'cny' ? '人民币' : '美元';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* v2.9.0 指标英文名（与单位直接取 AA 榜单页官方表头，避免歧义）；中文名下的小灰字 */
+const EN = {
+  i: 'AA-Intelligence Index', ct: 'Cost per Task (USD)', tpt: 'Time per Task (min)',
+  ttft: 'Time to First Token (s)', ttfat: 'Time to First Answer Token (s)',
+  sc: 'AIHOT Score', pr: 'Blended Price (per 1M tokens)', t: 'Output Speed (tok/s)',
+  e2e: 'End-to-End (s)', cov: 'Evaluation Coverage',
+  eloImg: 'AA Image Arena Elo', eloVid: 'AA Video Arena Elo',
+  imgPrice: 'Price per Image', vidPrice: 'Price per Minute of Video'
+};
+const en = s => `<span class="en-sub">${esc(s)}</span>`;
+
 const CHARTS = [
-  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', tier: 'budget',
-    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
-    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
+  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', titleEn: 'AA-Intelligence Index × Cost per Task (USD)', tier: 'budget',
+    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: 'Cost per Task (USD)', fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
     sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
-  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, fmt: v => moneyCur(v, 'cny') },
-    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', fmt: fmt.score },
+  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: 'AIHOT Score × Blended Price (per 1M tokens)', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: 'Blended Price (per 1M tokens)', fmt: v => moneyCur(v, 'cny') },
+    y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', en: 'AIHOT Score', fmt: fmt.score },
     sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
-  { id: 'time', src: 'aa', title: '智能分 × 每任务时间', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
-    y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', fmt: fmt.min },
+  { id: 'time', src: 'aa', title: '智能分 × 每任务时间', titleEn: 'AA-Intelligence Index × Time per Task (min)', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
+    y: { f: 'tpt', better: 'low', log: true, label: '每任务时间（分钟 · 对数刻度）', en: 'Time per Task (min)', fmt: fmt.min },
     sub: '看谁既聪明又快：阶梯线左上方的配置被支配。每任务时间仅榜单页公开配置有实测。',
     good: { c: 'br', t: '越右下越好', s: '更聪明 · 更快' } },
-  { id: 'ttft', src: 'aa', title: '智能分 × 首 Token 延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
-    y: { f: 'ttft', better: 'low', log: true, label: 'TTFT（秒 · 对数刻度）', fmt: fmt.sec },
+  { id: 'ttft', src: 'aa', title: '智能分 × 首 Token 延迟', titleEn: 'AA-Intelligence Index × Time to First Token (s)', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
+    y: { f: 'ttft', better: 'low', log: true, label: 'TTFT（秒 · 对数刻度）', en: 'Time to First Token (s)', fmt: fmt.sec },
     sub: '发请求到收到第一个 token，含排队、网络与输入处理——反映服务健不健康。',
     good: { c: 'br', t: '越右下越好', s: '更聪明 · 响应更快' } },
-  { id: 'ttfat', src: 'aa', title: '智能分 × 首答案延迟', tier: 'speed',
-    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', fmt: fmt.score },
-    y: { f: 'ttfat', better: 'low', log: true, label: 'TTFAT（秒 · 对数刻度）', fmt: fmt.sec },
+  { id: 'ttfat', src: 'aa', title: '智能分 × 首答案延迟', titleEn: 'AA-Intelligence Index × Time to First Answer Token (s)', tier: 'speed',
+    x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
+    y: { f: 'ttfat', better: 'low', log: true, label: 'TTFAT（秒 · 对数刻度）', en: 'Time to First Answer Token (s)', fmt: fmt.sec },
     sub: '推理模型思考完才吐出首答案；和 TTFT 分开看，才知道等待花在思考还是排队。',
     good: { c: 'br', t: '越右下越好', s: '更聪明 · 首答案更快' } }
 ];
@@ -61,14 +72,14 @@ function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch
 function yval(d, ch) { return d[ch.y.f]; }
 /* v2.6.0 类别管道：图像/视频 Arena（Elo × 官方单价），无思考档/起评线概念 */
 const MEDIA = {
-  image: { id: 'image', src: 'image', title: '图像 Elo × 每张图价格', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `每张图价格（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
-    y: { f: 'elo', better: 'high', log: false, label: 'AA 图像 Elo', fmt: fmt.score },
+  image: { id: 'image', src: 'image', title: '图像 Elo × 每张图价格', titleEn: 'AA Image Arena Elo × Price per Image', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每张图价格（${curName()} · 对数刻度）`, en: 'Price per Image', fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'elo', better: 'high', log: false, label: 'AA 图像 Elo', en: 'AA Image Arena Elo', fmt: fmt.score },
     sub: 'AA Image Arena 人类盲投 Elo；价格按 AA 收录官方 API 价折算每张图（$/1k imgs ÷ 1000）。无 API 者不入图。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } },
-  video: { id: 'video', src: 'video', title: '视频 Elo × 每分钟视频价格', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `每分钟视频价格（${curName()} · 对数刻度）`, fmt: v => moneyCur(v, 'usd') },
-    y: { f: 'elo', better: 'high', log: false, label: 'AA 视频 Elo', fmt: fmt.score },
+  video: { id: 'video', src: 'video', title: '视频 Elo × 每分钟视频价格', titleEn: 'AA Video Arena Elo × Price per Minute of Video', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每分钟视频价格（${curName()} · 对数刻度）`, en: 'Price per Minute of Video', fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'elo', better: 'high', log: false, label: 'AA 视频 Elo', en: 'AA Video Arena Elo', fmt: fmt.score },
     sub: 'AA Video Arena 人类盲投 Elo；价格按 AA 收录官方 API 价（$/min 生成视频）。无 API 者不入图。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } }
 };
@@ -112,7 +123,9 @@ function points(ch) {
 }
 
 /* ---------- 坐标 ---------- */
-const W = 980, H = 560, ML = 66, MR = 48, MT = 20, MB = 48;
+/* v2.9.0：画布总高 H 保持 560（单屏不滚动、x 轴英文小灰字不被面板裁掉），底部留白 MB 48→60，
+   绘图区 IH 492→480，让出 12 给 x 轴"中文名 + 英文小灰字"两行 */
+const W = 980, H = 560, ML = 66, MR = 48, MT = 20, MB = 60;
 const IW = W - ML - MR, IH = H - MT - MB;
 function scaleLog(vs) {
   const lo = Math.min(...vs) * 0.75, hi = Math.max(...vs) * 1.35;
@@ -133,7 +146,7 @@ function badges(d) {
 function renderChart(ch, animate) {
   const panel = document.getElementById(isMedia(ch) ? 'panel-media' : 'panel-' + ch.id);
   const pts = points(ch);
-  const head = `<div class="chart-head"><h2>${esc(ch.title)}</h2><span class="sub">${esc(ch.sub)}</span></div>`;
+  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(ch.titleEn || '')}</span></h2><span class="sub">${esc(ch.sub)}</span></div>`;
   if (!pts.length) {
     panel.innerHTML = head + '<div class="sheet"><svg viewBox="0 0 980 560"><text x="490" y="280" text-anchor="middle" class="tick">当前筛选下没有可用数据</text></svg></div><aside class="front-list"></aside>';
     return;
@@ -156,8 +169,11 @@ function renderChart(ch, animate) {
     g += `<line x1="${ML}" y1="${Y(t)}" x2="${ML + IW}" y2="${Y(t)}" class="grid-line"/>` +
          `<text x="${ML - 8}" y="${Y(t) + 3.5}" text-anchor="end" class="tick">${esc(ch.y.fmt(t))}</text>`;
   });
-  g += `<text x="${ML + IW / 2}" y="${H - 8}" text-anchor="middle" class="axis-title">${esc(typeof ch.x.label === 'function' ? ch.x.label() : ch.x.label)}</text>`;
-  g += `<text transform="translate(16 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>`;
+  const xLab = typeof ch.x.label === 'function' ? ch.x.label() : ch.x.label;
+  g += `<text x="${ML + IW / 2}" y="${H - 25}" text-anchor="middle" class="axis-title">${esc(xLab)}</text>` +
+       `<text x="${ML + IW / 2}" y="${H - 11}" text-anchor="middle" class="axis-en">${esc(ch.x.en || '')}</text>`;
+  g += `<text transform="translate(12 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>` +
+       `<text transform="translate(26 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-en">${esc(ch.y.en || '')}</text>`;
 
   const path = stepPath(fr, X, Y, ML, ML + IW);
   g += `<path d="${path.head}" class="front-line"/><path d="${path.tail}" class="front-line"/>`;
@@ -346,11 +362,11 @@ function openModel(id) {
       `<div><div class="m-name" id="m-name">${esc(md.n)}</div>` +
       `<div class="m-sub">${esc(md.c)}${md.rel ? ' · ' + esc(md.rel) + ' 上线' : ''} ${badges(md)}</div></div>` +
       `<button id="m-close" aria-label="关闭详情">×</button></div>`;
-    h += `<div class="m-sec"><h4>权威榜单分数</h4><div class="m-big">` +
-      cell('AA ' + (isImg ? '图像' : '视频') + ' Elo', fmt.score(md.elo)) +
-      cell('盲投样本', md.samples == null ? '—' : md.samples) + `</div></div>`;
-    h += `<div class="m-sec"><h4>官方价格（${curName()}）</h4><div class="m-grid">` +
-      cell(isImg ? '每张图 ' + sym : '每分钟视频 ' + sym, plain(cv(md.price, 'usd'))) + `</div>` +
+    h += `<div class="m-sec"><h4>权威榜单分数${en('Authoritative Leaderboard Scores')}</h4><div class="m-big">` +
+      cell('AA ' + (isImg ? '图像' : '视频') + ' Elo' + en(isImg ? EN.eloImg : EN.eloVid), fmt.score(md.elo)) +
+      cell('盲投样本' + en('Blind Votes'), md.samples == null ? '—' : md.samples) + `</div></div>`;
+    h += `<div class="m-sec"><h4>官方价格（${curName()}）${en('Official Price (' + (state.cur === 'cny' ? 'CNY' : 'USD') + ')')}</h4><div class="m-grid">` +
+      cell((isImg ? '每张图 ' + sym + en(EN.imgPrice) : '每分钟视频 ' + sym + en(EN.vidPrice)), plain(cv(md.price, 'usd'))) + `</div>` +
       `<p class="m-note">AA 收录官方 API 价：图像 $/1k imgs ÷ 1000、视频 $/min；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。无 API 者显示 —。</p></div>`;
     const links = [];
     if (md.web) links.push(`<a href="${esc(md.web)}" target="_blank" rel="noopener">厂商官网</a>`);
@@ -376,18 +392,18 @@ function openModel(id) {
     `<div><div class="m-name" id="m-name">${esc(d.n)}${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</div>` +
     `<div class="m-sub">${esc(d.c)}${d.rel ? ' · ' + esc(d.rel) + ' 上线' : ''} ${badges(d)}</div></div>` +
     `<button id="m-close" aria-label="关闭详情">×</button></div>`;
-  h += `<div class="m-sec"><h4>官方价格（每百万 Token · ${curName()}）</h4><div class="m-grid">`;
-  if (usd) h += cell('缓存命中 ' + sym, plain(cv(usd[0], 'usd'))) + cell('输入 ' + sym, plain(cv(usd[1], 'usd'))) +
-                cell('输出 ' + sym, plain(cv(usd[2], 'usd'))) + (num(usd[3]) ? cell('缓存写入 ' + sym, plain(cv(usd[3], 'usd'))) : '');
-  if (ah) h += cell('缓存输入 ' + sym, plain(cv(ah.cache, 'cny'))) + cell('输入 ' + sym, plain(cv(ah.inp, 'cny'))) + cell('输出 ' + sym, plain(cv(ah.out, 'cny')));
-  if (!usd && !ah) h += cell('价格', '未收录');
+  h += `<div class="m-sec"><h4>官方价格（每百万 Token · ${curName()}）${en('Official Price (per 1M tokens · ' + (state.cur === 'cny' ? 'CNY' : 'USD') + ')')}</h4><div class="m-grid">`;
+  if (usd) h += cell('缓存命中 ' + sym + en('Cache Hit'), plain(cv(usd[0], 'usd'))) + cell('输入 ' + sym + en('Input'), plain(cv(usd[1], 'usd'))) +
+                cell('输出 ' + sym + en('Output'), plain(cv(usd[2], 'usd'))) + (num(usd[3]) ? cell('缓存写入 ' + sym + en('Cache Write'), plain(cv(usd[3], 'usd'))) : '');
+  if (ah) h += cell('缓存输入 ' + sym + en('Cache Input'), plain(cv(ah.cache, 'cny'))) + cell('输入 ' + sym + en('Input'), plain(cv(ah.inp, 'cny'))) + cell('输出 ' + sym + en('Output'), plain(cv(ah.out, 'cny')));
+  if (!usd && !ah) h += cell('价格' + en('Price'), '未收录');
   h += `</div>` +
        (usd && ah ? `<p class="m-note">美元源为 AA 官方 API，人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币统一折算为${curName()}。</p>`
         : usd ? `<p class="m-note">美元源为 AA 官方 API；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>`
         : ah ? `<p class="m-note">人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>` : '') + `</div>`;
-  h += `<div class="m-sec"><h4>权威榜单分数</h4><div class="m-big">`;
-  if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || ''), fmt.score(a.i));
-  if (ah) h += cell('AIHOT评分', fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖', ah.cov + ' 项') : '');
+  h += `<div class="m-sec"><h4>权威榜单分数${en('Authoritative Leaderboard Scores')}</h4><div class="m-big">`;
+  if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || '') + en(EN.i), fmt.score(a.i));
+  if (ah) h += cell('AIHOT评分' + en(EN.sc), fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖' + en(EN.cov), ah.cov + ' 项') : '');
   if (!a && !ah) h += cell('分数', '未收录');
   h += `</div>`;
   if (a && a.ev) {
@@ -399,13 +415,13 @@ function openModel(id) {
   if (ah && ah.cats) {
     const cb = Object.entries(CATW).filter(([k]) => num(ah.cats[k])).map(([k, [lab, w]]) =>
       `<div class="m-bar"><span>${lab} ${w}%</span><span class="track"><span class="fill" style="width:${Math.max(2, Math.min(100, ah.cats[k]))}%"></span></span><span class="v">${fmt.score(ah.cats[k])}</span></div>`).join('');
-    if (cb) h += `<div class="m-sec"><h4>AIHOT 分类子分</h4>` + cb +
+    if (cb) h += `<div class="m-sec"><h4>AIHOT 分类子分${en('AIHOT Category Sub-scores')}</h4>` + cb +
       `<p class="m-note">权重：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（无独立公开页，未列）。子分与综合榜同快照。</p></div>`;
   }
-  if (a) h += `<div class="m-sec"><h4>AA 实测速度与成本</h4><div class="m-grid">` +
-    cell('每任务成本', moneyCur(a.ct, 'usd')) + cell('每任务时间', num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
-    cell('TTFT', num(a.ttft) ? fmt.sec(a.ttft) + ' s' : '—') + cell('TTFAT', num(a.ttfat) ? fmt.sec(a.ttfat) + ' s' : '—') +
-    cell('输出速度', num(a.t) ? fmt.min(a.t) + ' tok/s' : '—') + cell('端到端', num(a.e2e) ? fmt.sec(a.e2e) + ' s' : '—') +
+  if (a) h += `<div class="m-sec"><h4>AA 实测速度与成本${en('AA Measured Speed & Cost')}</h4><div class="m-grid">` +
+    cell('每任务成本' + en(EN.ct), moneyCur(a.ct, 'usd')) + cell('每任务时间' + en(EN.tpt), num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
+    cell('TTFT' + en(EN.ttft), num(a.ttft) ? fmt.sec(a.ttft) + ' s' : '—') + cell('TTFAT' + en(EN.ttfat), num(a.ttfat) ? fmt.sec(a.ttfat) + ' s' : '—') +
+    cell('输出速度' + en(EN.t), num(a.t) ? fmt.min(a.t) + ' tok/s' : '—') + cell('端到端' + en(EN.e2e), num(a.e2e) ? fmt.sec(a.e2e) + ' s' : '—') +
     `</div></div>`;
   const links = [];
   if (d.web) links.push(`<a href="${esc(d.web)}" target="_blank" rel="noopener">厂商官网</a>`);
@@ -451,16 +467,16 @@ function showTip(node) {
   let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa') {
-    h += line('智能分', fmt.score(d.i)) +
-         line('每任务成本', moneyCur(d.ct, 'usd')) +
-         line('每任务时间', num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
-         line('TTFT / TTFAT', (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
-         line('输出速度', num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
+    h += line('智能分' + en(EN.i), fmt.score(d.i)) +
+         line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
+         line('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
+         line('TTFT / TTFAT' + en('Time to First Token / First Answer Token (s)'), (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
+         line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else {
-    h += line('AIHOT评分', fmt.score(d.sc)) +
-         line('缓存/输入/输出', moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
-         line('折算价（' + RATIOS[state.pm].label + '）', moneyCur(blendPrice(d, state.pm), 'cny')) +
-         line('评测覆盖', d.cov == null ? '—' : d.cov + ' 项');
+    h += line('AIHOT评分' + en(EN.sc), fmt.score(d.sc)) +
+         line('缓存/输入/输出' + en('Cache / Input / Output'), moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
+         line('折算价（' + RATIOS[state.pm].label + '）' + en(EN.pr), moneyCur(blendPrice(d, state.pm), 'cny')) +
+         line('评测覆盖' + en(EN.cov), d.cov == null ? '—' : d.cov + ' 项');
   }
   tip.innerHTML = h + '</dl>';
   tip.hidden = false;

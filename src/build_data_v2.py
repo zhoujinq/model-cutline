@@ -103,7 +103,10 @@ OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', '
             'Inkling', 'Ling ', 'Sarvam', 'Kimi K2', 'Kimi K3', 'Hy3', 'Hy4')
 # v2.7.0 开源判定三层：用户确认 override > AIHOT 榜开源标记（权威源）> 家族前缀＋闭源产品档守卫。
 # 家族前缀一刀切曾把闭源 Qwen Max 系标开源、漏掉开源 Kimi K3.1 Pro（2.8T 开放权重）。
-OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1}
+# v2.9.0 新增用户确认（2026-12-06）：MiniMax-M4、MiniMax-M3 为开放权重，只是权重尚未公开下载，
+# AA 模型页按"未公开"暂标 Proprietary；站内以用户口径为准计入开源集。
+OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1,
+                 'minimax m4': 1, 'minimax m3': 1}
 
 
 def open_key(s):
