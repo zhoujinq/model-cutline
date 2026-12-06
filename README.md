@@ -5,7 +5,8 @@
 - 项目预览：<https://zhoujinq.github.io/model-cutline/>
 - 项目介绍（站内说明区）：<https://zhoujinq.github.io/model-cutline/#method>
 - 代码仓库：<https://github.com/zhoujinq/model-cutline>
-- 当前版本：**v2.7.1** ｜ 数据快照：见页头（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
+- 当前版本：**v2.8.0** ｜ 数据快照：见页头（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
+- 离线单文件版（可直接下载发给朋友，双击即开）：<https://zhoujinq.github.io/model-cutline/offline/model-cutline-offline.html>
 - 交接与复盘（对话封板、回归检查点、可复用配方）：[docs/交接与复盘.md](docs/交接与复盘.md)
 
 ## 怎么看（单屏选项卡，不整页滚动）
@@ -17,6 +18,7 @@
 - **国产 / 开源**为滑动开关（选中滑钮＋变色：国产绿、开源蓝灰），搜索同时匹配模型名与厂商。
 - **v2.5.0 计价币种**：价格默认**人民币**，工具条分段开关可切美元；固定汇率 **1 美元 = 6.7 人民币**（不随市场浮动），AA 美元源与 AIHOT 人民币源统一折算到所选币种；换算为单调缩放，不改变前沿与每榜前 30 成员。
 - **v2.5.0 详情弹层分类子分**：AIHOT 编程/科研/专业办公/知识问答四分类子分带权重条（38/19/19/14%，真人盲选 10% 无独立公开页）；抓取脚本同抓四分类页，周更自动带上。
+- **v2.8.0 站标恢复 + 离线版**：恢复 v1 的锈红圆角折线站标（浏览器标签图标 + 页头徽标，v2 重建时遗失）；新增 `offline/model-cutline-offline.html` 单文件离线版（字体与厂商 logo 全部内联，双击即开、可直接分享），随每周快照同步重建。
 - **v2.7.1 开源定源自动化**：周更同抓全量 AA 模型页开源权重标记（Open weights / Proprietary），定源优先级 override ＞ AA 模型页 ＞ AIHOT 标记 ＞ 家族兜底；新模型上榜当周自动定源，不留人工尾巴；快照带定源审计（来源计数/冲突清单/未定源清单）供周更报告自动带出。
 - **v2.7.0 开源判定修正**：开源标记改为三层定源（人工确认 override ＞ AIHOT 榜开源标记 ＞ 家族前缀＋闭源产品档守卫）。Qwen Max/Plus 系闭源不再误标开源；Kimi K3/K3.1 Pro（2.8T 开放权重）纳入开源集；裸 Max 后缀仅带 fallback 注记才算思考档，Qwen4 Max 产品名不再被误拆成 Qwen4 (max)。
 - **v2.6.0 视频/图像类别管道**：品类栏启用「图像生成」「视频生成」，数据为 AA Image/Video Arena 人类盲投 Elo × AA 收录官方 API 单价（图像折每张图、视频按每分钟生成视频），同样人民币默认/可切美元、每榜前 30＋帕累托前沿＋详情弹层（Elo、盲投样本、单价、AA 榜外链）；媒体态不适用思考档/起评线/折算价口径，相应控件自动隐藏，只认厂商/国家/搜索/币种；深链 `#image`/`#video` 直达；默认 LLM 视图与 v2.5.0 逐芯片一致。Agent/具身类别仍留灰位。
@@ -65,6 +67,7 @@
 AA_API_KEY=你的AA免费key python src/fetch_v2.py   # 抓 AA API + AA 榜单页 + AIHOT，gzip 落盘 src/data/raw/<快照>/；无环境变量时读 ~/.aa_api_key（永不入库）
 python src/build_data_v2.py                      # 合并 + 闸门校验 -> src/data/latest.json
 python src/build_site_v2.py                      # 模板 + core.js + app.js + 数据 -> index.html
+python src/build_offline.py                      # 字体/logo 内联 -> offline/model-cutline-offline.html（单文件离线版）
 node --test src/core.test.mjs                    # 斩杀线/折算价/刻度 算法测试
 cd src && python -m unittest test_pipeline_v2    # 解析器/合并/闸门测试
 ```
@@ -75,6 +78,7 @@ cd src && python -m unittest test_pipeline_v2    # 解析器/合并/闸门测试
 
 ```
 index.html              单文件站点（构建产物，GitHub Pages 直接服务）
+offline/                离线单文件版（字体与 logo 内联，双击即开，便于分享）
 assets/                 Maple Mono woff2（数字/等宽）+ logos/ 厂商图标（素材来自 AIHOT 公开图标）
 src/core.js             纯算法：帕累托、阶梯路径、折算价、前N、刻度
 src/core.test.mjs       node:test 算法测试
@@ -84,6 +88,7 @@ src/fetch_v2.py         抓取（需 AA_API_KEY 环境变量）
 src/build_data_v2.py    解析合并 + 闸门
 src/test_pipeline_v2.py 解析器单元测试
 src/build_site_v2.py    组装单文件（JSON 注入转义 </）
+src/build_offline.py    离线版：把 assets 字体与 logo 内联为 data URI
 src/data/               latest.json + 版本化快照 + raw gzip
 docs/交接与复盘.md       对话封板、回归检查点 R1–R12、可复用配方与死路清单、每周更新 runbook
 src/_template.html 等   v1 遗留脚本，仅参考
@@ -91,6 +96,7 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版本
 
+- **v2.8.0**（2026-12-06）：恢复 v1 站标（favicon + 页头徽标，v2 重建时遗失为 `data:,`）；新增离线单文件版 `offline/model-cutline-offline.html`（字体与厂商 logo 内联，可直接分享）并纳入周更重建；开源定源解析修正（AA 面包屑标签插入 + 裸字面串误判闭源为开源，冲突 89→1，新增冲突率>30% 阻断闸门）；模型页只存定源证据片段（24.6MB→0.09MB/周）；本周快照刷新（MiniMax-M4 等新入榜，AA 页自动定源）；46 项测试。
 - **v2.7.1**（2026-12-05）：开源定源纳入周更自动回归（全量 AA 模型页开源权重标记自抓，override＞AA页＞AIHOT＞家族；定源审计入快照与周更报告）；41 项测试；回归点 R19。
 - **v2.7.0**（2026-12-05）：开源判定修正（Qwen4 Max 闭源误标、Kimi K3.1 Pro 开源漏纳）；三层定源 override＞AIHOT 标记＞家族＋守卫；split_name 保护裸 Max 产品档；40 项测试；回归点 R18。
 - **v2.6.0**（2026-12-03）：视频/图像类别管道 MVP（AA Image/Video Arena Elo × 官方单价，品类灰位启用两个，媒体态控件收敛，深链 #image/#video）；快照闸门加完整目录过滤与媒体行数闸门；fetch 同抓图像/视频榜；38 项测试；回归点 R17。

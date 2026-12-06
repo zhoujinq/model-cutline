@@ -110,16 +110,48 @@ def open_key(s):
     return norm(s).replace('-', ' ')
 
 
+# AA 模型页面包屑（2026-12-06 实测）：<p>Open weights <span class="…">model</span></p>
+# / <p>Proprietary <span class="…">model</span></p>——标签可插在中间，且页面方法论说明里
+# "Open weights models → …" / "Proprietary models → …" 这类字面串每页都有，
+# 因此不能再用裸字面串判断（v2.7.1 首版就这样把闭源模型全判成开源，审计出 89 条冲突）。
+MODEL_OPEN_RE = re.compile(
+    r'<p[^>]*>\s*(Open weights|Proprietary)\s*(?:<span[^>]*>\s*model\s*</span>|\s+model)\s*</p>')
+
+
+# v2.8.0：模型页整页 ~1.1MB × 167 页/周 ≈ 26MB，每周都入库会把仓库撑爆（历史快照 raw 仅 ~1MB）。
+# 只存"定源证据片段"：面包屑 <p>Open weights|Proprietary <span>model</span></p>
+# ＋含 "is open weights" / "is proprietary" 的 FAQ 文本；parse_model_open 的判定可完全复现。
+MODEL_EVIDENCE_RE = re.compile(
+    r'<p[^>]*>\s*(?:Open weights|Proprietary)\s*(?:<span[^>]*>\s*model\s*</span>|\s+model)\s*</p>'
+    r'|[^<>]{0,240}is (?:open weights|proprietary)[^<>]{0,240}')
+
+
+def model_evidence(raw):
+    """从模型页原始响应里抽出开源定源证据片段（去重保序），返回可直接 gzip 落盘的字节。"""
+    s = raw.decode('utf-8', 'ignore') if isinstance(raw, (bytes, bytearray)) else raw
+    out, seen = [], set()
+    for m in MODEL_EVIDENCE_RE.finditer(s):
+        t = m.group(0).strip()
+        if t and t not in seen:
+            seen.add(t)
+            out.append(t)
+    return ('<!-- model-open-evidence v2.8.0 -->\n' + '\n'.join(out) + '\n').encode('utf-8')
+
+
 def parse_model_open(s):
     """AA 模型页服务端渲染的开源权重标记（v2.7.1 自动定源主源）。
-    面包屑 'Open weights model' / 'Proprietary model'；FAQ 'is open weights' / 'is proprietary' 兜底。"""
-    if 'Open weights model' in s:
+    主信号＝面包屑 <p>Open weights|Proprietary <span>model</span></p>；
+    兜底＝FAQ 问答 "is open weights" / "is proprietary" 计数比较（真实页面上二者只出现其一）。
+    面包屑自相矛盾或 FAQ 计数打平 → None，交给 AIHOT/家族兜底并在审计里记未定源。"""
+    bc = set(MODEL_OPEN_RE.findall(s))
+    if len(bc) == 1:
+        return 1 if 'Open weights' in bc else 0
+    if bc:
+        return None
+    a, p = s.count('is open weights'), s.count('is proprietary')
+    if a > p:
         return 1
-    if 'Proprietary model' in s:
-        return 0
-    if 'is open weights' in s:
-        return 1
-    if 'is proprietary' in s:
+    if p > a:
         return 0
     return None
 
@@ -419,6 +451,12 @@ def main():
             open_unresolved.append(d['n'])
         if k in open_map and d.get('slug') in page_map and open_map[k] != page_map[d['slug']]:
             open_conflicts.append({'n': d['n'], 'aihot': open_map[k], 'aa_page': page_map[d['slug']]})
+    # v2.8.0：AA 页标记解析漂移闸门——真实页面上 AIHOT 与 AA 页大面积不一致＝解析器/上游改版，
+    # 不是"新模型定源分歧"（首版裸字面串解析曾把闭源全判开源，冲突率 100%）。冲突面过大即停止发版。
+    compared = sum(1 for d in aa if open_key(d['n']) in open_map and d.get('slug') in page_map)
+    if compared >= 20 and len(open_conflicts) > 0.3 * compared:
+        print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
+              (len(open_conflicts), compared)); sys.exit(1)
     snap = {'meta': {**meta, 'stamp': stamp,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

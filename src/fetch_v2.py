@@ -5,6 +5,8 @@
 import os, sys, json, gzip, urllib.request, datetime, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from build_data_v2 import model_evidence  # noqa: E402  v2.8.0 模型页证据片段抽取
 # key 永不入库：优先环境变量，其次用户_home 下的本地 key 文件（每周定时任务走这条路）
 KEY = os.environ.get('AA_API_KEY', '')
 if not KEY:
@@ -115,7 +117,7 @@ def main():
             models_missing.append(s)
             continue
         with gzip.open(os.path.join(out, 'aa_model_%s.html.gz' % s), 'wb') as f:
-            f.write(rawm)
+            f.write(model_evidence(rawm))   # v2.8.0：只存定源证据片段，整页 26MB/周不入库
         models_ok += 1
     meta['sources']['aa_models'] = {'url_pattern': 'https://artificialanalysis.ai/models/<slug>',
                                     'ok': models_ok, 'missing': models_missing}

@@ -265,17 +265,55 @@ class TestParsers(unittest.TestCase):
 
     def test_model_open_parse_and_chain(self):
         # v2.7.1：AA 模型页标记解析＋定源优先级 override > AA页 > AIHOT > 家族
-        self.assertEqual(b.parse_model_open('<li>Open weights model</li>'), 1)
-        self.assertEqual(b.parse_model_open('<li>Proprietary model</li>'), 0)
-        self.assertEqual(b.parse_model_open('Yes, X is open weights.'), 1)
+        # v2.8.0：面包屑标签可插入（<p>Open weights <span>model</span></p>）；裸字面串每页都有，不可用
+        self.assertEqual(b.parse_model_open('<p>Open weights <span class="text-neutral-600">model</span></p>'), 1)
+        self.assertEqual(b.parse_model_open('<p>Proprietary <span class="text-neutral-600">model</span></p>'), 0)
+        self.assertEqual(b.parse_model_open('<p>Open weights model</p>'), 1)   # 旧版无 span 形态
+        self.assertEqual(b.parse_model_open('Yes, X is open weights.'), 1)   # FAQ 兜底
         self.assertEqual(b.parse_model_open('No, X is proprietary.'), 0)
         self.assertIsNone(b.parse_model_open('<html></html>'))
+        self.assertIsNone(b.parse_model_open('is open weights ... is proprietary'))  # FAQ 计数打平→未定源
         omap = {b.open_key('Mistral Large 4'): 1}
         pmap = {'mistral-large-4': 0, 'kimi-k3-1-pro': 1}
         self.assertEqual(b.is_open('Mistral Large 4', omap, pmap, 'mistral-large-4'), 0)  # AA页压AIHOT
         self.assertEqual(b.is_open('Kimi K3.1 Pro', omap, pmap, 'kimi-k3-1-pro'), 1)
         self.assertEqual(b.is_open('Qwen4 Max', omap, {'qwen4-max': 1}, 'qwen4-max'), 0)  # override压AA页
         self.assertEqual(b.is_open('Qwen3.8 27B', omap, pmap, 'qwen3-8-27b'), 1)          # 家族兜底
+
+    def test_model_open_not_fooled_by_generic_page_text(self):
+        # v2.8.0 回归（v2.7.1 首版真事故）：真实 AA 页每页都含方法论文案
+        # "Open weights models → …" 与 "Proprietary models → …"，裸字面串判断会把闭源全判成开源。
+        page = ('<li class="-indent-1 !mt-2">Open weights models → compared only with other '
+                'open weights models</li><li>Proprietary models → compared across proprietary '
+                'and open weights models</li>'
+                '<a href="/models/creators/anthropic">Anthropic</a><span>•</span>'
+                '<p>Proprietary <span class="text-neutral-600">model</span></p>'
+                '<p class="text-neutral-700">No, Claude Sonnet 5.5 is proprietary.</p>')
+        self.assertEqual(b.parse_model_open(page), 0)
+        kimi = page.replace('Proprietary <span class="text-neutral-600">model</span>',
+                            'Open weights <span class="text-neutral-600">model</span>') \
+                   .replace('is proprietary', 'is open weights')
+        self.assertEqual(b.parse_model_open(kimi), 1)
+
+
+    def test_model_evidence_keeps_verdict(self):
+        # v2.8.0：模型页只入库证据片段（体积 ~1.1MB→KB 级），判定必须与整页一致
+        full = ('<li>Open weights models → compared only with other open weights models</li>'
+                '<li>Proprietary models → compared across proprietary and open weights models</li>'
+                '<a href="/models/creators/kimi">Kimi</a><span>•</span>'
+                '<p>Open weights <span class="text-neutral-600">model</span></p>'
+                '<p class="text-neutral-700">Yes, Kimi K3.1 Pro is open weights. The model weights '
+                'are publicly available.</p>')
+        ev = b.model_evidence(full).decode('utf-8')
+        self.assertLess(len(ev), len(full))
+        self.assertIn('Open weights <span class="text-neutral-600">model</span>', ev)
+        self.assertIn('is open weights', ev)
+        self.assertEqual(b.parse_model_open(ev), b.parse_model_open(full))
+        self.assertEqual(b.parse_model_open(ev), 1)
+        closed = full.replace('Open weights <span', 'Proprietary <span').replace('is open weights', 'is proprietary')
+        self.assertEqual(b.parse_model_open(b.model_evidence(closed).decode('utf-8')), 0)
+        self.assertEqual(b.model_evidence(b'<html>nothing here</html>').decode('utf-8').strip(),
+                         '<!-- model-open-evidence v2.8.0 -->')
 
 
 if __name__ == '__main__':
