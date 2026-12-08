@@ -1,4 +1,4 @@
-/* 模型斩杀线 v2.11.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2.11.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
 const FACT_META = META.factuality || {};

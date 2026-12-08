@@ -1,0 +1,342 @@
+{
+  "version": "v2.11.1",
+  "desktop": [
+    {
+      "label": "1490×836",
+      "viewport": [
+        1490,
+        836
+      ],
+      "document": [
+        1490,
+        836
+      ],
+      "sheet": {
+        "width": 1120,
+        "height": 590.84375,
+        "clientHeight": 591,
+        "scrollHeight": 591
+      },
+      "chips": 24,
+      "frontier": 7,
+      "satLines": 1,
+      "satHorizontal": true,
+      "axes": [
+        {
+          "text": "每任务成本（人民币 · 对数刻度）",
+          "top": 771.5940551757812,
+          "bottom": 788.5940551757812
+        },
+        {
+          "text": "Cost per Task (USD)",
+          "top": 789.5014038085938,
+          "bottom": 803.5014038085938
+        },
+        {
+          "text": "事实准确率（%）",
+          "top": 437.3846130371094,
+          "bottom": 552.3221435546875
+        },
+        {
+          "text": "SimpleQA Verified Accuracy (%)",
+          "top": 397.7361755371094,
+          "bottom": 591.9705810546875
+        }
+      ]
+    },
+    {
+      "label": "1440×900",
+      "viewport": [
+        1440,
+        900
+      ],
+      "document": [
+        1440,
+        900
+      ],
+      "sheet": {
+        "width": 1070,
+        "height": 654.84375,
+        "clientHeight": 655,
+        "scrollHeight": 655
+      },
+      "chips": 24,
+      "frontier": 7,
+      "satLines": 1,
+      "satHorizontal": true,
+      "axes": [
+        {
+          "text": "每任务成本（人民币 · 对数刻度）",
+          "top": 793.1597900390625,
+          "bottom": 810.1597900390625
+        },
+        {
+          "text": "Cost per Task (USD)",
+          "top": 810.4454956054688,
+          "bottom": 824.4454345703125
+        },
+        {
+          "text": "事实准确率（%）",
+          "top": 472.51483154296875,
+          "bottom": 582.9679565429688
+        },
+        {
+          "text": "SimpleQA Verified Accuracy (%)",
+          "top": 434.40545654296875,
+          "bottom": 621.0773315429688
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "name": "版本与快照为本周真实数据",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "事实准确率位于时间之后并排第四",
+      "ok": true,
+      "detail": [
+        "cost",
+        "price",
+        "time",
+        "fact",
+        "ttft",
+        "ttfat",
+        "table",
+        "method"
+      ]
+    },
+    {
+      "name": "主图名称不包装成幻觉排名",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "主图标题正确",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "接近 95% 明示区分度下降",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "成本横轴、准确率纵轴、智能分不作坐标",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "95%提示不遮挡前沿标签",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "1490×836 文档无纵向滚动",
+      "ok": true,
+      "detail": [
+        1490,
+        836
+      ]
+    },
+    {
+      "name": "1490×836 图表面板无内部滚动",
+      "ok": true,
+      "detail": {
+        "width": 1120,
+        "height": 590.84375,
+        "clientHeight": 591,
+        "scrollHeight": 591
+      }
+    },
+    {
+      "name": "1490×836 成本轴中英文标题完整在视口内",
+      "ok": true,
+      "detail": [
+        {
+          "text": "每任务成本（人民币 · 对数刻度）",
+          "top": 771.5940551757812,
+          "bottom": 788.5940551757812
+        },
+        {
+          "text": "Cost per Task (USD)",
+          "top": 789.5014038085938,
+          "bottom": 803.5014038085938
+        },
+        {
+          "text": "事实准确率（%）",
+          "top": 437.3846130371094,
+          "bottom": 552.3221435546875
+        },
+        {
+          "text": "SimpleQA Verified Accuracy (%)",
+          "top": 397.7361755371094,
+          "bottom": 591.9705810546875
+        }
+      ]
+    },
+    {
+      "name": "1490×836 默认筛选后24个事实点",
+      "ok": true,
+      "detail": 24
+    },
+    {
+      "name": "1490×836 成本准确率为7个前沿配置",
+      "ok": true,
+      "detail": 7
+    },
+    {
+      "name": "1490×836 95% 饱和线为唯一水平线",
+      "ok": true,
+      "detail": {
+        "lines": 1,
+        "horizontal": true
+      }
+    },
+    {
+      "name": "悬浮提示含 Epoch、成本与智能分筛选角色",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "模型详情含连接规则",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Vectara 全表 120 行",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Omniscience 全表 185 行",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Vectara 低回答率警示 6 行",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Vectara 同显 Answer Rate 且不存在伪纠正率",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Vectara 提示小模型与老模型可能优于旗舰",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Omniscience 不展示 Hallucination Rate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "Omniscience 明示负值含义",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "厂商自测独立空态",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "辅助表按模型名筛选",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "finix 映射为 Answer 99.5 / 一致率 98.2 / 词数 172.4",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "1440×900 文档无纵向滚动",
+      "ok": true,
+      "detail": [
+        1440,
+        900
+      ]
+    },
+    {
+      "name": "1440×900 图表面板无内部滚动",
+      "ok": true,
+      "detail": {
+        "width": 1070,
+        "height": 654.84375,
+        "clientHeight": 655,
+        "scrollHeight": 655
+      }
+    },
+    {
+      "name": "1440×900 成本轴中英文标题完整在视口内",
+      "ok": true,
+      "detail": [
+        {
+          "text": "每任务成本（人民币 · 对数刻度）",
+          "top": 793.1597900390625,
+          "bottom": 810.1597900390625
+        },
+        {
+          "text": "Cost per Task (USD)",
+          "top": 810.4454956054688,
+          "bottom": 824.4454345703125
+        },
+        {
+          "text": "事实准确率（%）",
+          "top": 472.51483154296875,
+          "bottom": 582.9679565429688
+        },
+        {
+          "text": "SimpleQA Verified Accuracy (%)",
+          "top": 434.40545654296875,
+          "bottom": 621.0773315429688
+        }
+      ]
+    },
+    {
+      "name": "1440×900 默认筛选后24个事实点",
+      "ok": true,
+      "detail": 24
+    },
+    {
+      "name": "1440×900 成本准确率为7个前沿配置",
+      "ok": true,
+      "detail": 7
+    },
+    {
+      "name": "1440×900 95% 饱和线为唯一水平线",
+      "ok": true,
+      "detail": {
+        "lines": 1,
+        "horizontal": true
+      }
+    },
+    {
+      "name": "移动端事实图可用",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "离线 file:// 真实事实图与7前沿可用",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "离线零外部 HTTP 请求",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "浏览器控制台零错误",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "consoleErrors": []
+}

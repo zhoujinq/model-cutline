@@ -513,7 +513,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.11.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.11.1',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

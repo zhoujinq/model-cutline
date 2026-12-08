@@ -160,3 +160,10 @@ test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，
   assert.match(block[0], /good: \{ c: 'tl', t: '越左上越好', s: '更便宜 · 更准确'/);
   assert.doesNotMatch(block[0], /y: \{ f: 'i'/);
 });
+
+test('v2.11.1 选项卡顺序：事实准确率位于每任务时间之后、排第四', () => {
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(views, ['cost', 'price', 'time', 'fact', 'ttft', 'ttfat', 'table', 'method']);
+  assert.match(html, /<span class="ver num">v2\.11\.1<\/span>/);
+});

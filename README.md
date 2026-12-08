@@ -5,7 +5,7 @@
 - 项目预览：<https://zhoujinq.github.io/model-cutline/>
 - 项目介绍（站内说明区）：<https://zhoujinq.github.io/model-cutline/#method>
 - 代码仓库：<https://github.com/zhoujinq/model-cutline>
-- 当前版本：**v2.11.0** ｜ 数据快照：**2026-12-08 04:05 UTC**（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
+- 当前版本：**v2.11.1** ｜ 数据快照：**2026-12-08 04:05 UTC**（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
 - 离线单文件版（可直接下载发给朋友，双击即开）：<https://zhoujinq.github.io/model-cutline/offline/model-cutline-offline.html>
 - 交接与复盘（对话封板、回归检查点、可复用配方）：[docs/交接与复盘.md](docs/交接与复盘.md)
 
@@ -83,7 +83,7 @@ node --test src/core.test.mjs                    # 斩杀线/折算价/刻度 �
 cd src && python -m unittest test_pipeline_v2    # 解析器/合并/闸门测试
 ```
 
-解析闸门：AA 榜单页 <50 行、AIHOT <40 行、榜单匹配率 <80%、API 有分配置 <100 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。`test_pipeline_v2.py` 现有 **31 项测试**，另含 Epoch 当前版本过滤、同推理档连接、显式别名、Vectara 真实列序、Omniscience 多档位及事实性信源 ≥50 行闸门；`core.test.mjs` 现有 **25 项核心测试**。原始响应 gzip 随仓库保存，快照可复现；真实浏览器验收脚本覆盖桌面双视口、移动端、悬浮／点击、辅助表筛选、方法提示与 `file://` 零外部请求。
+解析闸门：AA 榜单页 <50 行、AIHOT <40 行、榜单匹配率 <80%、API 有分配置 <100 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。`test_pipeline_v2.py` 现有 **31 项测试**，另含 Epoch 当前版本过滤、同推理档连接、显式别名、Vectara 真实列序、Omniscience 多档位及事实性信源 ≥50 行闸门；`core.test.mjs` 现有 **26 项核心测试**。原始响应 gzip 随仓库保存，快照可复现；真实浏览器验收脚本覆盖桌面双视口、移动端、悬浮／点击、辅助表筛选、方法提示与 `file://` 零外部请求。
 
 ## 目录
 
@@ -110,6 +110,7 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版本
 
+- **v2.11.1**（2026-12-08）：按用户要求将「事实准确率 × 每任务成本」移到「智能分 × 每任务时间」之后，成为第四个选项卡；默认成本视图、`#fact` 链接、24 点和 7 前沿不变。新增模板与真实浏览器顺序回归；31 项管道测试＋26 项核心测试＋35 项本地浏览器断言。
 - **v2.11.0**（2026-12-08）：根据用户反馈修正事实图：每任务成本为横轴、SimpleQA Verified 事实准确率为纵轴，AA 智能分只保留 ≥30 筛选和每模型最高档选择，不再作为支配维度；默认 24 点，前沿由旧口径 1 点变为 7 个配置；95% 饱和线改为横线，右侧按准确率档与预算上限分组。补充坐标契约和标签防重叠测试；31 项管道测试＋25 项核心测试＋34 项本地浏览器断言。
 - **v2.10.0**（2026-12-08）：新增「事实准确率 × AA 智能分」主图（Epoch SimpleQA Verified 当前 1.2.0，32 配置同档连接）、95% 饱和提示与双高帕累托；主动展开 Vectara HHEM 120 行、AA-Omniscience v1.1 185 行与 `[自测]` 空态，Answer Rate <90% 共 6 行仅警示；补齐未参评／旧版本／无同档审计，不补 0、不合成幻觉指标。1490×836 与 1440×900 桌面单屏大图表、移动端横滑；新增带版本号离线版与稳定文件名双输出；31 项管道测试＋24 项核心测试＋真实浏览器验收；全信源刷新至 20261208T040511Z。
 - **v2.9.0**（2026-12-06）：中文指标名下方加一行小灰字英文名（图表标题、坐标轴、榜单表头、详情弹层、悬浮提示），英文名与单位直接取 AA 榜单页官方表头：`AA-Intelligence Index` / `Cost per Task (USD)` / `Time per Task (min)` / `Time to First Token (s)` / `Time to First Answer Token (s)` / `AIHOT Score` / `Blended Price (per 1M tokens)` / `Output Speed (tok/s)`，彻底消除"每任务时间"是秒还是分钟的歧义（AA 官方表头为 **Time per Task Minutes**，站内口径一直是分钟）；开源定源新增用户确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 页暂标 Proprietary）；画布底部留白 48→60 让出两行轴标题，绘图区 492→480，单屏不滚动、标签零重叠；47 项测试。
