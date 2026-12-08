@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模型斩杀线 v2.10.0 · AA __AAV__ × AIHOT × Epoch</title>
+<title>模型斩杀线 v2.11.0 · AA __AAV__ × AIHOT × Epoch</title>
 <meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23A14D35'/><path d='M7 23 L13 15 L19 19 L25 9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
@@ -229,7 +229,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.10.0</span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.11.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -270,7 +270,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 </div>
 <nav class="wrap viewbar" role="tablist" aria-label="视图切换">
   <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能分 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="fact" aria-selected="false">事实准确率 × 智能分</button>
+  <button class="vtab" role="tab" data-view="fact" aria-selected="false">事实准确率 × 每任务成本</button>
   <button class="vtab" role="tab" data-view="price" aria-selected="false">AIHOT评分 × 折算价</button>
   <button class="vtab" role="tab" data-view="time" aria-selected="false">智能分 × 每任务时间</button>
   <button class="vtab" role="tab" data-view="ttft" aria-selected="false">TTFT</button>
@@ -319,7 +319,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>v2.7.1 开源定源自动化</b>：每周刷新同抓全量 AA 模型页的开源权重标记（Open weights / Proprietary），定源优先级 override &gt; AA 模型页 &gt; AIHOT 标记 &gt; 家族兜底；新模型上榜当周自动定源，无需人工调表。快照自带定源审计（各来源计数、AIHOT 与 AA 页冲突清单、未定源清单），周更报告自动带出。</li>
         <li><b>v2.8.0 站标恢复</b>：恢复 v1 的锈红圆角折线站标（浏览器标签图标 + 页头徽标），v2 重建时遗失；其余视觉与口径不变。</li>
         <li><b>v2.9.0 指标英文名 + 开源 override</b>：图表标题、坐标轴、榜单表头、详情弹层、悬浮提示与工具条的中文指标名下方各加一行小灰字英文名，英文名与单位直接取 AA 榜单页官方表头，避免歧义：AA-Intelligence Index、Cost per Task (USD)、Time per Task (min)、Time to First Token (s)、Time to First Answer Token (s)、AIHOT Score、Blended Price (per 1M tokens)、Output Speed (tok/s)。开源定源新增人工确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 模型页暂标 Proprietary），站内按开放权重计入开源集。</li>
-        <li><b>v2.10.0 事实性与单屏</b>：新增「事实准确率 × AA 智能分」主图。事实准确率取 Epoch AI <a href="https://epoch.ai/benchmarks/simple-qa-verified" target="_blank" rel="noopener">SimpleQA Verified</a> 当前 task version，分子为答对题数、分母为 1,000 道事实题（mean_score ×100）；2026-08-27 起使用反弃答提示，旧版本不与当前版本混排。AA 与 Epoch 同推理档才连接；AA 未标档时取 Epoch 最高档并明示，未参评/未收录/无同档均留审计原因，不补 0。95% 仅为饱和提示参考线，高分接近时区分度下降，应看模型间真实差距与档位，不代表通过阈值。</li>
+        <li><b>v2.11.0 成本—事实准确率</b>：事实图横轴改为 AA 每任务成本（对数刻度），纵轴为 Epoch SimpleQA Verified 事实准确率；AA 智能分只用于 ≥30 筛选与每模型选最高档，不再作为坐标轴或支配维度。前沿表示成本更低且事实准确率更高；95% 饱和提示改为横线，仍不是通过线。每任务成本缺失不补 0、不入图。</li>
+        <li><b>v2.10.0 事实性数据链</b>：接入 Epoch AI <a href="https://epoch.ai/benchmarks/simple-qa-verified" target="_blank" rel="noopener">SimpleQA Verified</a> 当前 task version，分子为答对题数、分母为 1,000 道事实题（mean_score ×100）；2026-08-27 起使用反弃答提示，旧版本不与当前版本混排。AA 与 Epoch 同推理档才连接；AA 未标档时取 Epoch 最高档并明示，未参评/未收录/无同档均留审计原因，不补 0。95% 仅为饱和提示参考线，高分接近时区分度下降，应看模型间真实差距与档位，不代表通过阈值。</li>
         <li><b>辅助测评（主动展开）</b>：Vectara HHEM-2.3 / 7,700+ 摘要榜同显幻觉率与 Answer Rate；幻觉率 = 100 − 事实一致率，按被评测摘要计算，Answer Rate 为成功产出摘要的文档占比。本站提示线 Answer Rate &lt;90%，只警示、不剔除、不改分；该榜小模型与老模型可能优于旗舰，属正常现象。AA-Omniscience 仅展示 v1.1 Accuracy 与 Net Score：Accuracy = 100×答对数÷N，Net Score = 100×(答对数−答错数)÷N，负值表示答错多于答对；其 Hallucination Rate 不进入本站展示层。厂商自测独立标 [自测]，未收录即空态，不与第三方混排、不用于跨厂商排名；任何指标不换算成综合幻觉指标。</li>
         <li><b>v2.10.0 图表布局</b>：压缩页头、筛选工具条、选项卡和图表标题；绘图区填满可用空间，图表面板不再有内部滚动条，右列前沿清单保留独立滚动，x 轴中英文标题完整可见。离线版同时提供带版本号文件名与稳定文件名。</li>
       </ul>
@@ -359,7 +360,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.10.0</span>
+  <span id="foot-ver">v2.11.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">

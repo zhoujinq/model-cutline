@@ -1,4 +1,4 @@
-/* 模型斩杀线 v2.10.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2.11.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
 const FACT_META = META.factuality || {};
@@ -49,11 +49,11 @@ const CHARTS = [
     y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
     sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
-  { id: 'fact', src: 'fact', title: '事实准确率 × AA 智能分', titleEn: 'SimpleQA Verified Accuracy × AA-Intelligence Index', tier: 'quality',
-    x: { f: 'accuracy', better: 'high', log: false, label: '事实准确率（%）', en: 'SimpleQA Verified Accuracy (%)', fmt: v => fmt.score(v) + '%' },
-    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
-    sub: 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；AA/Epoch 同档连接，未参评不补 0。95% 为饱和提示，不是通过线。',
-    good: { c: 'tr', t: '越右上越好', s: '更准确 · 更聪明' } },
+  { id: 'fact', src: 'fact', title: '事实准确率 × 每任务成本', titleEn: 'SimpleQA Verified Accuracy × Cost per Task (USD)', tier: 'budget',
+    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: 'Cost per Task (USD)', fmt: v => moneyCur(v, 'usd') },
+    y: { f: 'accuracy', better: 'high', log: false, label: '事实准确率（%）', en: 'SimpleQA Verified Accuracy (%)', fmt: v => fmt.score(v) + '%' },
+    sub: 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；横轴为 AA 每任务成本，AA 智能分仅用于筛选与选最高档。同档连接，未参评不补 0；95% 为饱和提示。',
+    good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更准确' } },
   { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: 'AIHOT Score × Blended Price (per 1M tokens)', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: 'Blended Price (per 1M tokens)', fmt: v => moneyCur(v, 'cny') },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', en: 'AIHOT Score', fmt: fmt.score },
@@ -156,7 +156,7 @@ function renderChart(ch, animate) {
   const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>' : '';
   let sub = ch.sub;
   if (ch.id === 'fact' && pts.length) {
-    const maxAccuracy = Math.max(...pts.map(p => p._x));
+    const maxAccuracy = Math.max(...pts.map(p => p._y));
     if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
   }
   const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(ch.titleEn || '')}</span></h2><span class="sub">${esc(sub)}</span>${aux}</div>`;
@@ -168,8 +168,8 @@ function renderChart(ch, animate) {
   const fr = pareto(top.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
   const frIds = new Set(fr.map(p => p._id));
   const shown = top;                        // 斩杀线只统计每榜前 30 个模型
-  const sx = ch.id === 'fact' ? scaleLin(pts.map(p => p._x).concat(95)) : (ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x)));
-  const sy = ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y));
+  const sx = ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x));
+  const sy = ch.id === 'fact' ? scaleLin(pts.map(p => p._y).concat(95)) : (ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y)));
   const X = v => ML + sx.pos(v) * IW;
   const Y = v => MT + (1 - sy.pos(v)) * IH;
 
@@ -188,10 +188,10 @@ function renderChart(ch, animate) {
   g += `<text transform="translate(12 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>` +
        `<text transform="translate(26 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-en">${esc(ch.y.en || '')}</text>`;
 
-  if (ch.id === 'fact' && sx.lo <= 95 && sx.hi >= 95) {
-    const rx = X(95);
-    g += `<line x1="${rx}" y1="${MT}" x2="${rx}" y2="${MT + IH}" class="sat-line"/>` +
-         `<text x="${rx - 7}" y="${MT + IH - 12}" text-anchor="end" class="sat-label">95% 饱和提示 · 接近时看区分度与档位</text>`;
+  if (ch.id === 'fact' && sy.lo <= 95 && sy.hi >= 95) {
+    const ry = Y(95);
+    g += `<line x1="${ML}" y1="${ry}" x2="${ML + IW}" y2="${ry}" class="sat-line"/>` +
+         `<text x="${ML + IW * 0.58}" y="${Math.max(MT + 12, ry - 7)}" text-anchor="middle" class="sat-label">95% 饱和提示 · 接近时看区分度与档位</text>`;
   }
 
   const path = stepPath(fr, X, Y, ML, ML + IW);
@@ -212,7 +212,7 @@ function renderChart(ch, animate) {
   };
   shown.forEach(p => { g += chip(p, frIds.has(p._id)); });
 
-  const scoreOf = p => (ch.y.f === 'i' || ch.y.f === 'sc') ? p._y : p._x;
+  const scoreOf = p => ch.id === 'fact' ? p._y : ((ch.y.f === 'i' || ch.y.f === 'sc') ? p._y : p._x);
   const labeled = labelBins(fr, scoreOf, 2);
   const placed = [];
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
@@ -224,7 +224,7 @@ function renderChart(ch, animate) {
     return [cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]; };
   /* 方向角标：锈红斜箭头+"越X越好"，放在"好"的那个角，并参与碰撞避让 */
   const gd = ch.good, tl = gd.c === 'tl', tr = gd.c === 'tr';
-  const factTop = ch.id === 'fact' && (tl || tr);   // 主图角标放绘图区上方，避开最高分芯片
+  const factTop = ch.id === 'fact' && tr;   // 仅右上方向角标移出绘图区；成本×准确率图与其他预算图一致放左上角
   const gx = tl ? ML : ML + IW, gy = (tl || tr) ? MT : MT + IH;
   const ax = gx + (tl ? 54 : -54), ay = factTop ? MT - 6 : gy + ((tl || tr) ? 54 : -54);
   const bx = gx + (tl ? 14 : -14), by = factTop ? MT - 34 : gy + ((tl || tr) ? 14 : -14);
@@ -280,7 +280,8 @@ function renderChart(ch, animate) {
     const items = list.sort((a, c) => scoreOf(c) - scoreOf(a)).map(p =>
       `<li data-id="${esc(p._id)}" title="点击查看模型详情">${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
       `<span class="vv">${esc(ch.y.fmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
-    return `<div class="tier"><div class="tier-head"><span class="t">${esc(ch.y.fmt(scoreOf(best)))} 分档</span>` +
+    const tierTitle = ch.id === 'fact' ? ch.y.fmt(scoreOf(best)) + ' 准确率档' : ch.y.fmt(scoreOf(best)) + ' 分档';
+    return `<div class="tier"><div class="tier-head"><span class="t">${esc(tierTitle)}</span>` +
            `<span class="v">${esc(gate)}</span></div><ul>${items}</ul></div>`;
   }).join('');
 
@@ -289,7 +290,7 @@ function renderChart(ch, animate) {
     `<p>旧 task version 另排除 ${(FACT_META.version_exclusions || []).length} 条，绝不混排。</p><ul>` +
     auditRows.slice(0, 60).map(x => `<li><b>${esc(x.aa_model || x.epoch_model || '未匹配条目')}</b><span>${esc(x.reason)}</span></li>`).join('') +
     `</ul>${auditRows.length > 60 ? '<p>仅列前 60 条；完整原因见快照 fact_audit。</p>' : ''}</details>` : '';
-  const qualityRule = ch.tier === 'quality' ? '各档智能分对应的事实准确率前沿' :
+  const qualityRule = ch.id === 'fact' ? '各档预算能买到的最高事实准确率' :
                       (ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度');
   panel.innerHTML = head +
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
@@ -551,7 +552,8 @@ function showTip(node) {
          line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
   } else if (ch.src === 'fact') {
     h += line('事实准确率' + en(EN.accuracy), fmt.score(d.accuracy) + '%') +
-         line('AA 智能分' + en(EN.i), fmt.score(d.i)) +
+         line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
+         line('AA 智能分（仅筛选）' + en(EN.i), fmt.score(d.i)) +
          line('Epoch 档位' + en('Epoch Reasoning Effort'), d.epoch_effort || '未标档') +
          line('连接规则' + en('Cross-source Join Rule'), d.join_rule === 'same-effort' ? 'AA / Epoch 同档' : 'AA 未标档 → Epoch 最高档') +
          line('Epoch 版本 / 日期' + en('Task Version / Evaluation Date'), 'v' + d.epoch_version + ' / ' + String(d.epoch_date || '—').slice(0, 10));

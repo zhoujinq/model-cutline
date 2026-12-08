@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, FX_USD_CNY, CUR_SYM } from './core.js';
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
@@ -137,10 +138,25 @@ test('v2.5.0 换算单调：美元价排序与人民币价排序一致（前沿/
   assert.deepEqual(ord(usd), ord(cny));
 });
 
-test('v2.10.0 事实准确率×智能分：双高帕累托前沿，不引入低幻觉方向', () => {
+test('v2.11.0 事实准确率图：成本更低且准确率更高构成前沿，智能分不参与支配', () => {
   const pts = [
-    { id: 'a', x: 94, y: 83 }, { id: 'b', x: 78.5, y: 84 },
-    { id: 'c', x: 94, y: 70 }, { id: 'd', x: 70, y: 60 }
+    { x: 0.41, y: 23.8, i: 37, id: 'cheap' },
+    { x: 0.60, y: 42.5, i: 32, id: 'value' },
+    { x: 0.96, y: 40.0, i: 65, id: 'dominated' }, // 更贵且准确率更低；高智能分也不能挽救
+    { x: 4.00, y: 78.5, i: 62, id: 'accurate' },
+    { x: 26.54, y: 94.0, i: 65, id: 'best' }
   ];
-  assert.deepEqual(pareto(pts, 'high', 'high').map(p => p.id), ['b', 'a']);
+  assert.deepEqual(pareto(pts, 'low', 'high').map(p => p.id), ['cheap', 'value', 'accurate', 'best']);
+});
+
+test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，AA 仅筛选', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const block = app.match(/\{ id: 'fact',[\s\S]*?good: \{[^\n]+ \} \},/);
+  assert.ok(block, '找不到 fact 图定义');
+  assert.match(block[0], /title: '事实准确率 × 每任务成本'/);
+  assert.match(block[0], /x: \{ f: 'ct', better: 'low', log: true/);
+  assert.match(block[0], /y: \{ f: 'accuracy', better: 'high', log: false/);
+  assert.match(block[0], /tier: 'budget'/);
+  assert.match(block[0], /good: \{ c: 'tl', t: '越左上越好', s: '更便宜 · 更准确'/);
+  assert.doesNotMatch(block[0], /y: \{ f: 'i'/);
 });
