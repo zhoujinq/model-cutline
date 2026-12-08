@@ -3,6 +3,7 @@
 用法：python build_data_v2.py [raw目录名]，默认取最新。
 """
 import re, html, json, os, sys, gzip, glob
+import factuality as f
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -320,7 +321,19 @@ def load_raw(rawdir):
         slug = os.path.basename(p)[len('aa_model_'):-len('.html.gz')]
         with gzip.open(p, 'rt', encoding='utf-8') as f:
             models[slug] = f.read()
-    return pages, board, aihot, meta, cats, media, models
+    fact_raw = {}
+    for key, filename in (('epoch', 'epoch_benchmarks.csv.gz'),
+                          ('vectara', 'vectara_hhem_readme.md.gz'),
+                          ('aa_omniscience', 'aa_omniscience.html.gz')):
+        p = os.path.join(rawdir, filename)
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                fact_raw[key] = f.read()
+    full_omni = os.path.join(rawdir, 'aa_omniscience_models.json.gz')
+    if os.path.exists(full_omni):
+        with gzip.open(full_omni, 'rt', encoding='utf-8') as f:
+            fact_raw['aa_omniscience'] = f.read()
+    return pages, board, aihot, meta, cats, media, models, fact_raw
 
 
 def attach_cats(aihot, catmaps):
@@ -390,7 +403,7 @@ def main():
     if not dirs:
         print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
     rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
-    pages, board_s, aihot_s, meta, cats_html, media_html, models_html = load_raw(rawdir)
+    pages, board_s, aihot_s, meta, cats_html, media_html, models_html, fact_raw = load_raw(rawdir)
 
     board = parse_board(board_s)
     api = parse_api(pages)
@@ -434,6 +447,46 @@ def main():
     for k, d in enumerate(media.get('video', [])):
         d['_id'] = 'v%d' % k
 
+    # v2.10.0：事实准确率主图 + 辅助测评。源文件缺失保持空态，不回填旧值。
+    epoch_current, epoch_excluded, facts, fact_audit = [], [], [], []
+    vectara, vectara_info, omniscience = [], {}, []
+    if fact_raw.get('epoch'):
+        epoch_all = f.parse_epoch_simpleqa(fact_raw['epoch'])
+        epoch_current, epoch_excluded = f.select_current_epoch(epoch_all)
+        if len(epoch_current) < 30:
+            print('ERR: Epoch current SimpleQA Verified rows %d (<30)' % len(epoch_current)); sys.exit(1)
+        facts, fact_audit = f.join_factuality(aa, epoch_current)
+    if fact_raw.get('vectara'):
+        parsed_hhem = f.parse_vectara_hhem(fact_raw['vectara'])
+        vectara = parsed_hhem.pop('rows')
+        vectara_info = parsed_hhem
+    if fact_raw.get('aa_omniscience'):
+        omniscience = f.parse_omniscience(fact_raw['aa_omniscience'])
+        if len(omniscience) < 50:
+            print('ERR: AA-Omniscience parsed %d rows (<50)' % len(omniscience)); sys.exit(1)
+    fact_meta = {
+        'epoch': {
+            'url': 'https://epoch.ai/data/benchmarks.csv',
+            'methodology': 'https://epoch.ai/benchmarks/simple-qa-verified',
+            'task': 'SimpleQA Verified',
+            'version': epoch_current[0]['task_version'] if epoch_current else None,
+            'evaluations': len(epoch_current),
+            'matched_configurations': len(facts),
+            'matched_models': len({d['n'] for d in facts}),
+            'latest_started_at': max((d['started_at'] for d in epoch_current), default=None),
+            'excluded_versions': {v: sum(1 for d in epoch_excluded if d['task_version'] == v)
+                                  for v in sorted({d['task_version'] for d in epoch_excluded})},
+        },
+        'vectara': {'url': 'https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md',
+                    'count': len(vectara), **vectara_info},
+        'omniscience': {'url': 'https://artificialanalysis.ai/evaluations/omniscience',
+                        'version': 'v1.1', 'count': len(omniscience)},
+        'self_test': {'status': '未收录', 'label': '[自测]',
+                      'note': '没有可复核原始发布与统一口径；不与第三方混排，不用于跨厂商排名。'},
+        'low_answer_threshold': f.LOW_ANSWER_RATE,
+        'version_exclusions': epoch_excluded,
+    }
+
     stamp = os.path.basename(rawdir)
     # v2.7.1 开源定源审计：周更报告自动带，无需人工调表
     open_src, open_conflicts, open_unresolved = {}, [], []
@@ -460,7 +513,8 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp,
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.10.0',
+                     'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
                                 'aa_unique_models': len({d['n'] for d in aa}),
@@ -468,10 +522,14 @@ def main():
                                 'aihot_cats': {k: len(v) for k, v in catmaps.items()},
                                 'aa_media': {k: len(v) for k, v in media.items()},
                                 'aa_model_pages': len(page_map),
+                                'facts': len(facts), 'fact_models': len({d['n'] for d in facts}),
+                                'fact_exclusions': len(fact_audit) + len(epoch_excluded),
+                                'vectara': len(vectara), 'omniscience': len(omniscience),
                                 'open_src': open_src},
                      'open_conflicts': open_conflicts, 'open_unresolved': open_unresolved,
                      'fallback': fallback, 'missed': missed},
-            'aa': aa, 'aihot': aihot,
+            'aa': aa, 'aihot': aihot, 'facts': facts, 'fact_audit': fact_audit,
+            'vectara': vectara, 'omniscience': omniscience,
             'image': media.get('image', []), 'video': media.get('video', [])}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
     json.dump(snap, open(dest, 'w', encoding='utf-8'), ensure_ascii=False)
@@ -485,6 +543,9 @@ def main():
     print('fallback i/ct:', fallback['i'], fallback['ct'], '| missed:', missed[:8])
     print('aihot open/cn:', sum(d['o'] for d in aihot), sum(d['cn'] for d in aihot))
     print('open_src:', open_src, '| conflicts:', len(open_conflicts), '| unresolved:', len(open_unresolved))
+    print('facts %d configs / %d models | vectara %d | omniscience %d | exclusions %d' %
+          (len(facts), len({d['n'] for d in facts}), len(vectara), len(omniscience),
+           len(fact_audit) + len(epoch_excluded)))
     print('DEST:', dest)
 
 

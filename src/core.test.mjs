@@ -136,3 +136,11 @@ test('v2.5.0 换算单调：美元价排序与人民币价排序一致（前沿/
   const ord = a => a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]).map(p => p[1]);
   assert.deepEqual(ord(usd), ord(cny));
 });
+
+test('v2.10.0 事实准确率×智能分：双高帕累托前沿，不引入低幻觉方向', () => {
+  const pts = [
+    { id: 'a', x: 94, y: 83 }, { id: 'b', x: 78.5, y: 84 },
+    { id: 'c', x: 94, y: 70 }, { id: 'd', x: 70, y: 60 }
+  ];
+  assert.deepEqual(pareto(pts, 'high', 'high').map(p => p.id), ['b', 'a']);
+});

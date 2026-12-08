@@ -2,7 +2,7 @@
 原始响应 gzip 落盘到 src/data/raw/<UTC时间戳>/，保证快照可复现（v1 的 TEMP 清理事故不再重演）。
 用法：AA_API_KEY=xxx python fetch_v2.py
 """
-import os, sys, json, gzip, urllib.request, datetime, re
+import os, sys, json, gzip, urllib.request, urllib.parse, datetime, re, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -35,6 +35,33 @@ def fetch(url, headers=None):
                 import time
                 time.sleep(5 * (attempt + 1))
     raise last
+
+
+def fetch_omniscience(out):
+    """保存同批次 HTML 与全量模型清单；页面内嵌前 30 条，完整清单需按官方算法解码。"""
+    url = 'https://artificialanalysis.ai/evaluations/omniscience'
+    raw = fetch(url)
+    with gzip.open(os.path.join(out, 'aa_omniscience.html.gz'), 'wb') as f:
+        f.write(raw)
+    text = raw.decode('utf-8')
+    marker = re.search(r'\\"manifest\\":\{\\"path\\":\\"(.*?)\\",\\"key\\":\\"(.*?)\\"\}', text)
+    if not marker:
+        raise ValueError('Omniscience 页面缺少全量 manifest，停止发版而不是只取前 30 条')
+    path, public_key = marker.groups()
+    manifest_url = urllib.parse.urljoin(url, path)
+    encrypted = fetch(manifest_url)
+    proc = subprocess.run(
+        ['node', os.path.join(HERE, 'decode_aa_manifest.mjs'), public_key],
+        input=encrypted, capture_output=True, timeout=120)
+    if proc.returncode:
+        raise RuntimeError('Omniscience manifest 解码失败：' + proc.stderr.decode('utf-8', 'replace')[:300])
+    data = json.loads(proc.stdout.decode('utf-8'))
+    if not data.get('models'):
+        raise ValueError('Omniscience manifest 模型数组为空')
+    with gzip.open(os.path.join(out, 'aa_omniscience_models.json.gz'), 'wb') as f:
+        f.write(proc.stdout)
+    return {'url': url, 'bytes': len(raw), 'manifest_url': manifest_url,
+            'manifest_bytes': len(encrypted), 'model_configs': len(data['models'])}
 
 
 def main():
@@ -98,6 +125,32 @@ def main():
         media[key] = {'url': url, 'bytes': len(rawm)}
         print('aa %s board: %d bytes' % (key, len(rawm)))
     meta['sources']['aa_media'] = media
+
+    # v2.10.0：事实性主图与辅助测评信源。单源失败写入 meta，不拿旧值/其他榜单补位。
+    fact_sources = (
+        ('epoch', 'https://epoch.ai/data/benchmarks.csv', 'epoch_benchmarks.csv.gz'),
+        ('vectara', 'https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md',
+         'vectara_hhem_readme.md.gz'),
+    )
+    for key, url, filename in fact_sources:
+        try:
+            rawf = fetch(url)
+            with gzip.open(os.path.join(out, filename), 'wb') as f:
+                f.write(rawf)
+            meta['sources'][key] = {'url': url, 'bytes': len(rawf)}
+            print('%s: %d bytes' % (key, len(rawf)))
+        except Exception as e:
+            meta['sources'][key] = {'url': url, 'error': str(e)}
+            print('%s FAIL: %s' % (key, e))
+
+    try:
+        meta['sources']['aa_omniscience'] = fetch_omniscience(out)
+        print('aa_omniscience: full manifest %d configs' %
+              meta['sources']['aa_omniscience']['model_configs'])
+    except Exception as e:
+        meta['sources']['aa_omniscience'] = {
+            'url': 'https://artificialanalysis.ai/evaluations/omniscience', 'error': str(e)}
+        print('aa_omniscience FAIL: %s' % e)
 
     # v2.7.1：AA 模型页开源权重标记（面包屑 Open weights model / Proprietary model）。
     # 全量有分 slug 每周自抓 → 新模型上榜当周自动定源，不留人工尾巴；单页失败重试≤2，

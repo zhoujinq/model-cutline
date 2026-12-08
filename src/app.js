@@ -1,6 +1,7 @@
-/* 模型斩杀线 v2.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2.10.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
+const FACT_META = META.factuality || {};
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
                 sort: { k: 'i', dir: -1 } };
@@ -36,7 +37,9 @@ const EN = {
   sc: 'AIHOT Score', pr: 'Blended Price (per 1M tokens)', t: 'Output Speed (tok/s)',
   e2e: 'End-to-End (s)', cov: 'Evaluation Coverage',
   eloImg: 'AA Image Arena Elo', eloVid: 'AA Video Arena Elo',
-  imgPrice: 'Price per Image', vidPrice: 'Price per Minute of Video'
+  imgPrice: 'Price per Image', vidPrice: 'Price per Minute of Video',
+  accuracy: 'SimpleQA Verified Accuracy (%)', omniAccuracy: 'AA-Omniscience Accuracy (%)',
+  omniNet: 'AA-Omniscience Net Score'
 };
 const en = s => `<span class="en-sub">${esc(s)}</span>`;
 
@@ -46,6 +49,11 @@ const CHARTS = [
     y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
     sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
+  { id: 'fact', src: 'fact', title: '事实准确率 × AA 智能分', titleEn: 'SimpleQA Verified Accuracy × AA-Intelligence Index', tier: 'quality',
+    x: { f: 'accuracy', better: 'high', log: false, label: '事实准确率（%）', en: 'SimpleQA Verified Accuracy (%)', fmt: v => fmt.score(v) + '%' },
+    y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
+    sub: 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；AA/Epoch 同档连接，未参评不补 0。95% 为饱和提示，不是通过线。',
+    good: { c: 'tr', t: '越右上越好', s: '更准确 · 更聪明' } },
   { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: 'AIHOT Score × Blended Price (per 1M tokens)', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: 'Blended Price (per 1M tokens)', fmt: v => moneyCur(v, 'cny') },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', en: 'AIHOT Score', fmt: fmt.score },
@@ -112,20 +120,19 @@ function passes(d, ch) {
   return true;
 }
 function points(ch) {
-  const src = { aa: D.aa, aihot: D.aihot, image: D.image || [], video: D.video || [] }[ch.src];
+  const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [] }[ch.src];
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
-  if (ch.src === 'aa' && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
+  if ((ch.src === 'aa' || ch.src === 'fact') && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
     arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
 }
 
 /* ---------- 坐标 ---------- */
-/* v2.9.0：画布总高 H 保持 560（单屏不滚动、x 轴英文小灰字不被面板裁掉），底部留白 MB 48→60，
-   绘图区 IH 492→480，让出 12 给 x 轴"中文名 + 英文小灰字"两行 */
-const W = 980, H = 560, ML = 66, MR = 48, MT = 20, MB = 60;
+/* v2.10.0：SVG 保持完整比例填满 .sheet；x 轴中英文均在 520 高的 viewBox 内，不再依赖面板滚动。 */
+const W = 980, H = 520, ML = 66, MR = 48, MT = 18, MB = 58;
 const IW = W - ML - MR, IH = H - MT - MB;
 function scaleLog(vs) {
   const lo = Math.min(...vs) * 0.75, hi = Math.max(...vs) * 1.35;
@@ -146,16 +153,22 @@ function badges(d) {
 function renderChart(ch, animate) {
   const panel = document.getElementById(isMedia(ch) ? 'panel-media' : 'panel-' + ch.id);
   const pts = points(ch);
-  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(ch.titleEn || '')}</span></h2><span class="sub">${esc(ch.sub)}</span></div>`;
+  const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>' : '';
+  let sub = ch.sub;
+  if (ch.id === 'fact' && pts.length) {
+    const maxAccuracy = Math.max(...pts.map(p => p._x));
+    if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
+  }
+  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(ch.titleEn || '')}</span></h2><span class="sub">${esc(sub)}</span>${aux}</div>`;
   if (!pts.length) {
-    panel.innerHTML = head + '<div class="sheet"><svg viewBox="0 0 980 560"><text x="490" y="280" text-anchor="middle" class="tick">当前筛选下没有可用数据</text></svg></div><aside class="front-list"></aside>';
+    panel.innerHTML = head + `<div class="sheet"><svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tick">当前筛选下没有可用数据；未收录不补 0</text></svg></div><aside class="front-list"></aside>`;
     return;
   }
   const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
   const fr = pareto(top.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
   const frIds = new Set(fr.map(p => p._id));
   const shown = top;                        // 斩杀线只统计每榜前 30 个模型
-  const sx = ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x));
+  const sx = ch.id === 'fact' ? scaleLin(pts.map(p => p._x).concat(95)) : (ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x)));
   const sy = ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y));
   const X = v => ML + sx.pos(v) * IW;
   const Y = v => MT + (1 - sy.pos(v)) * IH;
@@ -174,6 +187,12 @@ function renderChart(ch, animate) {
        `<text x="${ML + IW / 2}" y="${H - 11}" text-anchor="middle" class="axis-en">${esc(ch.x.en || '')}</text>`;
   g += `<text transform="translate(12 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>` +
        `<text transform="translate(26 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-en">${esc(ch.y.en || '')}</text>`;
+
+  if (ch.id === 'fact' && sx.lo <= 95 && sx.hi >= 95) {
+    const rx = X(95);
+    g += `<line x1="${rx}" y1="${MT}" x2="${rx}" y2="${MT + IH}" class="sat-line"/>` +
+         `<text x="${rx - 7}" y="${MT + IH - 12}" text-anchor="end" class="sat-label">95% 饱和提示 · 接近时看区分度与档位</text>`;
+  }
 
   const path = stepPath(fr, X, Y, ML, ML + IW);
   g += `<path d="${path.head}" class="front-line"/><path d="${path.tail}" class="front-line"/>`;
@@ -204,14 +223,15 @@ function renderChart(ch, animate) {
   const chipBox = p => { const s = 34, cx = X(p._x), cy = Y(p._y);
     return [cx - s / 2 - 2, cy - s / 2 - 2, cx + s / 2 + 2, cy + s / 2 + 2]; };
   /* 方向角标：锈红斜箭头+"越X越好"，放在"好"的那个角，并参与碰撞避让 */
-  const gd = ch.good, tl = gd.c === 'tl';
-  const gx = tl ? ML : ML + IW, gy = tl ? MT : MT + IH;
-  const ax = gx + (tl ? 54 : -54), ay = gy + (tl ? 54 : -54);
-  const bx = gx + (tl ? 14 : -14), by = gy + (tl ? 14 : -14);
+  const gd = ch.good, tl = gd.c === 'tl', tr = gd.c === 'tr';
+  const factTop = ch.id === 'fact' && (tl || tr);   // 主图角标放绘图区上方，避开最高分芯片
+  const gx = tl ? ML : ML + IW, gy = (tl || tr) ? MT : MT + IH;
+  const ax = gx + (tl ? 54 : -54), ay = factTop ? MT - 6 : gy + ((tl || tr) ? 54 : -54);
+  const bx = gx + (tl ? 14 : -14), by = factTop ? MT - 34 : gy + ((tl || tr) ? 14 : -14);
   g += `<defs><marker id="ah-${ch.id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--danger)"/></marker></defs>` +
        `<line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="var(--danger)" stroke-width="2" marker-end="url(#ah-${ch.id})"/>`;
   const tx = tl ? ML + 64 : ML + IW - 64, anch = tl ? 'start' : 'end';
-  const ty = tl ? MT + 28 : MT + IH - 32;
+  const ty = factTop ? 14 : ((tl || tr) ? MT + 28 : MT + IH - 32);
   g += `<text x="${tx}" y="${ty}" text-anchor="${anch}" class="good-dir">${esc(gd.t)}</text>` +
        `<text x="${tx}" y="${ty + 16}" text-anchor="${anch}" class="good-sub">${esc(gd.s)}</text>`;
   placed.push([Math.min(ax, bx) - 5, Math.min(ay, by) - 5, Math.max(ax, bx) + 5, Math.max(ay, by) + 5]);
@@ -264,12 +284,19 @@ function renderChart(ch, animate) {
            `<span class="v">${esc(gate)}</span></div><ul>${items}</ul></div>`;
   }).join('');
 
+  const auditRows = ch.id === 'fact' ? (D.fact_audit || []) : [];
+  const auditHtml = auditRows.length ? `<details class="fact-audit"><summary>未入图 / 未参评说明（${auditRows.length}）</summary>` +
+    `<p>旧 task version 另排除 ${(FACT_META.version_exclusions || []).length} 条，绝不混排。</p><ul>` +
+    auditRows.slice(0, 60).map(x => `<li><b>${esc(x.aa_model || x.epoch_model || '未匹配条目')}</b><span>${esc(x.reason)}</span></li>`).join('') +
+    `</ul>${auditRows.length > 60 ? '<p>仅列前 60 条；完整原因见快照 fact_audit。</p>' : ''}</details>` : '';
+  const qualityRule = ch.tier === 'quality' ? '各档智能分对应的事实准确率前沿' :
+                      (ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度');
   panel.innerHTML = head +
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${ch.tier === 'budget' ? '各档预算能买到的最高分' : '各档智能分能买到的最快速度'}；入图 ${shown.length} 个模型（每榜前 30${ch.src === 'aa' ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
-    tierHtml + `</aside>`;
+    `<p class="rule">${qualityRule}；入图 ${shown.length} 个模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    tierHtml + auditHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const el = document.getElementById('front-' + ch.id);
@@ -345,7 +372,10 @@ const mcard = document.getElementById('modal-card');
 let lastFocus = null;
 let lastModalId = null;
 function openModel(id) {
-  const a = D.aa.find(x => x._id === id);
+  let a = D.aa.find(x => x._id === id);
+  let fc = (D.facts || []).find(x => x._id === id || (a && x._id === 'f' + a._id));
+  if (!a && fc) a = D.aa.find(x => x._id === fc._id.slice(1));
+  if (a && !fc) fc = (D.facts || []).find(x => x._id === 'f' + a._id);
   const ah = a ? AIHOT_BY_NAME.get(nk(a.n) + '|' + nk(a.c)) : D.aihot.find(x => x._id === id);
   const md = (D.image || []).concat(D.video || []).find(x => x._id === id);
   const d = a || ah || md;
@@ -404,8 +434,11 @@ function openModel(id) {
   h += `<div class="m-sec"><h4>权威榜单分数${en('Authoritative Leaderboard Scores')}</h4><div class="m-big">`;
   if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || '') + en(EN.i), fmt.score(a.i));
   if (ah) h += cell('AIHOT评分' + en(EN.sc), fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖' + en(EN.cov), ah.cov + ' 项') : '');
+  if (fc) h += cell('事实准确率' + en(EN.accuracy), fmt.score(fc.accuracy) + '%') +
+                cell('Epoch 档位' + en('Epoch Reasoning Effort'), esc(fc.epoch_effort || '未标档'));
   if (!a && !ah) h += cell('分数', '未收录');
   h += `</div>`;
+  if (fc) h += `<p class="m-note">Epoch SimpleQA Verified v${esc(fc.epoch_version)} · 答对题数 ÷ 1,000；评测 ${esc(fc.epoch_date)}。${fc.join_rule === 'same-effort' ? 'AA 与 Epoch 同档连接。' : 'AA 未标档，取 Epoch 最高档并明示。'}</p>`;
   if (a && a.ev) {
     const bars = Object.entries(EV_LABEL).filter(([k]) => num(a.ev[k])).map(([k, lab]) =>
       `<div class="m-bar"><span>${lab}</span><span class="track"><span class="fill" style="width:${Math.max(2, Math.min(100, a.ev[k]))}%"></span></span><span class="v">${fmt.score(a.ev[k])}</span></div>`).join('');
@@ -427,6 +460,7 @@ function openModel(id) {
   if (d.web) links.push(`<a href="${esc(d.web)}" target="_blank" rel="noopener">厂商官网</a>`);
   if (a && a.slug) links.push(`<a href="https://artificialanalysis.ai/models/${esc(a.slug)}" target="_blank" rel="noopener">AA 模型页</a>`);
   if (ah && ah.slug) links.push(`<a href="https://aihot.news/leaderboard/${esc(ah.slug)}" target="_blank" rel="noopener">AIHOT 详情</a>`);
+  if (fc) links.push(`<a href="https://epoch.ai/benchmarks/simple-qa-verified" target="_blank" rel="noopener">Epoch 方法页</a>`);
   if (links.length) h += `<div class="m-sec"><h4>链接</h4><div class="m-links">${links.join('')}</div></div>`;
   h += `<p class="m-foot">快照 ${esc(META.stamp)} · <a href="#method" id="m-method">口径与数据来源</a> · Esc 或点遮罩关闭</p>`;
   mcard.innerHTML = h;
@@ -434,6 +468,46 @@ function openModel(id) {
   document.body.classList.add('modal-open');
   lastFocus = document.activeElement;
   tip.hidden = true;
+  document.getElementById('m-close').focus();
+}
+function openAux() {
+  const pct = v => num(v) ? fmt.score(v) + '%' : '—';
+  const hhem = [...(D.vectara || [])].sort((a, b) => a.n.localeCompare(b.n, 'en'));
+  const omni = [...(D.omniscience || [])].sort((a, b) => a.n.localeCompare(b.n, 'en'));
+  const hhemRows = rows => rows.map(x => `<tr><td>${esc(x.n)}</td><td>${pct(x.hallucination)}</td>` +
+    `<td>${pct(x.answer)} ${x.low_answer ? '<span class="badge low">&lt;90% 警示</span>' : ''}</td>` +
+    `<td>${pct(x.consistency)}</td><td>${num(x.avg_words) ? fmt.score(x.avg_words) : '—'}</td></tr>`).join('');
+  const hhemMeta = FACT_META.vectara || {}, omniMeta = FACT_META.omniscience || {};
+  let h = `<div class="m-head"><div><div class="m-name" id="m-name">辅助测评</div>` +
+    `<div class="m-sub">三个口径分开展示 · 不合成指标 · 不与主图混排</div></div><button id="m-close" aria-label="关闭辅助测评">×</button></div>`;
+  h += `<section class="aux-sec" id="aux-hhem"><h3>Vectara HHEM · 摘要忠实度</h3>` +
+    `<p>现行 ${esc(hhemMeta.corpus || '7,700+')} 篇语料 / ${esc(hhemMeta.model || 'HHEM-2.3')} · 榜单日期 ${esc(hhemMeta.updated || '未收录')} · <a href="${esc(hhemMeta.url || '')}" target="_blank" rel="noopener">官方原始榜</a></p>` +
+    `<p>幻觉率 = 100 − 事实一致率，按被评测摘要计算；Answer Rate 是成功产出摘要的文档占比。两者必须同看，低回答率可能美化幻觉率。</p>` +
+    `<p class="aux-warn">本站提示线：Answer Rate &lt;90%（只警示，不剔除、不改分）；按模型名排序，不做跨厂商名次。小模型与老模型可能优于旗舰，属正常现象。</p>`;
+  if (hhem.length) h += `<input class="aux-search" id="hhem-q" type="search" placeholder="筛模型名…" aria-label="筛选 Vectara 模型">` +
+    `<div class="aux-table-wrap"><table class="aux-table"><thead><tr><th>模型</th><th>幻觉率</th><th>Answer Rate</th><th>事实一致率</th><th>平均摘要词数</th></tr></thead><tbody id="hhem-body">${hhemRows(hhem)}</tbody></table></div>`;
+  else h += `<div class="aux-empty">未收录或抓取失败；不使用旧表补位。</div>`;
+  h += `</section>`;
+  h += `<section class="aux-sec" id="aux-omni"><h3>AA-Omniscience ${esc(omniMeta.version || 'v1.1')}</h3>` +
+    `<p>Accuracy = 100 × 答对数 ÷ N；Net Score = 100 × (答对数 − 答错数) ÷ N。N 为当次评测题数；公开 300 题＋私密 2,700 题，重复评测后取均值。 <a href="${esc(omniMeta.url || '')}" target="_blank" rel="noopener">AA 官方页</a></p>` +
+    `<p>只展示 Accuracy 与 Net Score；Net Score 为负表示答错多于答对。按模型名排序，不与 Epoch / Vectara 合成或换算。</p>`;
+  if (omni.length) h += `<div class="aux-table-wrap"><table class="aux-table"><thead><tr><th>模型</th><th>Accuracy</th><th>Net Score</th></tr></thead><tbody>` +
+    omni.map(x => `<tr><td>${esc(x.n)}</td><td>${pct(x.accuracy)}</td><td>${num(x.net) ? fmt.score(x.net) : '—'}</td></tr>`).join('') + `</tbody></table></div>`;
+  else h += `<div class="aux-empty">未收录或抓取失败；不展示其他版本或其他指标代替。</div>`;
+  h += `</section><section class="aux-sec" id="aux-self"><h3>[自测] 厂商自测事实错误率</h3>` +
+    `<div class="aux-empty">未收录：尚无可复核的原始发布与统一口径。response-level 与 claim-level 不混排，不与第三方同榜，不用于跨厂商排名。</div></section>`;
+  h += `<p class="m-foot">快照 ${esc(META.stamp)} · Esc 或点遮罩关闭</p>`;
+  mcard.innerHTML = h;
+  modal.hidden = false;
+  document.body.classList.add('modal-open');
+  lastModalId = null;
+  lastFocus = document.activeElement;
+  tip.hidden = true;
+  const q = document.getElementById('hhem-q');
+  if (q) q.addEventListener('input', () => {
+    const needle = q.value.trim().toLowerCase();
+    document.getElementById('hhem-body').innerHTML = hhemRows(hhem.filter(x => x.n.toLowerCase().includes(needle)));
+  });
   document.getElementById('m-close').focus();
 }
 function closeModal() {
@@ -448,6 +522,7 @@ document.addEventListener('click', e => {
   if (li) { openModel(li.dataset.id); return; }
   const tr = e.target.closest ? e.target.closest('#tbody tr[data-id]') : null;
   if (tr) { openModel(tr.dataset.id); return; }
+  if (e.target.closest && e.target.closest('#aux-open')) { openAux(); return; }
   if (e.target.closest && (e.target.closest('#m-close') || e.target.closest('#m-method') || e.target.classList.contains('modal-back'))) closeModal();
 });
 document.addEventListener('keydown', e => {
@@ -459,8 +534,10 @@ document.addEventListener('keydown', e => {
 /* ---------- 提示浮层 ---------- */
 const tip = document.getElementById('tip');
 function showTip(node) {
-  const ch = CHARTS.find(c => c.id === node.dataset.ch);
-  const src = ch.src === 'aa' ? D.aa : D.aihot;
+  const ch = CHARTS.find(c => c.id === node.dataset.ch) || MEDIA[node.dataset.ch];
+  if (!ch) return;
+  const src = ch.src === 'aa' ? D.aa : ch.src === 'fact' ? (D.facts || []) :
+              ch.src === 'aihot' ? D.aihot : (D[ch.src] || []);
   const d = src.find(x => x._id === node.dataset.id);
   if (!d) return;
   const line = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
@@ -472,6 +549,16 @@ function showTip(node) {
          line('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT' + en('Time to First Token / First Answer Token (s)'), (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
          line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
+  } else if (ch.src === 'fact') {
+    h += line('事实准确率' + en(EN.accuracy), fmt.score(d.accuracy) + '%') +
+         line('AA 智能分' + en(EN.i), fmt.score(d.i)) +
+         line('Epoch 档位' + en('Epoch Reasoning Effort'), d.epoch_effort || '未标档') +
+         line('连接规则' + en('Cross-source Join Rule'), d.join_rule === 'same-effort' ? 'AA / Epoch 同档' : 'AA 未标档 → Epoch 最高档') +
+         line('Epoch 版本 / 日期' + en('Task Version / Evaluation Date'), 'v' + d.epoch_version + ' / ' + String(d.epoch_date || '—').slice(0, 10));
+  } else if (isMedia(ch)) {
+    h += line((ch.src === 'image' ? '图像' : '视频') + ' Elo' + en(ch.src === 'image' ? EN.eloImg : EN.eloVid), fmt.score(d.elo)) +
+         line('盲投样本' + en('Blind Votes'), d.samples == null ? '—' : d.samples) +
+         line((ch.src === 'image' ? '每张图价格' : '每分钟视频价格') + en(ch.src === 'image' ? EN.imgPrice : EN.vidPrice), moneyCur(d.price, 'usd'));
   } else {
     h += line('AIHOT评分' + en(EN.sc), fmt.score(d.sc)) +
          line('缓存/输入/输出' + en('Cache / Input / Output'), moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
@@ -494,7 +581,7 @@ document.addEventListener('focusin', e => { const c = chipOf(e); if (c) showTip(
 document.addEventListener('focusout', e => { if (chipOf(e)) tip.hidden = true; });
 
 /* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
-const VIEWS = ['cost', 'price', 'time', 'ttft', 'ttfat', 'table', 'method'];
+const VIEWS = ['cost', 'fact', 'price', 'time', 'ttft', 'ttfat', 'table', 'method'];
 function setView(v, replace) {
   if (!VIEWS.includes(v)) v = 'cost';
   state.view = v;

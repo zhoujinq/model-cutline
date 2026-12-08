@@ -1,0 +1,64 @@
+{
+ "fetched_at": "20261208T040511Z",
+ "sources": {
+  "aa_api": {
+   "url": "https://artificialanalysis.ai/api/v2/language/models/free",
+   "configs": 780
+  },
+  "aa_board": {
+   "url": "https://artificialanalysis.ai/leaderboards/models",
+   "index_version": "5.0.2"
+  },
+  "aihot": {
+   "url": "https://aihot.news/leaderboard",
+   "bytes": 309086
+  },
+  "aihot_cats": {
+   "coding": {
+    "url": "https://aihot.news/leaderboard/category/coding",
+    "bytes": 294093
+   },
+   "reasoning": {
+    "url": "https://aihot.news/leaderboard/category/reasoning",
+    "bytes": 299478
+   },
+   "professional": {
+    "url": "https://aihot.news/leaderboard/category/professional",
+    "bytes": 299166
+   },
+   "knowledge": {
+    "url": "https://aihot.news/leaderboard/category/knowledge",
+    "bytes": 295916
+   }
+  },
+  "aa_media": {
+   "image": {
+    "url": "https://artificialanalysis.ai/image/leaderboard/text-to-image",
+    "bytes": 3022192
+   },
+   "video": {
+    "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+    "bytes": 1998934
+   }
+  },
+  "epoch": {
+   "url": "https://epoch.ai/data/benchmarks.csv",
+   "bytes": 4303402
+  },
+  "vectara": {
+   "url": "https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md",
+   "bytes": 24672
+  },
+  "aa_omniscience": {
+   "url": "https://artificialanalysis.ai/evaluations/omniscience",
+   "bytes": 1400776,
+   "model_configs": 780,
+   "full_manifest": true
+  },
+  "aa_models": {
+   "url_pattern": "https://artificialanalysis.ai/models/<slug>",
+   "ok": 169,
+   "missing": []
+  }
+ }
+}

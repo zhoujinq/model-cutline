@@ -1,17 +1,20 @@
 # 模型斩杀线 model-cutline
 
-只用第三方评测机构自己实测的成绩，厂商自报分数不计。把「智能 × 成本」「评分 × 折算价」「智能 × 时间」画成帕累托阶梯斩杀线，**直接把线上的模型列出来**：这一档预算能买到的最高分，这一档智能能买到的最快速度。
+只用第三方评测机构自己实测的成绩，厂商自报分数不计。把「智能 × 成本」「评分 × 折算价」「智能 × 时间」「事实准确率 × 智能分」画成帕累托阶梯斩杀线，**直接把线上的模型列出来**：这一档预算能买到的最高分，这一档智能能买到的最快速度，以及同一智能档位下事实准确率更高的模型。
 
 - 项目预览：<https://zhoujinq.github.io/model-cutline/>
 - 项目介绍（站内说明区）：<https://zhoujinq.github.io/model-cutline/#method>
 - 代码仓库：<https://github.com/zhoujinq/model-cutline>
-- 当前版本：**v2.9.0** ｜ 数据快照：见页头（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
+- 当前版本：**v2.10.0** ｜ 数据快照：**2026-12-08 04:05 UTC**（AA Intelligence Index **v5.0.2**）｜ 每周日 12:00 自动刷新
 - 离线单文件版（可直接下载发给朋友，双击即开）：<https://zhoujinq.github.io/model-cutline/offline/model-cutline-offline.html>
 - 交接与复盘（对话封板、回归检查点、可复用配方）：[docs/交接与复盘.md](docs/交接与复盘.md)
 
 ## 怎么看（单屏选项卡，不整页滚动）
 
-默认落在**成本斩杀线**；顶部选项卡切换其余四图、**榜单**（全量可排序明细）与**口径**（说明区，`#method` 锚点直达）。URL hash 即视图（`#cost / #price / #time / #ttft / #ttfat / #table / #method`），可收藏可分享。
+默认落在**成本斩杀线**；顶部选项卡切换其余五图、**榜单**（全量可排序明细）与**口径**（说明区，`#method` 锚点直达）。URL hash 即视图（`#cost / #fact / #price / #time / #ttft / #ttfat / #table / #method`），可收藏可分享。
+
+- **v2.10.0 事实准确率主图**：Epoch SimpleQA Verified 当前 task version × AA 智能分；同推理档连接，未参评／无同档／旧版本均留审计原因，不补 0。95% 是饱和提示而不是通过线，接近时明示区分度下降。辅助测评按钮主动展开 Vectara HHEM、AA-Omniscience 与独立 `[自测]` 空态，不合成综合幻觉指标。
+- **v2.10.0 桌面单屏**：压缩页头、工具条和选项卡，扩大绘图区；1490×836 与 1440×900 均无整页或图表面板内纵向滚动，x 轴中英文标题完整可见。离线版同时提供带版本号文件与稳定文件名。
 
 - **厂商 logo 方块**代替裸点：绿环＝斩杀线上的配置，淡色小方块＝被支配者；无公开图标的厂商用首字母方块；白形 logo（如 Kimi）自动配深色芯片底。
 - **标签分度**：按分数每 2 分一档只标一个（档内取最高分），带引导线、绝不压点；密集区其余配置看右侧分档清单与悬浮提示。
@@ -24,7 +27,7 @@
 - **v2.6.0 视频/图像类别管道**：品类栏启用「图像生成」「视频生成」，数据为 AA Image/Video Arena 人类盲投 Elo × AA 收录官方 API 单价（图像折每张图、视频按每分钟生成视频），同样人民币默认/可切美元、每榜前 30＋帕累托前沿＋详情弹层（Elo、盲投样本、单价、AA 榜外链）；媒体态不适用思考档/起评线/折算价口径，相应控件自动隐藏，只认厂商/国家/搜索/币种；深链 `#image`/`#video` 直达；默认 LLM 视图与 v2.5.0 逐芯片一致。Agent/具身类别仍留灰位。
 - **v2.4.0 四筛选器**：厂商**品牌下拉**（ChatGPT/Anthropic/DeepSeek/智谱/Kimi/千问/混元/文心…，同厂别名合并）；国家三分类分段开关（中国绿/美国蓝/其他墨）；思考档下拉（max/xhigh/high/medium/low/non-reasoning）；「每模型仅最高档」开关（关闭后全思考档入图，仍每榜前 30）。搜索框保留且认品牌词（搜"智谱"即滤智谱）。**默认全关＝中美一起看、每模型仅最高档，与旧版逐芯片一致**；任一收窄筛选（含搜索）开启时起评线让位筛选范围。
 - **质量闸「AA 智能 ≥ 30」**默认开启（锈红开关），阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；**开启国产/开源筛选时让位筛选范围**（国产全量 19 模型 / 开源前 30），低于阈值的配置以锈红「<N」徽标＋虚线框标出——筛选后仍按前 30 取，池子不足 30 则全显示。
-- **方向角标**：每图在"好"的那个角打锈红斜箭头＋文字——成本/评分图**越左上越好**（更便宜·更聪明/分更高），时间/TTFT/TTFAT 图**越右下越好**（更聪明·更快）；角标参与标签碰撞避让。
+- **方向角标**：每图在"好"的那个角打锈红斜箭头＋文字——成本/评分图**越左上越好**（更便宜·更聪明/分更高），事实准确率图**越右上越好**（更准确·更聪明），时间/TTFT/TTFAT 图**越右下越好**（更聪明·更快）；角标参与标签碰撞避让，主图角标置于绘图区上方，且不拦截芯片点击。
 - **点模型看详情**：点芯片、右侧清单或榜单行弹出详情弹层——AA 官方美元价（缓存命中/输入/输出/缓存写入）、AA 子指数（编程/智能体/工程等）、AIHOT评分与人民币三段价、AA 实测速度，以及厂商官网 / AA 模型页 / AIHOT 详情外链；Esc / 遮罩 / × 关闭。
 - **每周日 12:00 自动更新**：本地定时任务抓最新 AA/AIHOT 信源→闸门校验→重建→推送，快照_stamp 随之更新；闸门不过不推送。
 - **每模型只留最高思考档**（AA 智能最高的一档），**斩杀线只统计每榜前 30 个模型**——图面干净，野鸡与同模型内卷档都不挤占视线。
@@ -35,6 +38,7 @@
 | 图 | 横轴 | 纵轴 | 回答的问题 |
 |---|---|---|---|
 | 成本斩杀线 | 每任务成本（美元，对数） | AA 智能指数 | 同样的钱，谁更聪明 |
+| 事实准确率 × 智能分 | SimpleQA Verified 事实准确率（%） | AA 智能指数 | 同一智能档位下谁的事实答题更准确 |
 | 评分斩杀线 | 折算价（¥/百万 Token，对数） | AIHOT 评分 | 同样的分，谁更便宜 |
 | 时间斩杀线 | AA 智能指数 | 每任务时间（分钟，对数） | 谁既聪明又快 |
 | 首 Token | AA 智能指数 | TTFT（秒，对数） | 聪明的模型里谁响应快 |
@@ -59,7 +63,11 @@
   | 知识问答 | 0 : 3 : 1 | 问答 / 创作 |
 
   公式 `(w缓存×缓存价 + w输入×输入价 + w输出×输出价) ÷ Σw`，价格取 AIHOT 同日人民币价。80:13:7 是本站自定义折中口径，**不是实测账单，也不是 AIHOT 官方比例**；7:2:1 可复现 AIHOT 榜原价（如 DeepSeek V4.1 Flash 1017 ≈ ¥0.61）。
-- **收录粒度**：按配置（推理档 Max/Xhigh/Low 分开比），本快照 158 条有分配置 / 86 个模型；AIHOT 50 个模型。
+- **收录粒度**：按配置（推理档 Max/Xhigh/Low 分开比），本快照 169 条有分配置 / 95 个模型；AIHOT 50 个模型。
+- **事实准确率**：Epoch AI SimpleQA Verified 当前 task version **1.2.0**，`mean_score ×100`，即答对题数占 1,000 道事实题的比例；2026-08-27 起采用反弃答提示，旧 1.0.0 的 12 条记录单独排除，不跨版本混排。AA 与 Epoch 同推理档才连接；AA 未标档时取 Epoch 最高档并明示。本周 101 条当前版本记录中，32 个配置与 AA 同档连接；MiniMax-M4 等未参评项保留原因，不填 0。
+- **Vectara HHEM 辅助测评**：现行 7,700+ 篇语料、HHEM-2.3，源站日期 2026-11-30，共 120 行；同显幻觉率、Answer Rate、事实一致率与平均摘要词数。Answer Rate <90% 是本站提示线，仅警示、不剔除、不改分，本周 6 行。该榜小模型与老模型可能优于旗舰，属正常现象。
+- **AA-Omniscience 辅助测评**：官方全量清单 780 个配置中，当前 v1.1 有分 185 条；只展示 Accuracy 与 Net Score，负 Net Score 表示答错多于答对；不展示其 Hallucination Rate，也不与 Epoch／Vectara 合成指标。
+- **厂商自测**：没有可复核原始发布与统一口径，保持 `[自测]` 空态；response-level 与 claim-level 不混排，不用于跨厂商排名。
 
 ## 复现与测试
 
@@ -67,12 +75,14 @@
 AA_API_KEY=你的AA免费key python src/fetch_v2.py   # 抓 AA API + AA 榜单页 + AIHOT，gzip 落盘 src/data/raw/<快照>/；无环境变量时读 ~/.aa_api_key（永不入库）
 python src/build_data_v2.py                      # 合并 + 闸门校验 -> src/data/latest.json
 python src/build_site_v2.py                      # 模板 + core.js + app.js + 数据 -> index.html
-python src/build_offline.py                      # 字体/logo 内联 -> offline/model-cutline-offline.html（单文件离线版）
+python src/build_offline.py                      # 字体/logo 全内联；输出带版本号与稳定文件名两份离线版
+node src/decode_aa_manifest.mjs <批次HTML> <manifest参数JSON> <输出JSON.gz>  # Omniscience 同批次公开参数解码
+node src/validate_browser.mjs <页面URL> <playwright路径> <Edge路径> <报告JSON>  # 桌面/移动/悬浮/弹层/离线真实浏览器验收
 node --test src/core.test.mjs                    # 斩杀线/折算价/刻度 算法测试
 cd src && python -m unittest test_pipeline_v2    # 解析器/合并/闸门测试
 ```
 
-解析闸门：AA 榜单页 <50 行、AIHOT <40 行、榜单匹配率 <80%、API 有分配置 <100 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。原始响应 gzip 随仓库保存，快照可复现。
+解析闸门：AA 榜单页 <50 行、AIHOT <40 行、榜单匹配率 <80%、API 有分配置 <100 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。`test_pipeline_v2.py` 现有 **31 项测试**，另含 Epoch 当前版本过滤、同推理档连接、显式别名、Vectara 真实列序、Omniscience 多档位及事实性信源 ≥50 行闸门；`core.test.mjs` 现有 **24 项核心测试**。原始响应 gzip 随仓库保存，快照可复现；真实浏览器验收脚本覆盖桌面双视口、移动端、悬浮／点击、辅助表筛选、方法提示与 `file://` 零外部请求。
 
 ## 目录
 
@@ -82,13 +92,16 @@ offline/                离线单文件版（字体与 logo 内联，双击即�
 assets/                 Maple Mono woff2（数字/等宽）+ logos/ 厂商图标（素材来自 AIHOT 公开图标）
 src/core.js             纯算法：帕累托、阶梯路径、折算价、前N、刻度
 src/core.test.mjs       node:test 算法测试
-src/app.js              渲染层：单屏选项卡、五图、分档清单、合并榜单、开关筛选、浮层、详情弹层
+src/app.js              渲染层：单屏选项卡、六图、分档清单、合并榜单、事实辅助测评、开关筛选、浮层、详情弹层
 src/_template_v2.html   页面壳与暖纸视觉
+src/factuality.py       Epoch/Vectara/Omniscience 解析、同档连接、未入图审计
 src/fetch_v2.py         抓取（需 AA_API_KEY 环境变量）
+src/decode_aa_manifest.mjs Omniscience 同批次公开 manifest 解码
 src/build_data_v2.py    解析合并 + 闸门
 src/test_pipeline_v2.py 解析器单元测试
 src/build_site_v2.py    组装单文件（JSON 注入转义 </）
-src/build_offline.py    离线版：把 assets 字体与 logo 内联为 data URI
+src/build_offline.py    离线版：assets 字体与 logo 内联为 data URI，带版本号与稳定文件名双输出
+src/validate_browser.mjs Playwright/Edge 真实页面与离线验收
 src/data/               latest.json + 版本化快照 + raw gzip
 docs/交接与复盘.md       对话封板、回归检查点 R1–R12、可复用配方与死路清单、每周更新 runbook
 src/_template.html 等   v1 遗留脚本，仅参考
@@ -96,6 +109,7 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版本
 
+- **v2.10.0**（2026-12-08）：新增「事实准确率 × AA 智能分」主图（Epoch SimpleQA Verified 当前 1.2.0，32 配置同档连接）、95% 饱和提示与双高帕累托；主动展开 Vectara HHEM 120 行、AA-Omniscience v1.1 185 行与 `[自测]` 空态，Answer Rate <90% 共 6 行仅警示；补齐未参评／旧版本／无同档审计，不补 0、不合成幻觉指标。1490×836 与 1440×900 桌面单屏大图表、移动端横滑；新增带版本号离线版与稳定文件名双输出；31 项管道测试＋24 项核心测试＋真实浏览器验收；全信源刷新至 20261208T040511Z。
 - **v2.9.0**（2026-12-06）：中文指标名下方加一行小灰字英文名（图表标题、坐标轴、榜单表头、详情弹层、悬浮提示），英文名与单位直接取 AA 榜单页官方表头：`AA-Intelligence Index` / `Cost per Task (USD)` / `Time per Task (min)` / `Time to First Token (s)` / `Time to First Answer Token (s)` / `AIHOT Score` / `Blended Price (per 1M tokens)` / `Output Speed (tok/s)`，彻底消除"每任务时间"是秒还是分钟的歧义（AA 官方表头为 **Time per Task Minutes**，站内口径一直是分钟）；开源定源新增用户确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 页暂标 Proprietary）；画布底部留白 48→60 让出两行轴标题，绘图区 492→480，单屏不滚动、标签零重叠；47 项测试。
 - **v2.8.0**（2026-12-06）：恢复 v1 站标（favicon + 页头徽标，v2 重建时遗失为 `data:,`）；新增离线单文件版 `offline/model-cutline-offline.html`（字体与厂商 logo 内联，可直接分享）并纳入周更重建；开源定源解析修正（AA 面包屑标签插入 + 裸字面串误判闭源为开源，冲突 89→1，新增冲突率>30% 阻断闸门）；模型页只存定源证据片段（24.6MB→0.09MB/周）；本周快照刷新（MiniMax-M4 等新入榜，AA 页自动定源）；46 项测试。
 - **v2.7.1**（2026-12-05）：开源定源纳入周更自动回归（全量 AA 模型页开源权重标记自抓，override＞AA页＞AIHOT＞家族；定源审计入快照与周更报告）；41 项测试；回归点 R19。
@@ -116,4 +130,4 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版权与声明
 
-数据版权归 Artificial Analysis 与 AIHOT 所有；本站只做可视化与口径折算，不构成选型建议。折算价为假设用量下的估算，不是实测账单。
+数据版权归 Artificial Analysis、AIHOT、Epoch AI 与 Vectara 各信源方所有；本站只做可视化与口径折算，不构成选型建议。折算价为假设用量下的估算，不是实测账单。

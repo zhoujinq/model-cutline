@@ -1,6 +1,8 @@
 """解析器单元测试：合成 fixture，不联网。运行：python -m unittest test_pipeline_v2 -v"""
 import unittest
+import json
 import build_data_v2 as b
+import factuality as f
 
 BOARD = """
 <table>
@@ -325,6 +327,119 @@ class TestParsers(unittest.TestCase):
         self.assertEqual(b.parse_model_open(b.model_evidence(closed).decode('utf-8')), 0)
         self.assertEqual(b.model_evidence(b'<html>nothing here</html>').decode('utf-8').strip(),
                          '<!-- model-open-evidence v2.8.0 -->')
+
+
+class TestFactualityV2100(unittest.TestCase):
+    EPOCH = """task,task version,model,Model,mean_score,started_at
+SimpleQA Verified,1.2.0,deepseek-v4-pro-0813_max,DeepSeek V4 Pro 0813,0.5290581162324649,2026-08-27T19:30:20.000Z
+SimpleQA Verified,1.2.0,claude-haiku-4-5-20251001_32K,Claude Haiku 4.5,0.126,2026-08-27T19:27:58.000Z
+SimpleQA Verified,1.0.0,deepseek-v4-pro-0813_max,DeepSeek V4 Pro 0813,0.91,2026-01-01T00:00:00.000Z
+SimpleQA,1.2.0,deepseek-v4-pro-0813_max,DeepSeek V4 Pro 0813,0.99,2026-08-27T19:30:20.000Z
+"""
+
+    def test_epoch_only_current_simpleqa_verified_version(self):
+        rows = f.parse_epoch_simpleqa(self.EPOCH)
+        self.assertEqual(len(rows), 3)  # SimpleQA 非 Verified 不进入
+        current, excluded = f.select_current_epoch(rows)
+        self.assertEqual(current[0]['task_version'], '1.2.0')
+        self.assertEqual(len(current), 2)
+        self.assertEqual(len(excluded), 1)
+        self.assertEqual(excluded[0]['task_version'], '1.0.0')
+        self.assertNotEqual(current[0]['accuracy'], 91.0)
+
+    def test_epoch_effort_suffix_and_non_reasoning(self):
+        self.assertEqual(f.epoch_effort('deepseek-v4-pro-0813_max'), 'max')
+        self.assertEqual(f.epoch_effort('gemini-4-carbon_high'), 'high')
+        self.assertEqual(f.epoch_effort('gpt-6.1-sol_non-reasoning'), 'non-reasoning')
+        self.assertEqual(f.epoch_effort('claude-haiku-4-5-20251001_32K'), '')
+
+    def test_join_same_effort_alias_and_no_zero_fill(self):
+        epoch, _ = f.select_current_epoch(f.parse_epoch_simpleqa(self.EPOCH))
+        aa = [
+            {'_id': 'a0', 'n': 'DeepSeek V4 Pro 0813', 'e': 'max', 'c': 'DeepSeek', 'i': 77},
+            {'_id': 'a1', 'n': 'Claude 4.5 Haiku', 'e': '', 'c': 'Anthropic', 'i': 40},
+            {'_id': 'a2', 'n': 'Claude 4.5 Haiku', 'e': 'high', 'c': 'Anthropic', 'i': 41},
+            {'_id': 'a3', 'n': 'MiniMax-M4', 'e': '', 'c': 'MiniMax', 'i': 47},
+        ]
+        joined, audit = f.join_factuality(aa, epoch)
+        self.assertEqual([x['_id'] for x in joined], ['fa0', 'fa1'])
+        self.assertAlmostEqual(joined[0]['accuracy'], 52.90581162324649)
+        self.assertEqual(joined[0]['join_rule'], 'same-effort')
+        self.assertEqual(joined[1]['join_rule'], 'epoch-highest-unmarked')
+        self.assertEqual(joined[1]['epoch_model'], 'Claude Haiku 4.5')
+        reasons = {x['aa_id']: x['reason'] for x in audit if x.get('aa_id')}
+        self.assertIn('未参评', reasons['a3'])
+        self.assertIn('无同档', reasons['a2'])
+        self.assertFalse(any(x.get('accuracy') == 0 for x in joined))
+
+    def test_join_duplicate_effort_uses_latest_and_aa_gap_is_audited(self):
+        rows = [
+            {'task': 'SimpleQA Verified', 'task_version': '1.2.0', 'model': 'x_high', 'Model': 'X',
+             'accuracy': 20.0, 'started_at': '2026-01-01'},
+            {'task': 'SimpleQA Verified', 'task_version': '1.2.0', 'model': 'x_high', 'Model': 'X',
+             'accuracy': 22.0, 'started_at': '2026-02-01'},
+            {'task': 'SimpleQA Verified', 'task_version': '1.2.0', 'model': 'y_max', 'Model': 'Y',
+             'accuracy': 50.0, 'started_at': '2026-02-01'},
+        ]
+        joined, audit = f.join_factuality([{'_id': 'a0', 'n': 'X', 'e': 'high', 'c': 'C', 'i': 40}], rows)
+        self.assertEqual(joined[0]['accuracy'], 22.0)
+        self.assertTrue(any(x.get('epoch_model') == 'Y' and 'AA' in x['reason'] for x in audit))
+
+    def test_vectara_current_table_answer_rate_and_old_corpus_rejected(self):
+        md = """before
+<!-- LEADERBOARD_START -->
+Last updated on November 30th, 2026
+|Model|Hallucination Rate|Factual Consistency Rate|Answer Rate|Average Summary Length (Words)|
+|---|---|---|---|---|
+|z-model|6.4%|93.6%|99.9%|120.5|
+|a-model|0.8%|99.2%|89.9%|80.2|
+|b-model|1.0%|99.0%|90.0%|95.0%|
+<!-- LEADERBOARD_END -->
+HHEM-2.3 is used to evaluate over 7700 articles.
+|old-model|99%|100%|1%|0%|
+"""
+        parsed = f.parse_vectara_hhem(md)
+        self.assertEqual(parsed['updated'], '2026-11-30')
+        self.assertEqual(len(parsed['rows']), 3)
+        self.assertEqual(parsed['rows'][0]['n'], 'z-model')
+        self.assertEqual(parsed['rows'][0]['answer'], 99.9)
+        self.assertEqual(parsed['rows'][0]['consistency'], 93.6)
+        self.assertEqual(parsed['rows'][0]['avg_words'], 120.5)
+        self.assertNotIn('correction', parsed['rows'][0])
+        self.assertTrue(parsed['rows'][1]['low_answer'])
+        self.assertFalse(parsed['rows'][2]['low_answer'])
+        self.assertEqual(f.LOW_ANSWER_RATE, 90.0)
+        self.assertNotIn('old-model', {x['n'] for x in parsed['rows']})
+        with self.assertRaises(ValueError):
+            f.parse_vectara_hhem('<!-- LEADERBOARD_START --><!-- LEADERBOARD_END --> old 1,000 documents')
+
+    def test_omniscience_current_metrics_only(self):
+        html = (r'{\"release\":{\"slug\":\"deepseek-v4-pro\",\"name\":\"DeepSeek V4 Pro\"},'
+                r'\"creator\":{\"name\":\"DeepSeek\"},'
+                r'\"omniscience\":-2.7,\"omniscienceBreakdown\":{\"accuracy\":0.46,'
+                r'\"hallucinationRate\":0.45},\"omniscienceV1\":{\"netScore\":8}}')
+        rows = f.parse_omniscience(html)
+        self.assertEqual(rows, [{'n': 'DeepSeek V4 Pro', 'maker': 'DeepSeek',
+                                 'accuracy': 46.0, 'net': -2.7}])
+        self.assertNotIn('hallucination', rows[0])
+        self.assertNotIn('hallucinationRate', rows[0])
+    def test_omniscience_full_manifest_keeps_effort_configurations(self):
+        manifest = {'models': [
+            {'name': 'DeepSeek V4 Pro 0813 (Max)', 'creator': {'name': 'DeepSeek'},
+             'effort': {'slug': 'max'}, 'omniscience': -6.4,
+             'omniscienceBreakdown': {'accuracy': 0.452, 'hallucinationRate': 0.6}},
+            {'name': 'DeepSeek V4 Pro 0813 (High)', 'creator': {'name': 'DeepSeek'},
+             'effort': {'slug': 'high'}, 'omniscience': -6.5,
+             'omniscienceBreakdown': {'accuracy': 0.451}},
+            {'name': 'No current score', 'omniscience': None,
+             'omniscienceBreakdown': {'accuracy': 0.9}},
+        ]}
+        rows = f.parse_omniscience(json.dumps(manifest))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]['effort'], 'max')
+        self.assertEqual(rows[1]['effort'], 'high')
+        self.assertAlmostEqual(rows[0]['accuracy'], 45.2)
+        self.assertTrue(all('hallucinationRate' not in row for row in rows))
 
 
 if __name__ == '__main__':
