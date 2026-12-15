@@ -1,4 +1,4 @@
-/* 模型斩杀线 v2.11.1 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2.12.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
 const FACT_META = META.factuality || {};
@@ -489,12 +489,14 @@ function openAux() {
     `<div class="aux-table-wrap"><table class="aux-table"><thead><tr><th>模型</th><th>幻觉率</th><th>Answer Rate</th><th>事实一致率</th><th>平均摘要词数</th></tr></thead><tbody id="hhem-body">${hhemRows(hhem)}</tbody></table></div>`;
   else h += `<div class="aux-empty">未收录或抓取失败；不使用旧表补位。</div>`;
   h += `</section>`;
-  h += `<section class="aux-sec" id="aux-omni"><h3>AA-Omniscience ${esc(omniMeta.version || 'v1.1')}</h3>` +
+  h += `<section class="aux-sec" id="aux-omni"><h3>AA-Omniscience${omni.length ? ' ' + esc(omniMeta.version || 'v1.1') : ''}</h3>` +
     `<p>Accuracy = 100 × 答对数 ÷ N；Net Score = 100 × (答对数 − 答错数) ÷ N。N 为当次评测题数；公开 300 题＋私密 2,700 题，重复评测后取均值。 <a href="${esc(omniMeta.url || '')}" target="_blank" rel="noopener">AA 官方页</a></p>` +
     `<p>只展示 Accuracy 与 Net Score；Net Score 为负表示答错多于答对。按模型名排序，不与 Epoch / Vectara 合成或换算。</p>`;
   if (omni.length) h += `<div class="aux-table-wrap"><table class="aux-table"><thead><tr><th>模型</th><th>Accuracy</th><th>Net Score</th></tr></thead><tbody>` +
     omni.map(x => `<tr><td>${esc(x.n)}</td><td>${pct(x.accuracy)}</td><td>${num(x.net) ? fmt.score(x.net) : '—'}</td></tr>`).join('') + `</tbody></table></div>`;
-  else h += `<div class="aux-empty">未收录或抓取失败；不展示其他版本或其他指标代替。</div>`;
+  else h += `<div class="aux-empty">${omniMeta.status
+    ? esc(omniMeta.status) + '：' + esc(omniMeta.error || '') + '不使用旧表补位，不展示其他版本或其他指标代替。'
+    : '未收录或抓取失败；不展示其他版本或其他指标代替。'}</div>`;
   h += `</section><section class="aux-sec" id="aux-self"><h3>[自测] 厂商自测事实错误率</h3>` +
     `<div class="aux-empty">未收录：尚无可复核的原始发布与统一口径。response-level 与 claim-level 不混排，不与第三方同榜，不用于跨厂商排名。</div></section>`;
   h += `<p class="m-foot">快照 ${esc(META.stamp)} · Esc 或点遮罩关闭</p>`;

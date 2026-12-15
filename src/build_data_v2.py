@@ -1,5 +1,6 @@
 """模型斩杀线 v2 合并脚本：raw 快照 -> src/data/snapshot_<stamp>.json + latest.json。
-只读已抓好的 raw，不联网。解析闸门：任何一路解析过少立即报错退出，绝不静默空榜。
+只读已抓好的 raw，不联网。解析闸门：任何一路解析过少立即报错退出，绝不静默空榜
+（v2.12.0 起 AA-Omniscience 例外：上游改版导致解析不足 50 行时记 meta、面板显示空态，不阻断整站周更）。
 用法：python build_data_v2.py [raw目录名]，默认取最新。
 """
 import re, html, json, os, sys, gzip, glob
@@ -393,6 +394,26 @@ def parse_media(s):
     return out
 
 
+# v2.12.0：AA-Omniscience 从硬闸门降级为「缺失即记 meta」。上游 2026-12-13 起页面不再提供
+# 官方全量 manifest（页面内 manifest 标记 0 次），内嵌只剩首页当前条且字段改版
+# （omniscienceBreakdown 消失，改扁平 accuracy/netScore），解析必然不足 50 行。
+# 此时清空 rows 并记状态，绝不拿首页当前条当完整榜单，也不让一项辅助榜阻断整站周更。
+OMNI_UNAVAILABLE = '上游改版·暂不可用'
+OMNI_UNAVAILABLE_REASON = ('官方全量清单下线，页面仅剩首页当前条且字段改版；'
+                           '本周不取其当完整榜单。')
+
+
+def resolve_omniscience(fact_raw):
+    """返回 (rows, status, error)。解析不足 50 行视为上游改版：清空 rows 并记状态。"""
+    text = fact_raw.get('aa_omniscience')
+    if not text:
+        return [], None, None
+    rows = f.parse_omniscience(text)
+    if len(rows) < 50:
+        return [], OMNI_UNAVAILABLE, OMNI_UNAVAILABLE_REASON
+    return rows, None, None
+
+
 def main():
     rawroot = os.path.join(HERE, 'data', 'raw')
     dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
@@ -460,10 +481,9 @@ def main():
         parsed_hhem = f.parse_vectara_hhem(fact_raw['vectara'])
         vectara = parsed_hhem.pop('rows')
         vectara_info = parsed_hhem
-    if fact_raw.get('aa_omniscience'):
-        omniscience = f.parse_omniscience(fact_raw['aa_omniscience'])
-        if len(omniscience) < 50:
-            print('ERR: AA-Omniscience parsed %d rows (<50)' % len(omniscience)); sys.exit(1)
+    omniscience, omni_status, omni_error = resolve_omniscience(fact_raw)
+    if omni_status:
+        print('WARN: AA-Omniscience 解析不足 50 行 -> %s；不阻断发版，面板显示空态' % omni_status)
     fact_meta = {
         'epoch': {
             'url': 'https://epoch.ai/data/benchmarks.csv',
@@ -480,7 +500,8 @@ def main():
         'vectara': {'url': 'https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md',
                     'count': len(vectara), **vectara_info},
         'omniscience': {'url': 'https://artificialanalysis.ai/evaluations/omniscience',
-                        'version': 'v1.1', 'count': len(omniscience)},
+                        'version': None if omni_status else 'v1.1', 'count': len(omniscience),
+                        **({'status': omni_status, 'error': omni_error} if omni_status else {})},
         'self_test': {'status': '未收录', 'label': '[自测]',
                       'note': '没有可复核原始发布与统一口径；不与第三方混排，不用于跨厂商排名。'},
         'low_answer_threshold': f.LOW_ANSWER_RATE,
@@ -513,7 +534,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.11.1',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.12.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
@@ -543,8 +564,9 @@ def main():
     print('fallback i/ct:', fallback['i'], fallback['ct'], '| missed:', missed[:8])
     print('aihot open/cn:', sum(d['o'] for d in aihot), sum(d['cn'] for d in aihot))
     print('open_src:', open_src, '| conflicts:', len(open_conflicts), '| unresolved:', len(open_unresolved))
-    print('facts %d configs / %d models | vectara %d | omniscience %d | exclusions %d' %
+    print('facts %d configs / %d models | vectara %d | omniscience %d%s | exclusions %d' %
           (len(facts), len({d['n'] for d in facts}), len(vectara), len(omniscience),
+           ' (%s)' % omni_status if omni_status else '',
            len(fact_audit) + len(epoch_excluded)))
     print('DEST:', dest)
 

@@ -441,6 +441,25 @@ HHEM-2.3 is used to evaluate over 7700 articles.
         self.assertAlmostEqual(rows[0]['accuracy'], 45.2)
         self.assertTrue(all('hallucinationRate' not in row for row in rows))
 
+    def test_omniscience_upstream_change_degrades_instead_of_blocking(self):
+        # v2.12.0：上游改版（页面无全量 manifest、字段改扁平）解析不足 50 行 → 记状态、不阻断发版
+        html = (r'{\"release\":{\"slug\":\"x\",\"name\":\"X\"},\"creator\":{\"name\":\"Y\"},'
+                r'\"accuracy\":0.46,\"hallucinationRate\":0.45,\"attemptRate\":0.9,\"score\":1}')
+        rows, status, error = b.resolve_omniscience({'aa_omniscience': html})
+        self.assertEqual(rows, [])
+        self.assertEqual(status, b.OMNI_UNAVAILABLE)
+        self.assertIn('全量清单', error)
+        # 正常全量清单（>=50 行）保持原样：不记状态、不清空
+        manifest = {'models': [{'name': 'M%d' % i, 'creator': {'name': 'C'},
+                                'omniscience': -1.0,
+                                'omniscienceBreakdown': {'accuracy': 0.5}} for i in range(60)]}
+        rows, status, error = b.resolve_omniscience({'aa_omniscience': json.dumps(manifest)})
+        self.assertEqual(len(rows), 60)
+        self.assertIsNone(status)
+        self.assertIsNone(error)
+        # 本周没抓到原始文件：空态、无状态（前端走「未收录或抓取失败」）
+        self.assertEqual(b.resolve_omniscience({}), ([], None, None))
+
 
 if __name__ == '__main__':
     unittest.main()
