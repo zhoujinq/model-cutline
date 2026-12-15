@@ -15,7 +15,9 @@ m = data['meta']
 s = m['stamp']
 snap = '%s-%s-%s %s:%s UTC' % (s[0:4], s[4:6], s[6:8], s[9:11], s[11:13])
 day = '%s-%s-%s' % (s[0:4], s[4:6], s[6:8])
+# 网页标题按「版本号-快照日期」命名（v2.12.0 起），随每周快照自动更新，不手写。
 out = (tpl.replace('__DATA_JSON__', blob).replace('__CORE__', core).replace('__APP__', app)
+       .replace('__VER__', m['version']).replace('__STAMPDATE__', s[0:8])
        .replace('__AAV__', 'v' + m['sources']['aa_board'].get('index_version', '5.0.2'))
        .replace('__AIHOT_DATE__', day).replace('__SNAP__', snap)
        .replace('__NCFG__', str(m['counts']['aa_universe']))
