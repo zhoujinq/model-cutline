@@ -73,6 +73,7 @@ try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
   check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.12.0" && window.__DATA__.meta.stamp === "20261213T040354Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.12.0-20261213", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("事实准确率位于时间之后并排第四", JSON.stringify(tabOrder) === JSON.stringify(["cost", "price", "time", "fact", "ttft", "ttfat", "table", "method"]), tabOrder);
   check("主图名称不包装成幻觉排名", await page.locator('[data-view="fact"]').innerText() === "事实准确率 × 每任务成本");
