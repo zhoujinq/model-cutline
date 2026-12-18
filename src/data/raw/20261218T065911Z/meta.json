@@ -1,0 +1,62 @@
+{
+ "fetched_at": "20261218T065911Z",
+ "sources": {
+  "aa_api": {
+   "url": "https://artificialanalysis.ai/api/v2/language/models/free",
+   "configs": 804
+  },
+  "aa_board": {
+   "url": "https://artificialanalysis.ai/leaderboards/models",
+   "index_version": "5.0.2"
+  },
+  "aihot": {
+   "url": "https://aihot.news/leaderboard",
+   "bytes": 301997
+  },
+  "aihot_cats": {
+   "coding": {
+    "url": "https://aihot.news/leaderboard/category/coding",
+    "bytes": 289627
+   },
+   "reasoning": {
+    "url": "https://aihot.news/leaderboard/category/reasoning",
+    "bytes": 291818
+   },
+   "professional": {
+    "url": "https://aihot.news/leaderboard/category/professional",
+    "bytes": 292966
+   },
+   "knowledge": {
+    "url": "https://aihot.news/leaderboard/category/knowledge",
+    "bytes": 290977
+   }
+  },
+  "aa_media": {
+   "image": {
+    "url": "https://artificialanalysis.ai/image/leaderboard/text-to-image",
+    "bytes": 2110127
+   },
+   "video": {
+    "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+    "bytes": 1995357
+   }
+  },
+  "epoch": {
+   "url": "https://epoch.ai/data/benchmarks.csv",
+   "bytes": 4444093
+  },
+  "vectara": {
+   "url": "https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md",
+   "bytes": 24672
+  },
+  "aa_omniscience": {
+   "url": "https://artificialanalysis.ai/evaluations/omniscience",
+   "error": "Omniscience 页面缺少全量 manifest，停止发版而不是只取前 30 条"
+  },
+  "aa_models": {
+   "url_pattern": "https://artificialanalysis.ai/models/<slug>",
+   "ok": 191,
+   "missing": []
+  }
+ }
+}
