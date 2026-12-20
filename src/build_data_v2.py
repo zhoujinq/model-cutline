@@ -443,10 +443,10 @@ def main():
             print('ERR: AA %s arena parsed %d rows, upstream layout changed?' % (k, len(rows))); sys.exit(1)
         media[k] = rows
     # 闸门：上游改版时立刻失败，而不是静默空榜。
-    # 榜单页服务端只渲染默认公开集（2026-11-28 为 55 条，覆盖 65→2 全智能档），
-    # 全量 158 条有分配置走免费 API；每任务时间仅公开集有值。
-    if len(board) < 50:
-        print('ERR: AA board parsed %d rows (<50), upstream layout changed?' % len(board)); sys.exit(1)
+    # 榜单页服务端只渲染默认公开集（2026-11-28 为 55 条；2026-12-21 AA 升级 Intelligence Index v5.1 后公开集为 39 条，
+    # 免费 API 有分 96 配置／43 模型）；每任务时间仅公开集有值。基线随 v5.1 公开集调整，仍拦截明显塌缩/改版。
+    if len(board) < 30:
+        print('ERR: AA board parsed %d rows (<30), upstream layout changed?' % len(board)); sys.exit(1)
     if len(aihot) < 40:
         print('ERR: AIHOT parsed %d rows (<40), upstream layout changed?' % len(aihot)); sys.exit(1)
     open_map = {open_key(d['n']): d['o'] for d in aihot}
@@ -456,8 +456,8 @@ def main():
     matched = len(board) - len(missed)
     if matched < 0.8 * len(board):
         print('ERR: matched %d/%d AA board configs (<80%%)' % (matched, len(board))); sys.exit(1)
-    if len(aa) < 100:
-        print('ERR: API universe %d configs with index (<100)' % len(aa)); sys.exit(1)
+    if len(aa) < 80:
+        print('ERR: API universe %d configs with index (<80)' % len(aa)); sys.exit(1)
 
     for k, d in enumerate(aa):
         d['_id'] = 'a%d' % k
@@ -534,7 +534,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.13.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.14.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
