@@ -1,6 +1,14 @@
 """解析器单元测试：合成 fixture，不联网。运行：python -m unittest test_pipeline_v2 -v"""
 import unittest
 import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import warnings
 import build_data_v2 as b
 import factuality as f
 
@@ -459,6 +467,99 @@ HHEM-2.3 is used to evaluate over 7700 articles.
         self.assertIsNone(error)
         # 本周没抓到原始文件：空态、无状态（前端走「未收录或抓取失败」）
         self.assertEqual(b.resolve_omniscience({}), ([], None, None))
+
+
+
+class TestShippedSnapshot(unittest.TestCase):
+    """入库产物自检：latest.json、版本化快照、index.html、离线版必须互相一致，数据引用不能断。"""
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    HERE = os.path.dirname(os.path.abspath(__file__))
+
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(cls.HERE, 'data', 'latest.json'), encoding='utf-8') as f:
+            cls.d = json.load(f)
+        with open(os.path.join(cls.ROOT, 'index.html'), encoding='utf-8') as f:
+            cls.html = f.read()
+
+    def test_latest_equals_versioned_snapshot(self):
+        stamp = self.d['meta']['stamp']
+        with open(os.path.join(self.HERE, 'data', 'snapshot_%s.json' % stamp), encoding='utf-8') as f:
+            self.assertEqual(json.load(f), self.d, 'latest.json 与 snapshot_%s.json 不一致' % stamp)
+
+    def test_counts_match_arrays_and_ids_unique(self):
+        c = self.d['meta']['counts']
+        self.assertEqual(c['aa_universe'], len(self.d['aa']))
+        self.assertEqual(c['aa_unique_models'], len({r['n'] for r in self.d['aa']}))
+        self.assertEqual(c['aihot'], len(self.d['aihot']))
+        self.assertEqual(c['facts'], len(self.d['facts']))
+        self.assertEqual(c['vectara'], len(self.d['vectara']))
+        self.assertEqual(c['omniscience'], len(self.d['omniscience']))
+        for k in ('image', 'video'):
+            self.assertEqual(c['aa_media'][k], len(self.d[k]), k)
+        for k in ('aa', 'aihot', 'facts', 'image', 'video'):
+            ids = [r['_id'] for r in self.d[k]]
+            self.assertEqual(len(ids), len(set(ids)), '%s 有重复 _id' % k)
+
+    def _walk(self, v, path=''):
+        if isinstance(v, float):
+            self.assertTrue(math.isfinite(v), '非有限数值：' + path)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                self._walk(x, path + '/' + str(k))
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                self._walk(x, path + '[%d]' % i)
+
+    def test_no_nan_or_infinity_and_scores_in_range(self):
+        self._walk(self.d)
+        for r in self.d['facts']:
+            self.assertTrue(0 <= r['accuracy'] <= 100, r['n'])
+        for r in self.d['aa']:
+            if r['i'] is not None:
+                self.assertTrue(0 <= r['i'] <= 100, r['n'])
+
+    def test_logo_references_exist(self):
+        missing = sorted({r[f] for k in ('aa', 'aihot', 'image', 'video') for r in self.d[k]
+                          for f in ('logo',) if r.get(f) and not os.path.exists(os.path.join(self.ROOT, r[f]))})
+        self.assertEqual(missing, [], '数据引用了不存在的 logo')
+
+    def test_index_embeds_latest_data_and_version(self):
+        marker = 'window.__DATA__ = '
+        k = self.html.find(marker)
+        self.assertGreaterEqual(k, 0, 'index.html 里找不到内嵌数据 window.__DATA__')
+        embedded, _ = json.JSONDecoder().raw_decode(self.html[k + len(marker):])
+        self.assertEqual(embedded, self.d, 'index.html 内嵌数据与 latest.json 不一致，需要重跑 build_site_v2.py')
+        self.assertIn('<span class="ver num">%s</span>' % self.d['meta']['version'], self.html)
+
+    def test_offline_build_is_index_with_assets_inlined(self):
+        offline = os.path.join(self.ROOT, 'offline', 'model-cutline-offline.html')
+        versioned = os.path.join(self.ROOT, 'offline', 'model-cutline-%s-offline.html' % self.d['meta']['version'])
+        with open(offline, encoding='utf-8') as f:
+            a = f.read()
+        with open(versioned, encoding='utf-8') as f:
+            self.assertEqual(f.read(), a, '离线版稳定文件名与版本文件名内容不一致')
+        self.assertEqual(re.findall(r'assets/[A-Za-z0-9_\-./]+', a), [], '离线版仍引用本地 assets')
+
+
+class TestBuildReproducibleAndNoLeaks(unittest.TestCase):
+    """在临时副本里从 raw 快照重建数据与页面，产物必须与入库文件逐字节一致；构建过程不得泄漏文件句柄。"""
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_rebuild_matches_committed_outputs_without_resource_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = os.path.join(tmp, 'repo')
+            shutil.copytree(self.ROOT, work, ignore=shutil.ignore_patterns('.git', '__pycache__'))
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+            for script in ('build_data_v2.py', 'build_site_v2.py', 'build_offline.py'):
+                p = subprocess.run([sys.executable, '-W', 'always::ResourceWarning', script],
+                                   cwd=os.path.join(work, 'src'), env=env, capture_output=True, text=True, timeout=300)
+                self.assertEqual(p.returncode, 0, script + ' 失败：' + p.stderr[-800:])
+                self.assertNotIn('ResourceWarning', p.stderr, script + ' 有未关闭的文件：\n' + p.stderr[-800:])
+            for rel in ('src/data/latest.json', 'index.html', 'offline/model-cutline-offline.html'):
+                with open(os.path.join(work, rel), 'rb') as f1, open(os.path.join(self.ROOT, rel), 'rb') as f2:
+                    self.assertEqual(f1.read(), f2.read(), rel + ' 重建结果与入库文件不一致')
+
 
 
 if __name__ == '__main__':

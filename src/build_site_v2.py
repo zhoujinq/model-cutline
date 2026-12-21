@@ -5,10 +5,14 @@ import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-tpl = open(os.path.join(HERE, '_template_v2.html'), encoding='utf-8').read()
-core = open(os.path.join(HERE, 'core.js'), encoding='utf-8').read()
-app = open(os.path.join(HERE, 'app.js'), encoding='utf-8').read()
-data = json.load(open(os.path.join(HERE, 'data', 'latest.json'), encoding='utf-8'))
+with open(os.path.join(HERE, '_template_v2.html'), encoding='utf-8') as f:
+    tpl = f.read()
+with open(os.path.join(HERE, 'core.js'), encoding='utf-8') as f:
+    core = f.read()
+with open(os.path.join(HERE, 'app.js'), encoding='utf-8') as f:
+    app = f.read()
+with open(os.path.join(HERE, 'data', 'latest.json'), encoding='utf-8') as f:
+    data = json.load(f)
 blob = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 
 m = data['meta']
@@ -26,5 +30,6 @@ out = (tpl.replace('__DATA_JSON__', blob).replace('__CORE__', core).replace('__A
        .replace('__NBOARD__', str(m['counts']['aa_board']))
        .replace('__NAIHOT__', str(m['counts']['aihot'])))
 dest = os.path.join(ROOT, 'index.html')
-open(dest, 'w', encoding='utf-8').write(out)
+with open(dest, 'w', encoding='utf-8') as f:
+    f.write(out)
 print('index.html %d bytes <- snapshot %s' % (len(out.encode('utf-8')), data['meta']['stamp']))

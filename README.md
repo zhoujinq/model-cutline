@@ -83,7 +83,7 @@ node --test src/core.test.mjs                    # 斩杀线/折算价/刻度 �
 cd src && python -m unittest test_pipeline_v2    # 解析器/合并/闸门测试
 ```
 
-解析闸门：AA 榜单页 <30 行、API 有分配置 <80（v2.14.0 起按 AA Intelligence Index v5.1 公开集 39 行／96 配置基线校准）、AIHOT <40 行、榜单匹配率 <80% 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。`test_pipeline_v2.py` 现有 **32 项测试**，另含 Epoch 当前版本过滤、同推理档连接、显式别名、Vectara 真实列序、Omniscience 多档位解析与上游改版降级；`core.test.mjs` 现有 **27 项核心测试**。原始响应 gzip 随仓库保存，快照可复现；真实浏览器验收脚本覆盖桌面双视口、移动端、悬浮／点击、辅助表筛选、方法提示与 `file://` 零外部请求。
+解析闸门：AA 榜单页 <30 行、API 有分配置 <80（v2.14.0 起按 AA Intelligence Index v5.1 公开集 39 行／96 配置基线校准）、AIHOT <40 行、榜单匹配率 <80% 任一触发即报错退出，**不静默空榜**（v1 事故复盘）。`test_pipeline_v2.py` 现有 **39 项测试**（其中 7 项检查入库产物：latest.json 与版本化快照一致、计数与数组对得上、无 NaN、logo 引用存在、index.html 内嵌数据与版本号同步、离线版资源已内联，以及在临时副本里从 raw 重建后与入库文件逐字节一致且无 ResourceWarning），另含 Epoch 当前版本过滤、同推理档连接、显式别名、Vectara 真实列序、Omniscience 多档位解析与上游改版降级；`core.test.mjs` 现有 **27 项核心测试**。原始响应 gzip 随仓库保存，快照可复现；真实浏览器验收脚本覆盖桌面双视口、移动端、悬浮／点击、辅助表筛选、方法提示与 `file://` 零外部请求。
 
 ## 目录
 
