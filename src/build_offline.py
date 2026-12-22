@@ -33,7 +33,8 @@ def main():
     if not os.path.exists(SRC):
         print('ERR: index.html 不存在，先跑 src/build_site_v2.py')
         sys.exit(1)
-    html = open(SRC, encoding='utf-8').read()
+    with open(SRC, encoding='utf-8') as f:
+        html = f.read()
 
     refs = sorted(set(re.findall(r'assets/[A-Za-z0-9_\-./]+', html)))
     inlined, missing = 0, []

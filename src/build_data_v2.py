@@ -93,7 +93,8 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DARK_LOGOS = set()
 for _f in os.listdir(os.path.join(_ROOT, 'assets', 'logos')):
     if _f.endswith('.svg'):
-        _t = open(os.path.join(_ROOT, 'assets', 'logos', _f), encoding='utf-8').read().lower()
+        with open(os.path.join(_ROOT, 'assets', 'logos', _f), encoding='utf-8') as _lf:
+            _t = _lf.read().lower()
         if 'fill="#fff"' in _t or 'fill="#ffffff"' in _t or 'fill="white"' in _t:
             DARK_LOGOS.add('assets/logos/' + _f)
 
@@ -310,7 +311,8 @@ def load_raw(rawdir):
         if os.path.exists(p):
             with gzip.open(p, 'rt', encoding='utf-8') as f:
                 cats[key] = f.read()
-    meta = json.load(open(os.path.join(rawdir, 'meta.json'), encoding='utf-8'))
+    with open(os.path.join(rawdir, 'meta.json'), encoding='utf-8') as _mf:
+        meta = json.load(_mf)
     media = {}
     for key in ('image', 'video'):
         p = os.path.join(rawdir, 'aa_%s_board.html.gz' % key)
@@ -553,8 +555,9 @@ def main():
             'vectara': vectara, 'omniscience': omniscience,
             'image': media.get('image', []), 'video': media.get('video', [])}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
-    json.dump(snap, open(dest, 'w', encoding='utf-8'), ensure_ascii=False)
-    json.dump(snap, open(os.path.join(HERE, 'data', 'latest.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    for _out in (dest, os.path.join(HERE, 'data', 'latest.json')):
+        with open(_out, 'w', encoding='utf-8') as _of:
+            json.dump(snap, _of, ensure_ascii=False)
 
     nn = lambda k: sum(1 for d in aa if d.get(k) is None)
     print('== snapshot', stamp)
