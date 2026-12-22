@@ -165,7 +165,7 @@ test('v2.12.0 选项卡顺序：事实准确率位于每任务时间之后、排
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(views, ['cost', 'price', 'time', 'fact', 'ttft', 'ttfat', 'table', 'method']);
-  assert.match(html, /<span class="ver num">v2\.15\.0<\/span>/);
+  assert.match(html, /<span class="ver num">v2\.16\.0<\/span>/);
 });
 
 test('v2.12.0 Omniscience 上游改版：面板显示状态空态，且不谎报版本号', () => {

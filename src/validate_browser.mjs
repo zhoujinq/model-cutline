@@ -1,4 +1,4 @@
-// v2.15.0 真实数据浏览器验收。
+// v2.16.0 真实数据浏览器验收。
 // 运行：node src/validate_browser.mjs --url http://127.0.0.1:8765/ --offline offline/model-cutline-offline.html
 // 本地未安装 playwright 时，可用 PLAYWRIGHT_PATH 指向其包目录，EDGE_PATH 指向本机 Edge/Chrome。
 import { createRequire } from "node:module";
@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.15.0", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.16.0", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -62,8 +62,8 @@ async function geometry(page, label) {
   check(`${label} 文档无纵向滚动`, m.document[1] <= m.viewport[1] + 1, m.document);
   check(`${label} 图表面板无内部滚动`, m.sheet.scrollHeight <= m.sheet.clientHeight + 1, m.sheet);
   check(`${label} 成本轴中英文标题完整在视口内`, m.axes.some(x => x.text.includes("Cost per Task") && x.bottom <= m.viewport[1] + 1), m.axes);
-  check(`${label} 默认筛选后18个事实点`, m.chips === 18, m.chips);
-  check(`${label} 成本准确率为9个前沿配置`, m.frontier === 9, m.frontier);
+  check(`${label} 默认筛选后20个事实点`, m.chips === 20, m.chips);
+  check(`${label} 成本准确率为10个前沿配置`, m.frontier === 10, m.frontier);
   check(`${label} 95% 饱和线为唯一水平线`, m.satLines === 1 && m.satHorizontal, { lines: m.satLines, horizontal: m.satHorizontal });
   report.desktop.push({ label, ...m });
   return m;
@@ -72,8 +72,8 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.15.0" && window.__DATA__.meta.stamp === "20261220T180247Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.15.0-20261220", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.16.0" && window.__DATA__.meta.stamp === "20261222T034224Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.16.0-20261222", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("事实准确率位于时间之后并排第四", JSON.stringify(tabOrder) === JSON.stringify(["cost", "price", "time", "fact", "ttft", "ttfat", "table", "method"]), tabOrder);
   check("主图名称不包装成幻觉排名", await page.locator('[data-view="fact"]').innerText() === "事实准确率 × 每任务成本");
@@ -90,7 +90,7 @@ try {
   });
   check("95%提示不遮挡前沿标签", !satOverlap);
   await geometry(page, "1490×836");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.15.0-fact-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.16.0-fact-1490x836.png"), fullPage: true });
 
   await page.locator("#panel-fact .chip").first().hover();
   check("悬浮提示含 Epoch、成本与智能分筛选角色", (await page.locator("#tip").innerText()).includes("Epoch 版本") && (await page.locator("#tip").innerText()).includes("每任务成本") && (await page.locator("#tip").innerText()).includes("仅筛选"));
@@ -118,16 +118,16 @@ try {
   await page.locator("#hhem-q").fill("finix_s1_32b");
   check("辅助表按模型名筛选", await page.locator("#hhem-body tr").count() === 1);
   check("finix 映射为 Answer 99.5 / 一致率 98.2 / 词数 172.4", (await page.locator("#hhem-body tr").innerText()).includes("99.5%") && (await page.locator("#hhem-body tr").innerText()).includes("98.2%") && (await page.locator("#hhem-body tr").innerText()).includes("172.4"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.15.0-aux-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.16.0-aux-1490x836.png"), fullPage: true });
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await geometry(page, "1440×900");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.15.0-fact-1440x900.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.16.0-fact-1440x900.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
-  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 18);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.15.0-fact-mobile.png"), fullPage: true });
+  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 20);
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.16.0-fact-mobile.png"), fullPage: true });
 
   // 开源态抽查：成本图 + 开源开关（Kimi K3.1 Pro 在开源集、Qwen Max 系不在）
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -150,7 +150,7 @@ try {
     p2.on("request", r => { if (/^https?:/i.test(r.url())) external.push(r.url()); });
     await p2.goto(pathToFileURL(path.resolve(offline)).href + "#fact", { waitUntil: "load" });
     await p2.waitForSelector("#panel-fact:not([hidden]) .chip");
-    check("离线 file:// 真实事实图与9前沿可用", await p2.locator("#panel-fact .chip").count() === 18 && await p2.locator("#panel-fact .chip.front").count() === 9);
+    check("离线 file:// 真实事实图与10前沿可用", await p2.locator("#panel-fact .chip").count() === 20 && await p2.locator("#panel-fact .chip.front").count() === 10);
     check("离线零外部 HTTP 请求", external.length === 0, external);
     await c2.close();
   }
