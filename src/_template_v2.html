@@ -181,6 +181,8 @@ td .eff{display:block;font-size:10.5px;color:var(--muted)}
 #tbody tr[data-id]{cursor:pointer}
 body.modal-open{overflow:hidden}
 footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.atlas-link a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.atlas-link a:hover{color:var(--danger)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* v2.10.0 辅助测评与饱和参考线 */
 .aux-open{flex:none;font:inherit;font-size:11px;font-weight:700;padding:5px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
@@ -210,6 +212,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   .sheet svg{width:100%;height:100%;min-width:0}
   .front-list{min-width:0}.front-list h3{font-size:11px}.front-list .rule{font-size:10.5px;line-height:1.35}
   footer{padding:3px 0;font-size:10px;line-height:1.4;flex-wrap:nowrap;gap:12px}
+  footer{flex-wrap:wrap}.atlas-link{flex:0 0 100%}
 }
 @media (max-width:960px){
   body{overflow:auto}
@@ -229,7 +232,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.15.0</span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.15.1</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -360,8 +363,9 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.15.0</span>
+  <span id="foot-ver">v2.15.1</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
+  <span class="atlas-link" id="atlas-link">看底层模型能力/价格榜留在本页；看具体 AI 工具怎么选、什么时候别用 → <a href="https://zhoujinq.github.io/ai-atlas/" target="_blank" rel="noopener noreferrer">《AI 图鉴》</a>（<a href="https://github.com/zhoujinq/ai-atlas" target="_blank" rel="noopener noreferrer">仓库</a>）</span>
 </footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">
   <div class="modal-back"></div>

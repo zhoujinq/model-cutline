@@ -5,9 +5,10 @@
 - 项目预览：<https://zhoujinq.github.io/model-cutline/>
 - 项目介绍（站内说明区）：<https://zhoujinq.github.io/model-cutline/#method>
 - 代码仓库：<https://github.com/zhoujinq/model-cutline>
-- 当前版本：**v2.15.0** ｜ 数据快照：**2026-12-20 18:02 UTC**（AA Intelligence Index **v5.1**）｜ 每周日 12:00 自动刷新
+- 当前版本：**v2.15.1** ｜ 数据快照：**2026-12-20 18:02 UTC**（AA Intelligence Index **v5.1**）｜ 每周日 12:00 自动刷新
 - 离线单文件版（可直接下载发给朋友，双击即开）：<https://zhoujinq.github.io/model-cutline/offline/model-cutline-offline.html>
 - 交接与复盘（对话封板、回归检查点、可复用配方）：[docs/交接与复盘.md](docs/交接与复盘.md)
+- 相关项目 · 双向互链：[《AI 图鉴》ai-atlas](https://zhoujinq.github.io/ai-atlas/)（[仓库](https://github.com/zhoujinq/ai-atlas)）——看底层模型能力/价格榜留在本页；看具体 AI 工具怎么选、什么时候别用 → 《AI 图鉴》。两仓独立版本、独立发版，只在页脚互链。
 
 ## 怎么看（单屏选项卡，不整页滚动）
 
@@ -110,6 +111,7 @@ src/_template.html 等   v1 遗留脚本，仅参考
 
 ## 版本
 
+- **v2.15.1**（2026-12-22）：页脚新增指向 [《AI 图鉴》ai-atlas](https://zhoujinq.github.io/ai-atlas/) 在线版与[仓库](https://github.com/zhoujinq/ai-atlas) 的轻互链（桌面端页脚另起一行，不挤压原有页脚信息；移动端随页脚自然换行），README 顶部同步互链说明；数据快照 `20261220T180247Z` 与口径、图表、筛选逻辑均未改动。详见 [CHANGELOG.md](CHANGELOG.md)。
 - **v2.15.0**（2026-12-21）：接续仅本地准备、未单独推送的 v2.14.0，沿用 AA Intelligence Index **v5.1** 快照 `20261220T180247Z`（AA Intelligence Index 升级 **v5.1**：AA API 812 配置、有分 96 配置／43 模型、公开榜 39/39 匹配，模型页证据 96/96；AIHOT 50＋四分类 50/50/50/50；图像 86／视频 44；Epoch SimpleQA Verified 1.2.0 共 109 条、同档连接 22 配置；Vectara 120 行；AA-Omniscience 仍为「上游改版·暂不可用」）。AA v5.1 公开集较 v5.0.2 收缩，闸门基线同步从榜单页 50／有分配置 100 校准为 30／80（仍拦截上游改版与塌缩）。新入榜 2 个配置：**Gemini Helium**（5 档全部闭源，xhigh 智能分 55／每任务 $3.80／每任务 244 分钟，rel 2026-12-18）与 **Muse Glimmer 1.5**（开源，xhigh，智能分 31，暂无价格与时间）；开源定源 override 4／AA 模型页 92，`open_conflicts` 仅 `Ling 3.2 Flash`（AIHOT 0／AA 页 1），`open_unresolved` 为空。事实图默认 18 点／9 前沿，网页标题 `模型斩杀线v2.15.0-20261220`；字体子集无需重子集。32 项管道测试＋27 项核心测试＋43 项本地浏览器断言＋6 张主图与图像/视频 8 视图几何审计（cross=0／tb=0、无滚动）全绿。Claude Fable 5.2 以 62 分居首（GPT-6.3 Astra 61 分；v5.1 与 v5.0.2 不可直接横比）；约定 2026-12-22 00:01（Asia/Shanghai）由本地 gh 推送 GitHub。
 - **v2.13.0**（2026-12-18）：周更快照 `20261218T065911Z`（AA API 804 配置、有分 191 配置／105 模型、公开榜 61/61、模型页证据 191/191；AIHOT 50＋四分类 50/50/50/50；图像 86／视频 44；Epoch SimpleQA Verified 1.2.0 共 108 条、同推理档连接 36 配置；Vectara 120 行；AA-Omniscience 仍为「上游改版·暂不可用」）。新入榜 4 个配置：DeepSeek V4.1 Flash 1214（开源，智能分 41／每任务 $0.86／每任务 15.1 分钟）、Mistral 5 Flash（开源，智能分 40）、Mistral 5 Nano（开源，智能分 36）、Gemma 4 12B（开源，暂无价格），全部由 AA 模型页自动定源，无人工调表；开源定源 override 9／AA 模型页 182，`open_conflicts` 仅 `Step 5 Preview`（AIHOT 0／AA 页 1），`open_unresolved` 为空。Epoch 新增 GPT-6.3 Astra 同档事实成绩（准确率 76.4%），事实图默认 26→27 点、7 前沿不变。网页标题自动为 `模型斩杀线v2.13.0-20261218`；页面无新增缺字，字体子集无需重子集。32 项管道测试＋27 项核心测试＋43 项本地浏览器断言＋全视图几何审计（cross=0／tb=0）全绿。
 - **v2.12.0**（2026-12-15）：周更快照 `20261213T040354Z`（AA API 800 配置、有分 187 配置／101 模型、公开榜 59/59、模型页证据 187/187；AIHOT 50＋四分类 50/50/49/50；图像 87／视频 41）。AA-Omniscience 上游改版（官方全量清单下线、页面仅剩首页当前条且字段改版）：闸门由硬阻断降级为「解析不足 50 行即记 meta、面板显示『上游改版·暂不可用』」，其余闸门与口径不变。新入榜 6 个模型（Beam 2.0、GPT-6.3 Astra、Muse Ember 1.1、Nanbeige4.3-3B、Nex N3-Flash-Preview、Solar Mini 4.5）全部由 AA 模型页自动定源，无人工调表；事实图默认 26 点／7 前沿；32 项管道测试＋27 项核心测试＋浏览器验收全绿。网页标题改为按「版本号-快照日期」自动命名（当前为 `模型斩杀线v2.12.0-20261213`，由 `build_site_v2.py` 从 `meta.version` 与快照日期生成，周更自动更新）；字体子集补齐 48 个缺字（672→720 字符，旧字符轮廓逐一复核不变；页面里的全角＋与换行符字源没有，保持回退字体）。
