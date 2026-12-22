@@ -226,13 +226,46 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   .cats{margin-left:0}
   .modal-card{max-height:88vh;padding:14px 16px}
 }
+/* v2.18.0 七个榜编号 + AI 十项全能面板（非帕累托，按排名原样展示总分与分项） */
+.vno{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;line-height:1;padding:2px 5px;margin-right:5px;border-radius:5px;background:var(--accent-soft);color:var(--accent);vertical-align:1px}
+.vtab[aria-selected="true"] .vno{background:rgba(255,255,255,.24);color:#fff}
+.ar-list{flex:1;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px;padding-right:4px}
+.ar-row{display:grid;grid-template-columns:22px 20px minmax(140px,320px) minmax(60px,1fr) 44px;gap:8px;align-items:center;width:100%;font:inherit;font-size:12px;line-height:1.3;text-align:left;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:8px;padding:2px 6px;cursor:pointer}
+.ar-row:hover{background:var(--accent-soft)}
+.ar-row.on{border-color:var(--accent);background:var(--accent-soft)}
+.ar-rank{font-size:11px;color:var(--muted);text-align:right}
+.ar-logo{width:20px;height:20px;border-radius:6px;border:1px solid var(--line);background:var(--surface);display:flex;align-items:center;justify-content:center;flex:none}
+.ar-logo.dark{background:var(--ink);border-color:var(--ink)}
+.ar-logo img{width:13px;height:13px}
+.ar-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ar-meta{display:inline;margin-left:6px;font-size:10px;font-weight:400;color:var(--muted)}
+.ar-zbadge{display:inline-block;margin-left:6px;font-size:9.5px;font-weight:700;color:var(--danger);border:1px solid var(--danger);border-radius:4px;padding:0 4px;vertical-align:1px}
+.ar-track{height:8px;background:var(--accent-soft);border-radius:999px;overflow:hidden;display:block}
+.ar-fill{display:block;height:100%;background:var(--accent)}
+.ar-row.on .ar-fill{background:var(--danger)}
+.ar-val{text-align:right;font-weight:700;color:var(--accent)}
+.ar-testing{font-size:11px;color:var(--muted);padding:5px 8px}
+.ar-sec{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.ar-sec h4{margin:0 0 5px;font-size:11.5px;color:var(--accent);letter-spacing:.06em}
+.ar-bar{display:grid;grid-template-columns:104px minmax(0,1fr) 42px;gap:8px;align-items:center;font-size:11.5px;padding:1px 0}
+.ar-bar .lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ar-bar .track{height:6px;background:var(--accent-soft);border-radius:999px;overflow:hidden;display:block}
+.ar-bar .fill{height:100%;background:var(--accent);display:block}
+.ar-bar .v{font-family:var(--mono);text-align:right}
+.ar-zero{font-size:11.5px;padding:4px 0}
+.ar-zero .t{font-weight:700;color:var(--danger)}
+.ar-zero .r{margin:1px 0 0;color:var(--muted)}
+.ar-kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:11.5px;margin:0}
+.ar-kv dt{color:var(--muted)}
+.ar-kv dd{margin:0;font-family:var(--mono);text-align:right}
+.ar-note{font-size:10.5px;color:var(--muted);margin:6px 0 0;line-height:1.4}
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.17.0</span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.18.0</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -272,17 +305,19 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </div>
 <nav class="wrap viewbar" role="tablist" aria-label="视图切换">
-  <button class="vtab" role="tab" data-view="cost" aria-selected="true">智能分 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="price" aria-selected="false">AIHOT评分 × 折算价</button>
-  <button class="vtab" role="tab" data-view="time" aria-selected="false">智能分 × 每任务时间</button>
-  <button class="vtab" role="tab" data-view="fact" aria-selected="false">事实准确率 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="ttft" aria-selected="false">TTFT</button>
-  <button class="vtab" role="tab" data-view="ttfat" aria-selected="false">TTFAT</button>
+  <button class="vtab" role="tab" data-view="cost" aria-selected="true"><span class="vno">1</span>智能分 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="allround" aria-selected="false"><span class="vno">2</span>AI 十项全能</button>
+  <button class="vtab" role="tab" data-view="price" aria-selected="false"><span class="vno">3</span>AIHOT评分 × 折算价</button>
+  <button class="vtab" role="tab" data-view="fact" aria-selected="false"><span class="vno">4</span>事实准确率 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="time" aria-selected="false"><span class="vno">5</span>智能分 × 每任务时间</button>
+  <button class="vtab" role="tab" data-view="ttft" aria-selected="false"><span class="vno">6</span>智能分 × TTFT</button>
+  <button class="vtab" role="tab" data-view="ttfat" aria-selected="false"><span class="vno">7</span>智能分 × TTFAT</button>
   <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
   <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
 </nav>
 <main class="wrap" id="panels">
   <div class="panel chart" id="panel-cost" role="tabpanel"></div>
+  <div class="panel chart" id="panel-allround" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-fact" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-price" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-time" role="tabpanel" hidden></div>
@@ -312,10 +347,12 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
     <div class="method-box">
       <h2>口径与数据来源</h2>
       <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
+      <p><b>七个榜的编号（v2.18.0 起固定，选项卡按此排列）</b>：① 智能分 × 每任务成本（帕累托斩杀线，最泛用） ② AI 十项全能（模型分数展示，不是斩杀线） ③ AIHOT评分 × 折算价 ④ 事实准确率 × 每任务成本 ⑤ 智能分 × 每任务时间 ⑥ 智能分 × TTFT ⑦ 智能分 × TTFAT。①③④⑤⑥⑦ 为双轴帕累托图，② 按排名原样展示总分与十类 / 十三题分项。</p>
       <h3>数据源（全部第三方实测）</h3>
       <ul>
         <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
+        <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。站内<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；上游数据缺失时面板显示空态，不拿旧值补位。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
         <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
         <li><b>v2.7.0 开源判定</b>：开源标记三层定源——人工确认 override &gt; AIHOT 榜开源标记 &gt; 家族前缀 + 闭源产品档守卫。Qwen Max/Plus 系为闭源产品档（不再因 Qwen 家族标开源）；Kimi K3/K3.1 Pro 为开放权重（K3.1 Pro 2.8T）入开源集。裸 Max 后缀仅带 fallback 注记时才算思考档，否则保留为产品档名（Qwen4 Max 不再被拆成 Qwen4 (max)）。</li>
@@ -363,7 +400,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.17.0</span>
+  <span id="foot-ver">v2.18.0</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
   <span class="atlas-link" id="atlas-link">看底层模型能力/价格榜留在本页；看具体 AI 工具怎么选、什么时候别用 → <a href="https://zhoujinq.github.io/ai-atlas/" target="_blank" rel="noopener noreferrer">《AI 图鉴》</a>（<a href="https://github.com/zhoujinq/ai-atlas" target="_blank" rel="noopener noreferrer">仓库</a>）</span>
 </footer>

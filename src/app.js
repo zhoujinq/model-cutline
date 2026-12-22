@@ -584,8 +584,109 @@ document.addEventListener('mouseout', e => { if (chipOf(e)) tip.hidden = true; }
 document.addEventListener('focusin', e => { const c = chipOf(e); if (c) showTip(c); });
 document.addEventListener('focusout', e => { if (chipOf(e)) tip.hidden = true; });
 
+/* ---------- v2.18.0 AI 十项全能（AI Decathlon）：第 2 榜，非帕累托，按排名原样展示 ---------- */
+const AR = D.allround || { models: [], categories: [], tasks: [], counts: {} };
+const arState = { id: null };
+/* 零分类型标签与释义取自上游站点 i18n（website/topics/decathlon/src/i18n/zh/zeros.json），未收录的代码原样显示 */
+const AR_KIND = { none: '未交付', crash: '跑不起来', wrong: '结果不对', slow: '未达门槛', rule: '违反规定', other: '其他' };
+const AR_KIND_NOTE = { none: '没写出答案或作品，或只交了空壳、草稿', crash: '交了，但编译失败、崩溃、超时或启动卡死',
+  wrong: '能运行，但输出错误，没有一项判对', slow: '结果对，但没达到计分门槛',
+  rule: '用了题目禁止的工具或做法', other: '原因见评分员备注' };
+const arPasses = d => {
+  if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
+  if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
+  if (state.q) {
+    const q = state.q.toLowerCase();
+    if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q) ||
+          labelOf(d.c).toLowerCase().includes(q))) return false;
+  }
+  return true;
+};
+const arVal = v => (num(v) ? fmt.score(v) : '—');
+const arMoney = v => (!num(v) ? '—' : v >= 1000 ? v.toFixed(0) : v >= 100 ? v.toFixed(1) : v.toFixed(2));
+const arBar = (label, v, tip) =>
+  `<div class="ar-bar"${tip ? ` title="${esc(tip)}"` : ''}><span class="lb">${esc(label)}</span>` +
+  `<span class="track"><span class="fill" style="width:${num(v) ? Math.max(0, Math.min(100, v)) : 0}%"></span></span>` +
+  `<span class="v">${arVal(v)}</span></div>`;
+function arDetail(d) {
+  const cats = (AR.categories || []).map(c => arBar(c.short || c.name || c.key, d.cats ? d.cats[c.key] : null, c.brief)).join('');
+  const tasks = (AR.tasks || []).map(t => arBar(t.short || t.key, d.tasks ? d.tasks[t.key] : null, t.brief)).join('');
+  const kv = [];
+  if (d.agent) kv.push(['参测 harness', d.agent + (d.effort ? ' · ' + d.effort : '')]);
+  if (d.tested) kv.push(['测试日期', d.tested]);
+  if (d.rel) kv.push(['模型发布', d.rel]);
+  if (num(d.done)) kv.push(['完成题数', d.done + ' / ' + ((AR.tasks || []).length || 13)]);
+  const kinds = d.kinds || {};
+  if (num(kinds.standard)) kv.push(['标准题均分', fmt.score(kinds.standard)]);
+  if (num(kinds.design)) kv.push(['设计题均分', fmt.score(kinds.design)]);
+  const zeros = (d.zeros || []).map(z => {
+    const t = (AR.tasks || []).find(x => x.key === z.t);
+    const kind = z.kind ? (AR_KIND[z.kind] || z.kind) : '';
+    const note = z.kind ? (AR_KIND_NOTE[z.kind] || '') : '';
+    return `<div class="ar-zero"><div class="t">${esc((t && (t.short || t.key)) || z.t)} · 0 分${kind ? '（' + esc(kind) + '）' : ''}</div>` +
+           `<div class="r"${note ? ` title="${esc(note)}"` : ''}>${esc(z.zh || '上游未记录原因')}</div></div>`;
+  }).join('');
+  const c = d.cost || {}, costRows = [];
+  if (num(c.cny)) costRows.push(['订阅额度折算', '¥' + arMoney(c.cny)]);
+  if (num(c.api_usd)) costRows.push(['按 API 价折算', '$' + arMoney(c.api_usd)]);
+  if (num(c.tokens)) costRows.push(['总 token', (c.tokens / 1e6).toFixed(1) + 'M']);
+  if (num(c.tps)) costRows.push(['平均速度', fmt.score(c.tps) + ' tok/s']);
+  if (c.plan) costRows.push(['订阅套餐', c.plan]);
+  const dl = rows => `<dl class="ar-kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  return `<h3>${esc(d.n)}</h3>
+    <p class="rule">${esc(d.c)} · 总分 <b class="num">${arVal(d.total)}</b>${d.rank ? ' · 第 ' + d.rank + ' 名' : ''}${d.status && d.status !== 'ranked' ? ' · ' + esc(d.status) : ''}</p>
+    ${kv.length ? dl(kv) : ''}
+    <div class="ar-sec"><h4>十类分项（各占 10%）</h4>${cats}</div>
+    <div class="ar-sec"><h4>十三题分项</h4>${tasks}</div>
+    ${zeros ? `<div class="ar-sec"><h4>零分 / 拒答原因</h4>${zeros}</div>` : ''}
+    ${costRows.length ? `<div class="ar-sec"><h4>UP 主实测成本（非本站 AA 口径）</h4>${dl(costRows)}</div>` : ''}
+    <p class="ar-note">口径：13 题 / 10 类各占 10%；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。UP 主自述：仅供娱乐，不衡量模型综合能力。</p>`;
+}
+function renderAllround() {
+  const panel = document.getElementById('panel-allround');
+  if (!panel) return;
+  if (AR.status) {   // 上游缺失：空态说明，绝不拿旧值补位
+    panel.innerHTML = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2><span class="sub">${esc(AR.status)}</span></div>
+      <div class="aux-empty">${esc(AR.error || '上游数据缺失，本周不展示；不拿旧值补位。')}</div>`;
+    return;
+  }
+  const rows = (AR.models || []).filter(arPasses);
+  const ranked = rows.filter(d => num(d.total)).sort((a, b) => (a.rank || 999) - (b.rank || 999));
+  const testing = rows.filter(d => !num(d.total));
+  if (!arState.id || !rows.some(d => d.id === arState.id)) arState.id = ranked.length ? ranked[0].id : null;
+  const cur = rows.find(d => d.id === arState.id) || null;
+  const head = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2>
+    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种 / 国产开源开关；搜索、厂商、国家筛选有效。</span></div>`;
+  const rowHtml = d => {
+    const sel = d.id === arState.id;
+    const logo = d.logo
+      ? `<span class="ar-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(d.logo)}" alt=""></span>`
+      : `<span class="ar-logo"><span class="mono-init">${esc((d.c || '?').slice(0, 1))}</span></span>`;
+    const meta = [d.c, d.agent, d.effort].filter(Boolean).join(' · ');
+    const zn = (d.zeros || []).length;
+    return `<button type="button" class="ar-row${sel ? ' on' : ''}" data-id="${esc(d.id)}" aria-pressed="${sel}">` +
+      `<span class="ar-rank num">${d.rank || '—'}</span>${logo}` +
+      `<span class="ar-name">${esc(d.n)}` +
+      `${zn ? `<span class="ar-zbadge" title="该模型有 ${zn} 道题 0 分，点开看原因">${zn} 个 0 分</span>` : ''}` +
+      `<span class="ar-meta">${esc(meta)}</span></span>` +
+      `<span class="ar-track"><span class="ar-fill" style="width:${Math.max(0, Math.min(100, d.total))}%"></span></span>` +
+      `<span class="ar-val num">${fmt.score(d.total)}</span></button>`;
+  };
+  const list = ranked.map(rowHtml).join('') +
+    (testing.length ? `<div class="ar-testing">测试中（未计分）：${testing.map(d => esc(d.n)).join('、')}</div>` : '');
+  panel.innerHTML = head +
+    `<div class="sheet"><div class="ar-list">${list || '<div class="ar-testing">当前筛选下没有模型。</div>'}</div></div>` +
+    `<div class="front-list">${cur ? arDetail(cur) : '<p class="rule">当前筛选下没有模型。</p>'}</div>`;
+}
+document.getElementById('panel-allround').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('.ar-row') : null;
+  if (!b) return;
+  arState.id = b.dataset.id;
+  renderAllround();
+});
+
 /* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
-const VIEWS = ['cost', 'fact', 'price', 'time', 'ttft', 'ttfat', 'table', 'method'];
+const VIEWS = ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method'];
 function setView(v, replace) {
   if (!VIEWS.includes(v)) v = 'cost';
   state.view = v;
@@ -596,6 +697,7 @@ function setView(v, replace) {
     if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
   }
   if (v === 'table') renderTable();
+  if (v === 'allround') renderAllround();
 }
 document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => {
   if (state.cat !== 'llm') setCat('llm', true);
@@ -618,6 +720,7 @@ addEventListener('popstate', () => {
 function renderAll(animate) {
   if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
   CHARTS.forEach(c => renderChart(c, animate && c.id === state.view));
+  renderAllround();
   if (state.view === 'table') renderTable();
 }
 /* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */

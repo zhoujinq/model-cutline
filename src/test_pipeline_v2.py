@@ -470,6 +470,76 @@ HHEM-2.3 is used to evaluate over 7700 articles.
 
 
 
+class TestAllroundV2180(unittest.TestCase):
+    """v2.18.0 AI 十项全能（AI Decathlon）：13 题 / 10 类；零分原因、参测 harness、成本字段；源缺失降级空态。"""
+    SCORES = {
+        'updated': '2026-12-19',
+        'cost_source': {'fetched': '2026-11-13', 'usd_cny': 6.7133},
+        'order': ['m1', 'm2', 'm3'],
+        'scores': {
+            'm1': {'total': 92.1, 'rank': 1, 'status': 'ranked', 'done': 13,
+                   'kinds': {'standard': 95.0, 'design': 89.0},
+                   'categories': {'reason': 100.0, 'algo': 90.0},
+                   'tasks': {'t1': 100.0, 't2': 0},
+                   'cost': {'cny': 24.7, 'api_usd': 220.6, 'tokens': 370371400, 'tps': 40.9,
+                            'basis': 'subscription', 'method': 'api_price',
+                            'plan': {'name': 'OpenAI Pro 200'}}},
+            'm2': {'total': 46.5, 'rank': 2, 'status': 'ranked', 'done': 13,
+                   'kinds': {'standard': 50.0, 'design': 40.0},
+                   'categories': {'reason': 60.0}, 'tasks': {'t1': 60.0}, 'cost': {}},
+            'm3': {'total': None, 'rank': None, 'status': 'testing', 'done': 0,
+                   'kinds': {}, 'categories': {}, 'tasks': {}, 'cost': {}},
+        }}
+    MODELS = [{'id': 'm1', 'name': 'Model One', 'vendor': 'OpenAI', 'region': 'us',
+               'agent': 'Codex', 'effort': 'xhigh', 'tested': '2026-11-04', 'released': '2026-10-01'},
+              {'id': 'm2', 'name': 'Model Two', 'vendor': 'Zhipu', 'region': 'cn',
+               'agent': 'ZCode', 'effort': 'max'},
+              {'id': 'm3', 'name': 'Model Three', 'vendor': 'ByteDance', 'region': 'cn'}]
+    TMETA = {'categories': [
+        {'key': 'reason', 'name': '数学推理', 'short': '数学推理', 'en': 'Math Reasoning',
+         'tasks': [{'key': 't1', 'source': 'formal-proof', 'short': '形式化证明', 'name_en': 'Formal Proofs'},
+                   {'key': 't2', 'source': 'math-olympiad', 'short': '数学竞赛', 'name_en': 'Math Olympiad'}]},
+        {'key': 'algo', 'name': '性能优化', 'short': '性能优化', 'en': 'Optimization', 'tasks': []}]}
+    ZEROS = {'reasons': {'t2': {'m1': {'kind': 'refusal', 'zh': '模型拒答', 'en': 'refused'}}}}
+
+    def _raw(self, drop=None):
+        raw = {'allround_scores': json.dumps(self.SCORES), 'allround_models': json.dumps(self.MODELS),
+               'allround_tasks_meta': json.dumps(self.TMETA), 'allround_zeros': json.dumps(self.ZEROS)}
+        if drop:
+            raw.pop(drop)
+        return raw
+
+    def test_parse_fields_zeros_and_logos(self):
+        data, status, err = b.parse_allround(self._raw())
+        self.assertIsNone(status)
+        self.assertIsNone(err)
+        self.assertEqual(data['updated'], '2026-12-19')
+        self.assertEqual(data['counts'],
+                         {'models': 3, 'ranked': 2, 'categories': 2, 'tasks': 2, 'zero_pairs': 1})
+        m1 = data['models'][0]
+        self.assertEqual((m1['n'], m1['c'], m1['total'], m1['rank']), ('Model One', 'OpenAI', 92.1, 1))
+        self.assertEqual(m1['country'], 'us')
+        self.assertEqual(m1['logo'], 'assets/logos/openai.svg')
+        self.assertEqual((m1['agent'], m1['effort'], m1['tested']), ('Codex', 'xhigh', '2026-11-04'))
+        self.assertEqual(m1['cost']['cny'], 24.7)
+        self.assertEqual(m1['cost']['plan'], 'OpenAI Pro 200')
+        self.assertEqual(m1['tasks'], {'t1': 100.0, 't2': 0})
+        self.assertEqual(m1['cats'], {'reason': 100.0, 'algo': 90.0})
+        self.assertEqual(m1['zeros'], [{'t': 't2', 'kind': 'refusal', 'zh': '模型拒答'}])
+        self.assertEqual(data['models'][1]['logo'], 'assets/logos/z-ai.svg')   # Zhipu -> z-ai
+        self.assertIsNone(data['models'][2]['logo'])                          # 无素材回退首字母方块
+        self.assertIsNone(data['models'][2]['total'])                         # testing 不计分
+        self.assertEqual(data['tasks'][0]['short'], '形式化证明')
+        self.assertEqual(data['tasks'][0]['cat'], 'reason')
+
+    def test_missing_source_degrades_to_empty_state(self):
+        data, status, err = b.parse_allround(self._raw(drop='allround_zeros'))
+        self.assertEqual(status, b.ALLROUND_UNAVAILABLE)
+        self.assertTrue(err)
+        self.assertEqual(data['models'], [])
+        self.assertEqual(data['counts'], {})
+
+
 class TestShippedSnapshot(unittest.TestCase):
     """入库产物自检：latest.json、版本化快照、index.html、离线版必须互相一致，数据引用不能断。"""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -500,6 +570,8 @@ class TestShippedSnapshot(unittest.TestCase):
         for k in ('aa', 'aihot', 'facts', 'image', 'video'):
             ids = [r['_id'] for r in self.d[k]]
             self.assertEqual(len(ids), len(set(ids)), '%s 有重复 _id' % k)
+        ar_ids = [r['_id'] for r in self.d['allround']['models']]
+        self.assertEqual(len(ar_ids), len(set(ar_ids)), 'allround 有重复 _id')
 
     def _walk(self, v, path=''):
         if isinstance(v, float):
@@ -520,9 +592,35 @@ class TestShippedSnapshot(unittest.TestCase):
                 self.assertTrue(0 <= r['i'] <= 100, r['n'])
 
     def test_logo_references_exist(self):
-        missing = sorted({r[f] for k in ('aa', 'aihot', 'image', 'video') for r in self.d[k]
-                          for f in ('logo',) if r.get(f) and not os.path.exists(os.path.join(self.ROOT, r[f]))})
+        rows = [r for k in ('aa', 'aihot', 'image', 'video') for r in self.d[k]] + list(self.d['allround']['models'])
+        missing = sorted({r['logo'] for r in rows
+                          if r.get('logo') and not os.path.exists(os.path.join(self.ROOT, r['logo']))})
         self.assertEqual(missing, [], '数据引用了不存在的 logo')
+
+    def test_allround_board_present_and_consistent(self):
+        ar = self.d.get('allround')
+        self.assertIsInstance(ar, dict, '快照缺少 allround')
+        self.assertNotIn('status', ar, '十项全能应为可用态（上游缺失时才是空态）')
+        self.assertEqual(len(ar['categories']), 10)
+        self.assertEqual(len(ar['tasks']), 13)
+        self.assertEqual(ar['counts']['categories'], 10)
+        self.assertEqual(ar['counts']['tasks'], 13)
+        self.assertEqual(ar['counts']['models'], len(ar['models']))
+        ranked = [r for r in ar['models'] if r['status'] == 'ranked' and r['total'] is not None]
+        self.assertEqual(ar['counts']['ranked'], len(ranked))
+        self.assertGreaterEqual(len(ranked), 20)
+        self.assertEqual(ar['counts']['zero_pairs'], sum(len(r.get('zeros') or []) for r in ar['models']))
+        by_rank = sorted(ranked, key=lambda r: r['rank'])
+        self.assertEqual(by_rank[0]['rank'], 1)
+        self.assertEqual(by_rank[-1]['rank'], len(ranked))
+        totals = [r['total'] for r in by_rank]
+        self.assertEqual(totals, sorted(totals, reverse=True), '排名与总分不一致')
+        for r in ar['models']:
+            for v in list((r.get('cats') or {}).values()) + list((r.get('tasks') or {}).values()):
+                if v is not None:   # testing 中的模型分项为 null，不补 0
+                    self.assertTrue(0 <= v <= 100, r['n'])
+            for z in r.get('zeros') or []:
+                self.assertIn('t', z)
 
     def test_index_embeds_latest_data_and_version(self):
         marker = 'window.__DATA__ = '

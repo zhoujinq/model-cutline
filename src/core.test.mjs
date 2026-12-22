@@ -161,11 +161,30 @@ test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，
   assert.doesNotMatch(block[0], /y: \{ f: 'i'/);
 });
 
-test('v2.12.0 选项卡顺序：事实准确率位于每任务时间之后、排第四', () => {
+test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2', () => {
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(views, ['cost', 'price', 'time', 'fact', 'ttft', 'ttfat', 'table', 'method']);
-  assert.match(html, /<span class="ver num">v2\.17\.0<\/span>/);
+  assert.deepEqual(views, ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method']);
+  const nos = [...html.matchAll(/<span class="vno">(\d)<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7']);
+  assert.match(html, /<span class="ver num">v2\.18\.0<\/span>/);
+});
+
+test('v2.18.0 十项全能面板：模板有面板位、渲染层有渲染函数，且不进帕累托图配置', () => {
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(html, /<div class="panel chart" id="panel-allround" role="tabpanel" hidden><\/div>/);
+  assert.match(app, /function renderAllround\(\)/);
+  assert.match(app, /const VIEWS = \['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method'\];/);
+  assert.match(app, /renderAllround\(\);\n  if \(state\.view === 'table'\) renderTable\(\);/);
+  assert.doesNotMatch(app, /id: 'allround'/, '十项全能不是斩杀线，不得进 CHARTS/MEDIA');
+});
+
+test('v2.18.0 口径面板写明十项全能来源与 UP 主免责口径', () => {
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  assert.match(html, /AI 十项全能（AI Decathlon，第 2 榜）/);
+  assert.match(html, /仅供娱乐，不衡量模型综合能力/);
+  assert.match(html, /七个榜的编号（v2\.18\.0 起固定/);
 });
 
 test('v2.12.0 Omniscience 上游改版：面板显示状态空态，且不谎报版本号', () => {

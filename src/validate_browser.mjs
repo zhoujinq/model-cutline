@@ -1,4 +1,4 @@
-// v2.17.0 真实数据浏览器验收。
+// v2.18.0 真实数据浏览器验收。
 // 运行：node src/validate_browser.mjs --url http://127.0.0.1:8765/ --offline offline/model-cutline-offline.html
 // 本地未安装 playwright 时，可用 PLAYWRIGHT_PATH 指向其包目录，EDGE_PATH 指向本机 Edge/Chrome。
 import { createRequire } from "node:module";
@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.17.0", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.18.0", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -62,8 +62,8 @@ async function geometry(page, label) {
   check(`${label} 文档无纵向滚动`, m.document[1] <= m.viewport[1] + 1, m.document);
   check(`${label} 图表面板无内部滚动`, m.sheet.scrollHeight <= m.sheet.clientHeight + 1, m.sheet);
   check(`${label} 成本轴中英文标题完整在视口内`, m.axes.some(x => x.text.includes("Cost per Task") && x.bottom <= m.viewport[1] + 1), m.axes);
-  check(`${label} 默认筛选后20个事实点`, m.chips === 20, m.chips);
-  check(`${label} 成本准确率为10个前沿配置`, m.frontier === 10, m.frontier);
+  check(`${label} 默认筛选后21个事实点`, m.chips === 21, m.chips);
+  check(`${label} 成本准确率为11个前沿配置`, m.frontier === 11, m.frontier);
   check(`${label} 95% 饱和线为唯一水平线`, m.satLines === 1 && m.satHorizontal, { lines: m.satLines, horizontal: m.satHorizontal });
   report.desktop.push({ label, ...m });
   return m;
@@ -72,11 +72,18 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.17.0" && window.__DATA__.meta.stamp === "20261222T085031Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.17.0-20261222", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.0" && window.__DATA__.meta.stamp === "20261222T164907Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.0-20261222", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
-  check("事实准确率位于时间之后并排第四", JSON.stringify(tabOrder) === JSON.stringify(["cost", "price", "time", "fact", "ttft", "ttfat", "table", "method"]), tabOrder);
-  check("主图名称不包装成幻觉排名", await page.locator('[data-view="fact"]').innerText() === "事实准确率 × 每任务成本");
+  check("选项卡顺序：十项全能排第 2", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "table", "method"]), tabOrder);
+  const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
+  check("七个榜编号 1–7", JSON.stringify(tabNos) === JSON.stringify(["1", "2", "3", "4", "5", "6", "7"]), tabNos);
+  const factTabLabel = await page.evaluate(() => {
+    const el = document.querySelector('[data-view="fact"]').cloneNode(true);
+    el.querySelectorAll('.vno').forEach(n => n.remove());   // 编号徽标不算主图名
+    return el.textContent.trim();
+  });
+  check("主图名称不包装成幻觉排名", factTabLabel === "事实准确率 × 每任务成本", factTabLabel);
   check("主图标题正确", (await page.locator("#panel-fact h2").innerText()).includes("事实准确率 × 每任务成本"));
   check("接近 95% 明示区分度下降", (await page.locator("#panel-fact .chart-head .sub").innerText()).includes("区分度下降"));
   const factSvg = await page.locator("#svg-fact").textContent();
@@ -90,7 +97,7 @@ try {
   });
   check("95%提示不遮挡前沿标签", !satOverlap);
   await geometry(page, "1490×836");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.17.0-fact-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-1490x836.png"), fullPage: true });
 
   await page.locator("#panel-fact .chip").first().hover();
   check("悬浮提示含 Epoch、成本与智能分筛选角色", (await page.locator("#tip").innerText()).includes("Epoch 版本") && (await page.locator("#tip").innerText()).includes("每任务成本") && (await page.locator("#tip").innerText()).includes("仅筛选"));
@@ -118,16 +125,75 @@ try {
   await page.locator("#hhem-q").fill("finix_s1_32b");
   check("辅助表按模型名筛选", await page.locator("#hhem-body tr").count() === 1);
   check("finix 映射为 Answer 99.5 / 一致率 98.2 / 词数 172.4", (await page.locator("#hhem-body tr").innerText()).includes("99.5%") && (await page.locator("#hhem-body tr").innerText()).includes("98.2%") && (await page.locator("#hhem-body tr").innerText()).includes("172.4"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.17.0-aux-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-aux-1490x836.png"), fullPage: true });
   await page.keyboard.press("Escape");
+
+  // v2.18.0 第 2 榜：AI 十项全能（非帕累托，按排名原样展示总分与分项）
+  await page.locator('[data-view="allround"]').click();
+  await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
+  const arInfo = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll("#panel-allround .ar-row")];
+    const d = window.__DATA__.allround;
+    const sec = t => [...document.querySelectorAll("#panel-allround .ar-sec")]
+      .find(s => (s.querySelector("h4") || {}).textContent && s.querySelector("h4").textContent.includes(t));
+    const top = rows[0];
+    const list = document.querySelector("#panel-allround .ar-list");
+    return {
+      rows: rows.length, ranked: d.counts.ranked, cats: d.categories.length, tasks: d.tasks.length,
+      firstRank: top.querySelector(".ar-rank").textContent.trim(),
+      firstVal: top.querySelector(".ar-val").textContent.trim(),
+      firstTotal: d.models.find(m => m.rank === 1).total,
+      catBars: sec("十类分项") ? sec("十类分项").querySelectorAll(".ar-bar").length : 0,
+      taskBars: sec("十三题分项") ? sec("十三题分项").querySelectorAll(".ar-bar").length : 0,
+      doc: document.documentElement.scrollHeight, vh: innerHeight,
+      listScroll: list.scrollHeight, listClient: list.clientHeight,
+    };
+  });
+  check("十项全能面板非空且行数等于已排名模型数", arInfo.rows === arInfo.ranked && arInfo.ranked >= 20, arInfo);
+  check("十项全能首行为第 1 名且分数与数据一致", arInfo.firstRank === "1" && Math.abs(parseFloat(arInfo.firstVal) - arInfo.firstTotal) < 0.05, arInfo);
+  check("十类分项 10 条", arInfo.catBars === 10, arInfo.catBars);
+  check("十三题分项 13 条", arInfo.taskBars === 13, arInfo.taskBars);
+  check("十项全能面板不撑出文档滚动", arInfo.doc <= arInfo.vh + 1, { doc: arInfo.doc, vh: arInfo.vh });
+  const zBadge = await page.evaluate(() => {
+    const badge = document.querySelector("#panel-allround .ar-row .ar-zbadge");
+    if (!badge) return null;
+    const btn = badge.closest(".ar-row");
+    const m = window.__DATA__.allround.models.find(x => x.id === btn.dataset.id);
+    return { text: badge.textContent.trim(), zeros: (m.zeros || []).length };
+  });
+  check("零分模型行带 0 分计数标记", !!zBadge && zBadge.text === `${zBadge.zeros} 个 0 分`, zBadge);
+  check("面板写明 UP 主免责口径与来源", (await page.locator("#panel-allround .chart-head").innerText()).includes("仅供娱乐") && (await page.locator("#panel-allround .chart-head").innerText()).includes("octathlon.wendystars.com"));
+  const zeroId = await page.evaluate(() => { const m = window.__DATA__.allround.models.find(x => (x.zeros || []).length); return m ? m.id : null; });
+  await page.locator(`#panel-allround .ar-row[data-id="${zeroId}"]`).click();
+  const arDetailText = await page.locator("#panel-allround .front-list").innerText();
+  check("点行切换详情并显示零分原因与官方类型标签", /未交付|跑不起来|结果不对|未达门槛|违反规定|其他/.test(arDetailText) && arDetailText.includes("0 分"), arDetailText.slice(0, 160));
+  check("详情含参测 harness 与十类分项标题", arDetailText.includes("参测 harness") && arDetailText.includes("十类分项") && arDetailText.includes("十三题分项"));
+  await page.locator("#q").fill("kimi");
+  await page.waitForTimeout(120);
+  const kimiRows = await page.locator("#panel-allround .ar-row").count();
+  check("十项全能支持搜索筛选", kimiRows >= 1 && kimiRows < arInfo.rows, { kimiRows, all: arInfo.rows });
+  await page.locator("#q").fill("");
+  await page.waitForTimeout(120);
+  check("清空搜索后恢复全量", await page.locator("#panel-allround .ar-row").count() === arInfo.rows);
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-allround-1490x836.png"), fullPage: true });
+  await page.locator('[data-view="fact"]').click();
+  await page.waitForSelector("#panel-fact:not([hidden]) .chip");
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await geometry(page, "1440×900");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.17.0-fact-1440x900.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-1440x900.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
-  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 20);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.17.0-fact-mobile.png"), fullPage: true });
+  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 21);
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-mobile.png"), fullPage: true });
+  await page.locator('[data-view="allround"]').click();
+  await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
+  const arMobile = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth, iw: innerWidth,
+    rows: document.querySelectorAll("#panel-allround .ar-row").length,
+  }));
+  check("移动端十项全能无横向溢出且行数完整", arMobile.sw <= arMobile.iw + 1 && arMobile.rows === 35, arMobile);
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-allround-mobile.png"), fullPage: true });
 
   // 开源态抽查：成本图 + 开源开关（Kimi K3.1 Pro 在开源集、Qwen Max 系不在）
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -150,7 +216,7 @@ try {
     p2.on("request", r => { if (/^https?:/i.test(r.url())) external.push(r.url()); });
     await p2.goto(pathToFileURL(path.resolve(offline)).href + "#fact", { waitUntil: "load" });
     await p2.waitForSelector("#panel-fact:not([hidden]) .chip");
-    check("离线 file:// 真实事实图与10前沿可用", await p2.locator("#panel-fact .chip").count() === 20 && await p2.locator("#panel-fact .chip.front").count() === 10);
+    check("离线 file:// 真实事实图与11前沿可用", await p2.locator("#panel-fact .chip").count() === 21 && await p2.locator("#panel-fact .chip.front").count() === 11);
     check("离线零外部 HTTP 请求", external.length === 0, external);
     await c2.close();
   }

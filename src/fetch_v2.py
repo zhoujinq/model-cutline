@@ -126,6 +126,31 @@ def main():
         print('aa %s board: %d bytes' % (key, len(rawm)))
     meta['sources']['aa_media'] = media
 
+    # v2.18.0：AI 十项全能（AI-All-Round-Bench / AI Decathlon，B 站 UP 主自建限时编程 agent 榜）。
+    # 4 个源文件：分数 / 模型元数据 / 题目与分类元数据 / 零分原因。单源失败写入 meta，
+    # build 侧降级为空态（与 AA-Omniscience 同策略），不拿旧值或其他榜单补位。
+    allround = {}
+    for key, path in (
+        ('scores', 'website/topics/decathlon/data/scores.json'),
+        ('models', 'website/topics/decathlon/data/models.json'),
+        ('tasks_meta', 'website/topics/decathlon/meta/tasks_meta.json'),
+        ('zeros', 'website/topics/decathlon/data/zeros.json'),
+    ):
+        url = 'https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/main/' + path
+        try:
+            rawa = fetch(url)
+            with gzip.open(os.path.join(out, 'allround_%s.json.gz' % key), 'wb') as f:
+                f.write(rawa)
+            allround[key] = {'url': url, 'bytes': len(rawa)}
+            print('allround %s: %d bytes' % (key, len(rawa)))
+        except Exception as e:
+            allround[key] = {'url': url, 'error': str(e)}
+            print('allround %s FAIL: %s' % (key, e))
+    meta['sources']['allround'] = {
+        'repo': 'https://github.com/Wendystar0628/AI-All-Round-Bench',
+        'site': 'https://octathlon.wendystars.com/decathlon/',
+        'files': allround}
+
     # v2.10.0：事实性主图与辅助测评信源。单源失败写入 meta，不拿旧值/其他榜单补位。
     fact_sources = (
         ('epoch', 'https://epoch.ai/data/benchmarks.csv', 'epoch_benchmarks.csv.gz'),

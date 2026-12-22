@@ -416,6 +416,95 @@ def resolve_omniscience(fact_raw):
     return rows, None, None
 
 
+# ---------- AI 十项全能（v2.18.0；B 站 UP 主自建限时编程 agent 榜 AI-All-Round-Bench） ----------
+ALLROUND_REPO = 'https://github.com/Wendystar0628/AI-All-Round-Bench'
+ALLROUND_SITE = 'https://octathlon.wendystars.com/decathlon/'
+# 厂商名 -> 本站 logo 键（素材来自 AIHOT 公开厂商图标）；无素材者前端回退首字母方块
+ALLROUND_LOGO = {'OpenAI': 'openai', 'Anthropic': 'anthropic', 'Google': 'google',
+                 'DeepSeek': 'deepseek', 'Moonshot AI': 'moonshot', 'Mistral': 'mistral',
+                 'StepFun': 'stepfun', 'Alibaba': 'qianwen', 'Zhipu': 'z-ai',
+                 'Tencent': 'tencent', 'Baidu': 'ernie', 'xAI': 'xai',
+                 'Xiaomi': 'xiaomi-mimo', 'Meta': 'meta', 'MiniMax': 'minimax'}
+ALLROUND_UNAVAILABLE = '上游缺失·暂不可用'
+
+
+def load_allround_raw(rawdir):
+    out = {}
+    for key in ('scores', 'models', 'tasks_meta', 'zeros'):
+        p = os.path.join(rawdir, 'allround_%s.json.gz' % key)
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                out['allround_' + key] = f.read()
+    return out
+
+
+def parse_allround(raw):
+    """十项全能：13 题 / 10 类各占 10%（7 道标准题 + 6 道主动设计题），每题限时 60–100 分钟、无人协助。
+    返回 (data, status, error)：四个源文件任一缺失 → 空态（不拿旧值补位，与 AA-Omniscience 同策略）。"""
+    need = ('allround_scores', 'allround_models', 'allround_tasks_meta', 'allround_zeros')
+    if not all(raw.get(k) for k in need):
+        return ({'models': [], 'categories': [], 'tasks': [], 'counts': {}},
+                ALLROUND_UNAVAILABLE, '四个源文件未全部抓到（scores/models/tasks_meta/zeros）')
+    scores = json.loads(raw['allround_scores'])
+    models = json.loads(raw['allround_models'])
+    tmeta = json.loads(raw['allround_tasks_meta'])
+    zeros = json.loads(raw['allround_zeros'])
+    cats, tasks = [], []
+    for c in tmeta.get('categories', []):
+        cats.append({'key': c['key'], 'name': c.get('name') or c.get('short') or c['key'],
+                     'short': c.get('short') or c.get('name') or c['key'],
+                     'en': c.get('en'), 'brief': c.get('brief')})
+        for t in c.get('tasks', []):
+            tasks.append({'key': t['key'], 'cat': c['key'],
+                          'short': t.get('short') or t.get('source') or t['key'],
+                          'en': t.get('name_en'), 'brief': t.get('brief')})
+    cat_keys = [c['key'] for c in cats]
+    task_keys = [t['key'] for t in tasks]
+    reasons = zeros.get('reasons') or {}
+    by_id = {m.get('id'): m for m in models}
+    rows = []
+    for mid in scores.get('order', []):
+        e = (scores.get('scores') or {}).get(mid) or {}
+        m = by_id.get(mid) or {}
+        vendor = m.get('vendor') or ''
+        lk = ALLROUND_LOGO.get(vendor)
+        path = 'assets/logos/%s.svg' % lk if lk else None
+        region = (m.get('region') or '').lower()
+        cs, ts = (e.get('categories') or {}), (e.get('tasks') or {})
+        cat_scores = {k: cs[k] for k in cat_keys if k in cs}
+        task_scores = {k: ts[k] for k in task_keys if k in ts}
+        zero_list = []
+        for k, v in task_scores.items():
+            if v == 0:   # 零分/拒答：UP 主逐条记录原因，无记录者只标零分不编原因
+                r = (reasons.get(k) or {}).get(mid) or {}
+                zero_list.append({'t': k, 'kind': r.get('kind'), 'zh': r.get('zh')})
+        cost = e.get('cost') or {}
+        rows.append({
+            '_id': 'r%d' % len(rows), 'id': mid,
+            'n': m.get('name') or mid, 'c': vendor,
+            'country': region if region in ('cn', 'us') else country_of(vendor),
+            'logo': path, 'logoDark': logo_dark(path),
+            'total': e.get('total'), 'rank': e.get('rank'),
+            'status': e.get('status'), 'done': e.get('done'),
+            'kinds': e.get('kinds') or {},
+            'cats': cat_scores, 'tasks': task_scores,
+            'agent': m.get('agent'), 'effort': m.get('effort'),
+            'tested': m.get('tested') or None, 'rel': m.get('released') or None,
+            'zeros': zero_list,
+            'cost': {'cny': cost.get('cny'), 'basis': cost.get('basis'), 'method': cost.get('method'),
+                     'api_usd': cost.get('api_usd'), 'api_cny': cost.get('api_cny'),
+                     'tokens': cost.get('tokens'), 'tps': cost.get('tps'),
+                     'plan': (cost.get('plan') or {}).get('name')},
+        })
+    ranked = [r for r in rows if r['status'] == 'ranked' and r['total'] is not None]
+    data = {'updated': scores.get('updated'), 'repo': ALLROUND_REPO, 'site': ALLROUND_SITE,
+            'cost_source': scores.get('cost_source') or {},
+            'categories': cats, 'tasks': tasks, 'models': rows,
+            'counts': {'models': len(rows), 'ranked': len(ranked), 'categories': len(cats),
+                       'tasks': len(tasks), 'zero_pairs': sum(len(r['zeros']) for r in rows)}}
+    return data, None, None
+
+
 def main():
     rawroot = os.path.join(HERE, 'data', 'raw')
     dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
@@ -486,6 +575,22 @@ def main():
     omniscience, omni_status, omni_error = resolve_omniscience(fact_raw)
     if omni_status:
         print('WARN: AA-Omniscience 解析不足 50 行 -> %s；不阻断发版，面板显示空态' % omni_status)
+    # v2.18.0：AI 十项全能。源文件缺失 → 空态；解析漂移（类别/题目数、已排名数、分数越界）→ 停止发版。
+    allround, ar_status, ar_error = parse_allround(load_allround_raw(rawdir))
+    if ar_status:
+        allround = {**allround, 'status': ar_status, 'error': ar_error}
+        print('WARN: 十项全能 %s：%s；不阻断发版，面板显示空态' % (ar_status, ar_error))
+    else:
+        ac = allround['counts']
+        if ac['categories'] != 10 or ac['tasks'] != 13:
+            print('ERR: 十项全能 类别/题目数 %d/%d ≠ 10/13，上游改版？' % (ac['categories'], ac['tasks'])); sys.exit(1)
+        if ac['ranked'] < 20:
+            print('ERR: 十项全能已排名模型 %d (<20)，上游改版？' % ac['ranked']); sys.exit(1)
+        bad = [r['n'] for r in allround['models'] if r['total'] is not None and not (0 <= r['total'] <= 100)]
+        if bad:
+            print('ERR: 十项全能总分越界 %s' % bad[:5]); sys.exit(1)
+        print('allround: %d models (%d ranked) | %d categories | %d tasks | %d zero-score pairs' %
+              (ac['models'], ac['ranked'], ac['categories'], ac['tasks'], ac['zero_pairs']))
     fact_meta = {
         'epoch': {
             'url': 'https://epoch.ai/data/benchmarks.csv',
@@ -536,7 +641,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.17.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.18.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
@@ -552,7 +657,7 @@ def main():
                      'open_conflicts': open_conflicts, 'open_unresolved': open_unresolved,
                      'fallback': fallback, 'missed': missed},
             'aa': aa, 'aihot': aihot, 'facts': facts, 'fact_audit': fact_audit,
-            'vectara': vectara, 'omniscience': omniscience,
+            'vectara': vectara, 'omniscience': omniscience, 'allround': allround,
             'image': media.get('image', []), 'video': media.get('video', [])}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
     for _out in (dest, os.path.join(HERE, 'data', 'latest.json')):
