@@ -1,0 +1,554 @@
+{
+ "board": "https://artificialanalysis.ai/leaderboards/models",
+ "weeks": [
+  {
+   "week": "2026-08-23",
+   "ts": "20260823025514",
+   "captured": "2026-08-23 25:51 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260823025514id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "223ROXN45SQ3T2GWYE4VM2P3VNPPCZEU",
+   "candidates": [
+    {
+     "ts": "20260823025514",
+     "diff_days": 0,
+     "gate": {
+      "population": 271,
+      "rows": 263,
+      "with_cost": 109,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-08-30",
+   "ts": "20260830031414",
+   "captured": "2026-08-30 31:41 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260830031414id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "QLOWX6SCIUFDR7RVWW4KL7PXE74FMFR5",
+   "candidates": [
+    {
+     "ts": "20260830031414",
+     "diff_days": 0,
+     "gate": {
+      "population": 279,
+      "rows": 271,
+      "with_cost": 117,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-09-06",
+   "ts": "20260906025728",
+   "captured": "2026-09-06 25:72 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260906025728id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "RAU5QFUXWSH4C5ASUGI67FVAZA3SKQNT",
+   "candidates": [
+    {
+     "ts": "20260906025728",
+     "diff_days": 0,
+     "gate": {
+      "population": 298,
+      "rows": 290,
+      "with_cost": 53,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-09-13",
+   "ts": "20260913030223",
+   "captured": "2026-09-13 30:22 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260913030223id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "FJXVVNIGUEFND7RRXABFAWI6P3Y4A6VX",
+   "candidates": [
+    {
+     "ts": "20260913030223",
+     "diff_days": 0,
+     "gate": {
+      "population": 301,
+      "rows": 297,
+      "with_cost": 111,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-09-20",
+   "ts": "20260920030217",
+   "captured": "2026-09-20 30:21 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260920030217id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "XYUKOWVIWSEFS2IBIHNXKFBM433DLPWA",
+   "candidates": [
+    {
+     "ts": "20260920030217",
+     "diff_days": 0,
+     "gate": {
+      "population": 272,
+      "rows": 268,
+      "with_cost": 96,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-09-27",
+   "ts": "20260927030228",
+   "captured": "2026-09-27 30:22 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20260927030228id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "YXFCOGGGSCES5SXSLI6YGK3TSC3YCENQ",
+   "candidates": [
+    {
+     "ts": "20260927030228",
+     "diff_days": 0,
+     "gate": {
+      "population": 269,
+      "rows": 265,
+      "with_cost": 102,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-10-04",
+   "ts": "20261004030321",
+   "captured": "2026-10-04 30:32 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261004030321id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "F54WHLLUNOJZAJ2BCLZV2JIAUIRMMAAW",
+   "candidates": [
+    {
+     "ts": "20261004030321",
+     "diff_days": 0,
+     "gate": {
+      "population": 263,
+      "rows": 259,
+      "with_cost": 107,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-10-11",
+   "ts": "20261011010254",
+   "captured": "2026-10-11 10:25 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261011010254id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "P5GQQXC5DAF3JAIHDQR5BEDVLLTCAD5O",
+   "candidates": [
+    {
+     "ts": "20261011010254",
+     "diff_days": 0,
+     "gate": {
+      "population": 267,
+      "rows": 262,
+      "with_cost": 113,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-10-18",
+   "ts": "20261018030539",
+   "captured": "2026-10-18 30:53 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261018030539id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "MH74UXMRJN34MADQWLEC4QYHJMJ4WTHQ",
+   "candidates": [
+    {
+     "ts": "20261018030539",
+     "diff_days": 0,
+     "gate": {
+      "population": 273,
+      "rows": 268,
+      "with_cost": 120,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-10-25",
+   "ts": "20261025010259",
+   "captured": "2026-10-25 10:25 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261025010259id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "RB3KCJAWVTHUBIY435K5QNNJXDWNZO2E",
+   "candidates": [
+    {
+     "ts": "20261025010259",
+     "diff_days": 0,
+     "gate": {
+      "population": 272,
+      "rows": 266,
+      "with_cost": 117,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-11-01",
+   "ts": "20261101010321",
+   "captured": "2026-11-01 10:32 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261101010321id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "EC7V6SYLKBT5LEVLTSF45TTJNAFVOT4G",
+   "candidates": [
+    {
+     "ts": "20261101010321",
+     "diff_days": 0,
+     "gate": {
+      "population": 275,
+      "rows": 86,
+      "with_cost": 81,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-11-08",
+   "ts": "20261108010321",
+   "captured": "2026-11-08 10:32 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261108010321id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "N5OZRBPCQLGZG3HOQIAT5R5I67WEXWDV",
+   "candidates": [
+    {
+     "ts": "20261108010321",
+     "diff_days": 0,
+     "gate": {
+      "population": 282,
+      "rows": 99,
+      "with_cost": 92,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-11-15",
+   "ts": "20261115081836",
+   "captured": "2026-11-15 81:83 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261115081836id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "XRCRPII3H7ADEMKFWKWSMGTRGHDTXWUU",
+   "candidates": [
+    {
+     "ts": "20261115081836",
+     "diff_days": 0,
+     "gate": {
+      "population": 290,
+      "rows": 113,
+      "with_cost": 105,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-11-22",
+   "ts": "20261122010336",
+   "captured": "2026-11-22 10:33 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261122010336id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "F5SJK2TCGSUK44L3UKFXMXR2MAIZJBTK",
+   "candidates": [
+    {
+     "ts": "20261122010336",
+     "diff_days": 0,
+     "gate": {
+      "population": 288,
+      "rows": 126,
+      "with_cost": 110,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-11-29",
+   "ts": "20261129010554",
+   "captured": "2026-11-29 10:55 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261129010554id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "ZFVBMOJJ5TRVJSQUZT2ZQ35AAAQIU7YI",
+   "candidates": [
+    {
+     "ts": "20261129010554",
+     "diff_days": 0,
+     "gate": {
+      "population": 292,
+      "rows": 127,
+      "with_cost": 112,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-12-06",
+   "ts": "20261206010336",
+   "captured": "2026-12-06 10:33 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261206010336id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "N4FVFA5GRUTYKXCK7DSHKDQUKSBLVZR7",
+   "candidates": [
+    {
+     "ts": "20261206010336",
+     "diff_days": 0,
+     "gate": {
+      "population": 293,
+      "rows": 127,
+      "with_cost": 111,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-12-13",
+   "ts": "20261213010528",
+   "captured": "2026-12-13 10:52 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261213010528id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "WFRRBZDXPND63RKDOTA6THVHAN5WUJS6",
+   "candidates": [
+    {
+     "ts": "20261213010528",
+     "diff_days": 0,
+     "gate": {
+      "population": 301,
+      "rows": 140,
+      "with_cost": 121,
+      "pass": true
+     }
+    }
+   ]
+  },
+  {
+   "week": "2026-12-20",
+   "ts": "20261220011406",
+   "captured": "2026-12-20 11:40 UTC",
+   "diff_days": 0,
+   "picked_reason": "nearest-pass",
+   "url": "https://web.archive.org/web/20261220011406id_/https://artificialanalysis.ai/leaderboards/models",
+   "cdx_digest": "Y42QG7VW65QEM5PBIIY6HQBPBWUGLKIN",
+   "candidates": [
+    {
+     "ts": "20261220011406",
+     "diff_days": 0,
+     "gate": {
+      "population": 309,
+      "rows": 94,
+      "with_cost": 92,
+      "pass": true
+     }
+    }
+   ]
+  }
+ ],
+ "files": {
+  "20260823025514": {
+   "file": "20260823025514.html.gz",
+   "sha256": "c2c761da289a76548d38b22d10a1d0c8b94c515bcfd0886f833f61c8f612d0fe",
+   "gzip_bytes": 587884,
+   "text_bytes": 5074272,
+   "origin": "local-cache"
+  },
+  "20260830031414": {
+   "file": "20260830031414.html.gz",
+   "sha256": "3f53d340f9bb51d94f42818358ca1460abb1c162d99b38e558afcca690b36d37",
+   "gzip_bytes": 578667,
+   "text_bytes": 4514129,
+   "origin": "local-cache"
+  },
+  "20260906025728": {
+   "file": "20260906025728.html.gz",
+   "sha256": "8d2b3e34abbd539c1b390c82b905ac2ee8bc71aa26a0d03c4bd8dcf5b9bae19d",
+   "gzip_bytes": 546279,
+   "text_bytes": 4473881,
+   "origin": "local-cache"
+  },
+  "20260913030223": {
+   "file": "20260913030223.html.gz",
+   "sha256": "d7b906c84cb18d98c1f66629cd32a5c0359a055c8ef026d3f5c70d94ce1bfe84",
+   "gzip_bytes": 216197,
+   "text_bytes": 2760733,
+   "origin": "local-cache"
+  },
+  "20260920030217": {
+   "file": "20260920030217.html.gz",
+   "sha256": "c5f9a0d826ca027d785a4db5f65d7d0f652a27ab60328c8cbc9bdbe88b7615c2",
+   "gzip_bytes": 219560,
+   "text_bytes": 2690422,
+   "origin": "wayback"
+  },
+  "20260927030228": {
+   "file": "20260927030228.html.gz",
+   "sha256": "e8590f7a31a258dcb7d95ce61650b9a9a84884e51254b69c04fc0206c045dbef",
+   "gzip_bytes": 222378,
+   "text_bytes": 2704908,
+   "origin": "local-cache"
+  },
+  "20261004030321": {
+   "file": "20261004030321.html.gz",
+   "sha256": "5904adb872358eb54a7af4a0d401690317da752147e4a0ff279d15649f4ad721",
+   "gzip_bytes": 224215,
+   "text_bytes": 2423575,
+   "origin": "local-cache"
+  },
+  "20261011010254": {
+   "file": "20261011010254.html.gz",
+   "sha256": "afabbd4c0323c056428fd10e1c6830652d3930e153be536bc1b5cf16727d91ba",
+   "gzip_bytes": 226036,
+   "text_bytes": 2444861,
+   "origin": "wayback"
+  },
+  "20261018030539": {
+   "file": "20261018030539.html.gz",
+   "sha256": "3b03b196de880e3ff18e2cefc2a5dab941d6b2502661de1610b4fc774028df5c",
+   "gzip_bytes": 148566,
+   "text_bytes": 1898501,
+   "origin": "wayback"
+  },
+  "20261025010259": {
+   "file": "20261025010259.html.gz",
+   "sha256": "8af70a4e944943f6af1bb8ef259663a81fef95e9238ad3301a062c1d0c6963f3",
+   "gzip_bytes": 151080,
+   "text_bytes": 1907504,
+   "origin": "local-cache"
+  },
+  "20261101010321": {
+   "file": "20261101010321.html.gz",
+   "sha256": "7b99b723f583bade064d5795f2f277f15c40b91e7063f295b16c82a5ff9c2c4d",
+   "gzip_bytes": 153492,
+   "text_bytes": 1907516,
+   "origin": "wayback"
+  },
+  "20261108010321": {
+   "file": "20261108010321.html.gz",
+   "sha256": "7d3e55a1cb7630bda384683caa46dfe6c39ff1675e660714383b0944aa758ffc",
+   "gzip_bytes": 136390,
+   "text_bytes": 1763424,
+   "origin": "wayback"
+  },
+  "20261115081836": {
+   "file": "20261115081836.html.gz",
+   "sha256": "4596acfda58e5cec4ac0f3ee4a7f8adf0aca94ff47842754f1a9635ea7338b03",
+   "gzip_bytes": 134139,
+   "text_bytes": 1444140,
+   "origin": "local-cache"
+  },
+  "20261122010336": {
+   "file": "20261122010336.html.gz",
+   "sha256": "324c85db1c92acd180a315c542cc9d8c98d253c96eef77c519d0445f9cd68fdb",
+   "gzip_bytes": 134063,
+   "text_bytes": 1451420,
+   "origin": "local-cache"
+  },
+  "20261129010554": {
+   "file": "20261129010554.html.gz",
+   "sha256": "957714f760f5654e2e4db903cb6467d566b07aaca7df66e62900ec2524383bd6",
+   "gzip_bytes": 136025,
+   "text_bytes": 1464598,
+   "origin": "local-cache"
+  },
+  "20261206010336": {
+   "file": "20261206010336.html.gz",
+   "sha256": "6114fb381d0bbd39873d54a347283d79086aeef83be0d432ab7024a36d4f297b",
+   "gzip_bytes": 142744,
+   "text_bytes": 1506180,
+   "origin": "local-cache"
+  },
+  "20261213010528": {
+   "file": "20261213010528.html.gz",
+   "sha256": "52712d9b881216d5d1e555bfdeecf4c0ffe841e192b44274aa79d0172a8bf375",
+   "gzip_bytes": 145924,
+   "text_bytes": 1530070,
+   "origin": "local-cache"
+  },
+  "20261220011406": {
+   "file": "20261220011406.html.gz",
+   "sha256": "b7785d9acfb5a4bb27bd8011c9f288b9cd1488483114018d320ebc803804f3b8",
+   "gzip_bytes": 120195,
+   "text_bytes": 1352394,
+   "origin": "wayback"
+  },
+  "20261101035952": {
+   "file": "20261101035952.html.gz",
+   "sha256": "7b99b723f583bade064d5795f2f277f15c40b91e7063f295b16c82a5ff9c2c4d",
+   "gzip_bytes": 153492,
+   "text_bytes": 1907516,
+   "origin": "wayback"
+  },
+  "20261031012644": {
+   "file": "20261031012644.html.gz",
+   "sha256": "b71f4b4dfb6b1a60d30efb5f8a31e06eccf2a8d7d199be6c5549d3ab58bd9fc6",
+   "gzip_bytes": 153495,
+   "text_bytes": 1907516,
+   "origin": "local-cache"
+  },
+  "20261107010448": {
+   "file": "20261107010448.html.gz",
+   "sha256": "2b35d8544575493df07defba48dce2c8c6710145370798d9c9b80042cdc7a195",
+   "gzip_bytes": 136131,
+   "text_bytes": 1762816,
+   "origin": "local-cache"
+  },
+  "20261107035028": {
+   "file": "20261107035028.html.gz",
+   "sha256": "b5fc6fe29a711d8e997f988334add9d1a818e4a93c06ce90cc7398e961730b9f",
+   "gzip_bytes": 136349,
+   "text_bytes": 1763461,
+   "origin": "wayback"
+  },
+  "20261220063607": {
+   "file": "20261220063607.html.gz",
+   "sha256": "ab28dd2580dd8001a09d4123b90d416eb9b5726b4b09ca897a213d1935687672",
+   "gzip_bytes": 120163,
+   "text_bytes": 1352391,
+   "origin": "local-cache"
+  },
+  "20261220151049": {
+   "file": "20261220151049.html.gz",
+   "sha256": "76e0907d8bd5716de23a06a293cfe990ac7714b8182aa28a5d6a6e8dec686c59",
+   "gzip_bytes": 120148,
+   "text_bytes": 1352411,
+   "origin": "local-cache"
+  }
+ },
+ "count": 18
+}
