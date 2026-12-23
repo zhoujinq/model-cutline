@@ -101,7 +101,7 @@ def main():
     version = vm.group(1) if vm else 'unknown-version'
     outputs = [os.path.join(OUT_DIR, 'model-cutline-%s-offline.html' % version), OUT]
     for dest in outputs:
-        with open(dest, 'w', encoding='utf-8', newline='\n') as f:
+        with open(dest, 'w', encoding='utf-8') as f:   # 平台默认换行：与各平台 git checkout 一致，保证重建与入库文件逐字节一致
             f.write(html)
         print('offline: %s' % dest)
     print('静态内联 %d 处、映射 %d 个数据区资源、%d missing、size %.0f KB' % (

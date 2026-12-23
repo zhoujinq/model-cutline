@@ -49,7 +49,7 @@ out = (tpl.replace('__DATA_JSON__', blob).replace('__TM_JSON__', tm_blob)
        .replace('__NTM__', str(len(tm['index'])))
        .replace('__NAIHOT__', str(m['counts']['aihot'])))
 dest = os.path.join(ROOT, 'index.html')
-with open(dest, 'w', encoding='utf-8', newline='\n') as f:
+with open(dest, 'w', encoding='utf-8') as f:   # 平台默认换行：与各平台 git checkout 一致，保证重建与入库文件逐字节一致
     f.write(out)
 print('index.html %d bytes <- snapshot %s；时光机 %d 周（%.0f KB）' % (
     len(out.encode('utf-8')), data['meta']['stamp'], len(tm['index']), len(tm_blob) / 1024))

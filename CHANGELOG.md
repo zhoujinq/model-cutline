@@ -13,7 +13,7 @@
 - **Wayback 时间戳格式化**：`timemachine_fetch.py` 对 14 位 ts 的小时／分钟下标原用 9:11／11:13（那是 16 位 stamp 的下标），产出 `2026-08-23 25:51 UTC`；改为 8:10／10:12 后 18 周 `captured` 就地修正（08-23 现为 `2026-08-23 02:55 UTC`、12-20 为 `2026-12-20 01:14 UTC`），重建周文件后 `--check` 18 周全部一致。
 - **离线版体积**：旧 `build_offline.py` 对每处 `assets/...` 逐处内联，18 周数据下同一张 logo 出现 2731 次、离线版涨到 9066 KB；改为按行遮罩数据区（`^window\.__(?:DATA|TM)__\s*=\s*\{.*\};\s*$`），静态区仍逐处内联，数据区每个不同路径只内联一次写进 `window.__ASSETS__`，`app.js` 新增 `assetSrc()` 取用。离线版 2077 KB、0 缺失、映射 18 个数据区资源。
 - **图表面板显隐**：`#panel-tm-chart` 此前永不 hidden，导致 `.panel:not([hidden])` 枚举在图像／视频类别下误判到时光机面板；改为随视图显隐（`setView` 置 `tmc.hidden = v !== 'tm'`，`setCat` 媒体分支置 hidden），模板初始即带 `hidden`。
-- **CRLF 归一**：仓库 `core.autocrlf=true` 下，Python 文本模式重写会把源文件变成 CRLF，并静默改写已发布离线版（logo data URI 多出 `DQo=`）。`build_site_v2.py`／`build_offline.py` 改为 `newline=''` 读入、LF 写出，`build_offline.py` 对 `.svg` 先 CRLF→LF 再 base64；已发布 v2.18.2 离线版已 `git checkout` 逐字节恢复，v2.19.0 离线版 17 个 logo data URI 与已发布版完全一致（仅多 1 个历史周独有 logo）。`core.test.mjs` 相关断言改为换行符无关。
+- **CRLF 归一**：仓库 `core.autocrlf=true` 下，Python 文本模式重写会把源文件变成 CRLF，并静默改写已发布离线版（logo data URI 多出 `DQo=`）。`build_site_v2.py`／`build_offline.py` 改为 `newline=''` 读入并归一为 LF，**写出保持平台默认换行**（Windows CRLF／Linux LF，与各平台 git checkout 一致——强制 LF 会让「重建产物与入库文件逐字节一致」这条闸门在 Windows 上失败），`build_offline.py` 对 `.svg` 先 CRLF→LF 再 base64，使 data URI 与工作区换行无关；已发布 v2.18.2 离线版已 `git checkout` 逐字节恢复，v2.19.0 离线版 17 个 logo data URI 与已发布版完全一致（仅多 1 个历史周独有 logo）。`core.test.mjs` 相关断言改为换行符无关。
 
 ### 变更
 - 版本位点 v2.19.0；`VIEWS` 增加 `tm`，新增 `parseHash` 支持 `#tm` / `#tm-<周日>` / `#tm-today`；`build_site_v2.py` 注入 `__TM_JSON__` 与 `__NTM__`；模板新增 `.tm-bar/.tm-weeks/.tm-chip/.tm-meta/.tm-notes` 样式与 `#f-maker{max-width:190px}`（工具条高度在 1490／1280 宽下稳定 67／68px）。
