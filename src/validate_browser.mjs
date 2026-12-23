@@ -1,4 +1,4 @@
-// v2.18.1 真实数据浏览器验收。
+// v2.18.2 真实数据浏览器验收。
 // 运行：node src/validate_browser.mjs --url http://127.0.0.1:8765/ --offline offline/model-cutline-offline.html
 // 本地未安装 playwright 时，可用 PLAYWRIGHT_PATH 指向其包目录，EDGE_PATH 指向本机 Edge/Chrome。
 import { createRequire } from "node:module";
@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.18.1", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.18.2", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -72,8 +72,8 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.1" && window.__DATA__.meta.stamp === "20261223T071019Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.1-20261223", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.2" && window.__DATA__.meta.stamp === "20261223T071019Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.2-20261223", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("选项卡顺序：十项全能排第 2", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "table", "method"]), tabOrder);
   const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
@@ -221,7 +221,7 @@ try {
   await page.locator("#f-open").click();
   await page.waitForTimeout(200);
 
-  // v2.18.1：币种单位标签随币种联动（默认人民币 → RMB）+ 成本图 AA 官方口径按钮
+  // v2.18.2：币种单位随币种联动（默认人民币 → RMB）+ 不再有 AA 官方口径切换按钮
   const axisEn = async () => page.evaluate(() => [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent));
   const thCt = async () => page.locator('#tbl th[data-k="ct"] .en-sub').textContent();
   const thPr = async () => page.locator('#tbl th[data-k="pr"] [data-cur-label="pr"]').textContent();
@@ -229,6 +229,11 @@ try {
   check("默认人民币：成本轴与表头单位为 RMB、折算价表头为 ¥",
     (await axisEn()).some(t => t.includes("Cost per Task (RMB)")) && (await thCt()) === "Cost per Task (RMB)" && (await thPr()).includes("¥"),
     { axis: await axisEn(), th: await thCt(), pr: await thPr() });
+  const marks = await page.evaluate(() => {
+    const p = document.getElementById("panel-cost");
+    return { usd: (p.innerText.match(/USD/g) || []).length, cny: (p.innerText.match(/CNY/g) || []).length, btn: document.querySelectorAll("#cost-mode").length };
+  });
+  check("人民币态下成本面板不出现 USD / CNY 标志，也没有 AA 官方口径按钮", marks.usd === 0 && marks.cny === 0 && marks.btn === 0, marks);
   await page.locator('.seg-cur button[data-cur="usd"]').click();
   await page.waitForTimeout(250);
   check("切美元：成本轴与表头单位变 USD、折算价表头变 $",
@@ -237,33 +242,8 @@ try {
   await page.locator('.seg-cur button[data-cur="cny"]').click();
   await page.waitForTimeout(250);
   check("切回人民币：单位回到 RMB", (await axisEn()).some(t => t.includes("Cost per Task (RMB)")), await axisEn());
-
-  await page.locator("#cost-mode").click();
-  await page.waitForTimeout(350);
-  const official = await page.evaluate(() => ({
-    axis: [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent),
-    title: document.querySelector("#panel-cost h2").textContent,
-    chips: document.querySelectorAll("#panel-cost .chip").length,
-    front: document.querySelectorAll("#panel-cost .chip.front").length,
-    lowBadges: document.querySelectorAll("#panel-cost .badge.low").length,
-    disabled: ["f-min", "min-score", "f-top"].map(id => document.getElementById(id).disabled),
-    curDisabled: document.querySelector('.seg-cur button[data-cur="cny"]').disabled,
-    pressed: document.getElementById("cost-mode").getAttribute("aria-pressed"),
-  }));
-  check("AA 官方口径：美元原值 + 全配置入图（多于本站前 30）",
-    official.axis.some(t => t.includes("AA official")) && official.chips > costChips && official.chips > 30 && official.pressed === "true", official);
-  check("AA 官方口径：起评线 / 每模型仅最高档 / 计价币种控件置灰", official.disabled.every(Boolean) && official.curDisabled === true, official);
-  check("AA 官方口径：标题写明口径且不再标起评线徽标", official.title.includes("AA 官方口径") && official.lowBadges === 0, official);
-  await page.locator("#cost-mode").click();
-  await page.waitForTimeout(350);
-  const back = await page.evaluate(() => ({
-    chips: document.querySelectorAll("#panel-cost .chip").length,
-    axis: [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent),
-    minDisabled: document.getElementById("f-min").disabled,
-    pressed: document.getElementById("cost-mode").getAttribute("aria-pressed"),
-  }));
-  check("切回本站口径：恢复前 30、RMB 单位与控件可用",
-    back.chips === costChips && back.axis.some(t => t.includes("Cost per Task (RMB)")) && back.minDisabled === false && back.pressed === "false", { ...back, costChips });
+  const costFront = await page.locator("#panel-cost .chip.front").count();
+  check("成本图回到本站口径：30 点 / 8 前沿", costChips === 30 && costFront === 8, { chips: costChips, front: costFront });
   await context.close();
 
   if (offline) {

@@ -209,20 +209,21 @@ test('v2.18.1 币种单位标签：英文不再写死 USD，随币种联动，�
   assert.doesNotMatch(html, /data-en="ct">Cost per Task \(USD\)/, '表头不得再写死 USD 单位');
 });
 
-test('v2.18.1 成本图 AA 官方口径按钮：默认本站口径，按下切美元原值 + 全配置重算前沿', () => {
+test('v2.18.2 成本口径统一：横轴即 AA 官方 cost_per_task.total_cost，不设 AA 官方口径按钮；币种标志统一 RMB', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
-  assert.match(app, /costMode: 'site'/);
-  assert.match(app, /function costChart\(ch\)/);
-  assert.match(app, /if \(ch\.id !== 'cost' \|\| state\.costMode !== 'aa'\) return ch;/);
-  assert.match(app, /official: true/);
-  assert.match(app, /function passesOfficial\(d\)/);
-  assert.match(app, /ch\.official \? passesOfficial\(d\) : passes\(d, ch\)/);
-  assert.match(app, /const top = ch\.official \? pts : topN\(/);
-  assert.match(app, /id="cost-mode"/);
-  assert.match(app, /state\.costMode = state\.costMode === 'aa' \? 'site' : 'aa';/);
-  assert.match(app, /function syncCostMode\(\)/);
-  assert.match(html, /body\.cost-aa #f-min/);
+  assert.doesNotMatch(app, /costMode/, '不再有成本口径切换状态');
+  assert.doesNotMatch(app, /function costChart\(/, '不再有 AA 官方口径图表分支');
+  assert.doesNotMatch(app, /passesOfficial/, '不再有官方口径筛选分支');
+  assert.doesNotMatch(app, /id="cost-mode"/, '不再渲染 AA 官方口径按钮');
+  assert.doesNotMatch(app, /function syncCostMode\(/, '不再有口径置灰逻辑');
+  assert.doesNotMatch(app, /'CNY'/, '站内不再出现 CNY 币种码，统一 RMB/USD');
+  assert.match(app, /Official Price \(' \+ curCode\(\) \+ '\)'/);
+  assert.match(app, /Official Price \(per 1M tokens · ' \+ curCode\(\) \+ '\)'/);
+  assert.match(app, /cost_per_task\.total_cost/, '成本图说明写明横轴即 AA 官方 API 字段');
+  assert.doesNotMatch(html, /body\.cost-aa/, '模板不再有口径置灰样式');
+  assert.doesNotMatch(html, /切换 AA 官方口径/, '口径区不再宣传已撤销的按钮');
+  assert.doesNotMatch(html, /Cost per Task \(USD\)/, '口径区不再把 USD 写成固定单位');
 });
 
 test('v2.18.1 十项全能：抓取源切到已发布站点数据，面板展示上游标注', () => {

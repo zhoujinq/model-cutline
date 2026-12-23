@@ -2,6 +2,24 @@
 
 本文件记录 v2.15.1 起的版本变更；v2.15.0 及更早版本见 [README.md](README.md#版本)。版本号遵循语义化版本（SemVer）。
 
+## [v2.18.2] - 2026-12-23
+
+### 移除
+- **撤销「切换 AA 官方口径」按钮**：站内「智能分 × 每任务成本」横轴用的就是 AA 官方 API 的每任务成本（`artificial_analysis_intelligence_index_cost.cost_per_task.total_cost`，上一快照 110 条配置中 107 条逐条一致、0 条不一致），美元原值按固定汇率 6.7 折成人民币，再按每模型仅最高档／每榜前 30／起评 ≥30 呈现——与 AA 官方的差别只在折算与筛选，不在数据源，因此不需要切换。v2.18.1 的按钮、`costMode` / `costChart` / `passesOfficial` / `syncCostMode` 状态与 `#cost-mode` 控件、`body.cost-aa` 与 `.aux-open[aria-pressed]` 样式全部移除（v2.18.1 从未推送上线，故用新版本号而非改写历史）。
+
+### 变更
+- **币种标志统一为 RMB**：默认人民币时所有带币种的英文单位一律写 `RMB`（`Cost per Task (RMB)`、`Official Price (RMB)`、`Official Price (per 1M tokens · RMB)`、`Blended Price (per 1M tokens · RMB)`），不再出现「人民币数值 + USD 标志」或 CNY 混用；只有工具条切到美元才显示 `USD`。成本图副标题写明横轴取自 AA 官方字段 `cost_per_task.total_cost`（美元原值 × 固定汇率 6.7 折人民币）。
+- 十项全能面板里 UP 主实测的 API 成本行单独标注「（美元）」，与本站人民币口径区分。
+- 口径区 v2.18.1 条目改写为 v2.18.2 条目；v2.9.0 条目不再写死 `Cost per Task (USD)`。
+
+### 未改动
+- 数据与口径完全不变：快照仍 `20261223T071019Z`（AA Intelligence Index v5.1），AA API 826 配置、有分 110 配置／47 模型、公开榜 42/42、AIHOT 49＋四分类 49/49/49/49、图像 87／视频 44、Epoch SimpleQA Verified 1.2.0 同档连接 26 配置／26 模型、Vectara 120 行；AA-Omniscience 仍「上游改版·暂不可用」；`open_conflicts` 0、`open_unresolved` 为空。
+- 成本图 30 点／8 前沿、事实图 22 点／11 前沿、十项全能 36 行／36 ranked／10 类／13 题／39 零分对；七榜编号 1–7 不变。
+
+### 验收
+- 45 项管道测试＋32 项核心测试＋65 项本地浏览器断言（console 零错误，含「人民币态 `#panel-cost` 内 `USD`／`CNY` 出现 0 次」与「`#cost-mode` 数量 0」）＋8 视图几何审计（cross=0／tb=0、无滚动）全绿；离线版 19 项资源内联、0 缺失。
+- 本地 commit；2026-12-24 00:01（Asia/Shanghai）由本地 gh 推送上线（定时任务 query 同步为 v2.18.2）。
+
 ## [v2.18.1] - 2026-12-23
 
 ### 修复
@@ -16,7 +34,7 @@
 - 测试随版本同步：`core.test.mjs` 29→32 项（币种单位标签、AA 官方口径按钮、十项全能抓取源与上游标注）；`test_pipeline_v2.py` 42→45 项（已发布站点结构／上游标注／名次补齐、旧 `tasks_meta` 兼容、loader 映射）；`validate_browser.mjs` 56→67 项断言（币种联动 3 项、AA 官方口径 4 项、Opus 5.6 与上游标注 3 项、事实图 22 点）。
 
 ### 未改动
-- 站内每任务成本 `ct` 仍直接取 AA 官方 API `artificial_analysis_intelligence_index_cost.cost_per_task.total_cost`；站内与 AA 官方的差别只在固定汇率 6.7 折算、每模型仅最高档、每榜前 30、起评线 ≥30，AA 官方口径按钮只是把这四项还原。
+- 站内每任务成本 `ct` 仍直接取 AA 官方 API `artificial_analysis_intelligence_index_cost.cost_per_task.total_cost`；站内与 AA 官方的差别只在固定汇率 6.7 折算、每模型仅最高档、每榜前 30、起评线 ≥30，AA 官方口径按钮只是把这四项还原。（**该按钮已在 v2.18.2 撤销，且 v2.18.1 从未推送上线。**）
 - 口径逻辑、图表、筛选与交互均不变；AA-Omniscience 仍为「上游改版·暂不可用」；`open_conflicts` 0、`open_unresolved` 为空。
 
 ### 验收
