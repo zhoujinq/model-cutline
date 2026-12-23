@@ -4,6 +4,7 @@ const META = D.meta;
 const FACT_META = META.factuality || {};
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
+                costMode: 'site',   // v2.18.1：'site' 本站口径（默认）| 'aa' AA 官方口径
                 sort: { k: 'i', dir: -1 } };
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
@@ -26,36 +27,41 @@ const curSym = () => CUR_SYM[state.cur];
 const cv = (v, from) => convPrice(v, from, state.cur);
 const moneyCur = (v, from) => num(v) ? curSym() + fmt.money(cv(v, from)) : '—';
 const curName = () => state.cur === 'cny' ? '人民币' : '美元';
+const curCode = () => state.cur === 'cny' ? 'RMB' : 'USD';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* v2.9.0 指标英文名（与单位直接取 AA 榜单页官方表头，避免歧义）；中文名下的小灰字 */
+/* v2.9.0 指标英文名（与单位直接取 AA 榜单页官方表头，避免歧义）；中文名下的小灰字
+   v2.18.1：带币种的英文名不再写死 USD，改为随工具条币种联动（默认人民币 → RMB） */
 const EN = {
-  i: 'AA-Intelligence Index', ct: 'Cost per Task (USD)', tpt: 'Time per Task (min)',
+  i: 'AA-Intelligence Index', get ct() { return 'Cost per Task (' + curCode() + ')'; }, tpt: 'Time per Task (min)',
   ttft: 'Time to First Token (s)', ttfat: 'Time to First Answer Token (s)',
-  sc: 'AIHOT Score', pr: 'Blended Price (per 1M tokens)', t: 'Output Speed (tok/s)',
+  sc: 'AIHOT Score', get pr() { return 'Blended Price (per 1M tokens, ' + curCode() + ')'; }, t: 'Output Speed (tok/s)',
   e2e: 'End-to-End (s)', cov: 'Evaluation Coverage',
   eloImg: 'AA Image Arena Elo', eloVid: 'AA Video Arena Elo',
-  imgPrice: 'Price per Image', vidPrice: 'Price per Minute of Video',
+  get imgPrice() { return 'Price per Image (' + curCode() + ')'; },
+  get vidPrice() { return 'Price per Minute of Video (' + curCode() + ')'; },
   accuracy: 'SimpleQA Verified Accuracy (%)', omniAccuracy: 'AA-Omniscience Accuracy (%)',
   omniNet: 'AA-Omniscience Net Score'
 };
 const en = s => `<span class="en-sub">${esc(s)}</span>`;
+/* v2.18.1：图表标题/坐标轴英文可写成函数，渲染时求值（用于随币种联动） */
+const enOf = v => (typeof v === 'function' ? v() : (v || ''));
 
 const CHARTS = [
-  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', titleEn: 'AA-Intelligence Index × Cost per Task (USD)', tier: 'budget',
-    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: 'Cost per Task (USD)', fmt: v => moneyCur(v, 'usd') },
+  { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', titleEn: () => 'AA-Intelligence Index × Cost per Task (' + curCode() + ')', tier: 'budget',
+    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: () => 'Cost per Task (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
     sub: 'AA 实测跑完全部智能分任务的加权平均成本。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
-  { id: 'fact', src: 'fact', title: '事实准确率 × 每任务成本', titleEn: 'SimpleQA Verified Accuracy × Cost per Task (USD)', tier: 'budget',
-    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: 'Cost per Task (USD)', fmt: v => moneyCur(v, 'usd') },
+  { id: 'fact', src: 'fact', title: '事实准确率 × 每任务成本', titleEn: () => 'SimpleQA Verified Accuracy × Cost per Task (' + curCode() + ')', tier: 'budget',
+    x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: () => 'Cost per Task (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'accuracy', better: 'high', log: false, label: '事实准确率（%）', en: 'SimpleQA Verified Accuracy (%)', fmt: v => fmt.score(v) + '%' },
     sub: 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；横轴为 AA 每任务成本，AA 智能分仅用于筛选与选最高档。同档连接，未参评不补 0；95% 为饱和提示。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更准确' } },
-  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: 'AIHOT Score × Blended Price (per 1M tokens)', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: 'Blended Price (per 1M tokens)', fmt: v => moneyCur(v, 'cny') },
+  { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: () => 'AIHOT Score × Blended Price (per 1M tokens, ' + curCode() + ')', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: () => 'Blended Price (per 1M tokens, ' + curCode() + ')', fmt: v => moneyCur(v, 'cny') },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', en: 'AIHOT Score', fmt: fmt.score },
     sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
@@ -80,13 +86,13 @@ function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch
 function yval(d, ch) { return d[ch.y.f]; }
 /* v2.6.0 类别管道：图像/视频 Arena（Elo × 官方单价），无思考档/起评线概念 */
 const MEDIA = {
-  image: { id: 'image', src: 'image', title: '图像 Elo × 每张图价格', titleEn: 'AA Image Arena Elo × Price per Image', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `每张图价格（${curName()} · 对数刻度）`, en: 'Price per Image', fmt: v => moneyCur(v, 'usd') },
+  image: { id: 'image', src: 'image', title: '图像 Elo × 每张图价格', titleEn: () => 'AA Image Arena Elo × Price per Image (' + curCode() + ')', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每张图价格（${curName()} · 对数刻度）`, en: () => 'Price per Image (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'elo', better: 'high', log: false, label: 'AA 图像 Elo', en: 'AA Image Arena Elo', fmt: fmt.score },
     sub: 'AA Image Arena 人类盲投 Elo；价格按 AA 收录官方 API 价折算每张图（$/1k imgs ÷ 1000）。无 API 者不入图。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } },
-  video: { id: 'video', src: 'video', title: '视频 Elo × 每分钟视频价格', titleEn: 'AA Video Arena Elo × Price per Minute of Video', tier: 'budget',
-    x: { f: 'price', better: 'low', log: true, label: () => `每分钟视频价格（${curName()} · 对数刻度）`, en: 'Price per Minute of Video', fmt: v => moneyCur(v, 'usd') },
+  video: { id: 'video', src: 'video', title: '视频 Elo × 每分钟视频价格', titleEn: () => 'AA Video Arena Elo × Price per Minute of Video (' + curCode() + ')', tier: 'budget',
+    x: { f: 'price', better: 'low', log: true, label: () => `每分钟视频价格（${curName()} · 对数刻度）`, en: () => 'Price per Minute of Video (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'elo', better: 'high', log: false, label: 'AA 视频 Elo', en: 'AA Video Arena Elo', fmt: fmt.score },
     sub: 'AA Video Arena 人类盲投 Elo；价格按 AA 收录官方 API 价（$/min 生成视频）。无 API 者不入图。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · Elo 更高' } }
@@ -119,12 +125,27 @@ function passes(d, ch) {
   }
   return true;
 }
+/* v2.18.1 AA 官方口径：只保留用户筛选（国产/开源/厂商/国家/思考档/搜索），
+   不套本站口径里的起评线与「每模型仅最高档」 */
+function passesOfficial(d) {
+  if (state.cn && !d.cn) return false;
+  if (state.open && !d.o) return false;
+  if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
+  if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
+  if (state.eff !== 'all' && (d.e || '') !== state.eff) return false;
+  if (state.q) {
+    const q = state.q.toLowerCase();
+    if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q) ||
+          labelOf(d.c).toLowerCase().includes(q))) return false;
+  }
+  return true;
+}
 function points(ch) {
   const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [] }[ch.src];
-  let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
+  let arr = src.filter(d => ch.official ? passesOfficial(d) : passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
-  if ((ch.src === 'aa' || ch.src === 'fact') && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
+  if ((ch.src === 'aa' || ch.src === 'fact') && state.topOnly && !ch.official) {   // 默认每模型只留最高思考档；关掉开关则全档入图
     arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
@@ -145,29 +166,43 @@ function scaleLin(vs) {
   return { lo, hi, ticks: linTicks(lo, hi, 6), pos: v => (v - lo) / (hi - lo) };
 }
 
-function badges(d) {
+function badges(d, off) {
   return (d.cn ? '<span class="badge cn">国产</span>' : '') + (d.o ? '<span class="badge o">开源</span>' : '') +
-         (num(d.i) && d.i < state.minScore ? `<span class="badge low">&lt;${state.minScore}</span>` : '');
+         (num(d.i) && d.i < state.minScore && !off ? `<span class="badge low">&lt;${state.minScore}</span>` : '');
+}
+
+/* v2.18.1 成本图「AA 官方口径」：横轴用 AA 官方美元原值（不按固定汇率折算）、全部思考档配置入图、
+   不设起评线、不取每榜前 30，阶梯线按全配置重算；默认仍是本站口径 */
+function costChart(ch) {
+  if (ch.id !== 'cost' || state.costMode !== 'aa') return ch;
+  return { ...ch, official: true,
+    title: '智能分 × 每任务成本（AA 官方口径）',
+    titleEn: () => 'AA-Intelligence Index × Cost per Task (USD, AA official)',
+    x: { ...ch.x, label: () => '每任务成本（AA 官方美元原值 · 对数刻度）', en: () => 'Cost per Task (USD, AA official)',
+         fmt: v => num(v) ? '$' + fmt.money(v) : '—' },
+    sub: 'AA 官方口径：横轴为 AA 官方 API 的 cost_per_task.total_cost 美元原值，不按固定汇率折算；全部思考档配置入图，不设起评线、不取每榜前 30；阶梯线按全配置重算。国产 / 开源 / 厂商 / 国家 / 思考档 / 搜索筛选仍生效。' };
 }
 
 function renderChart(ch, animate) {
+  ch = costChart(ch);
   const panel = document.getElementById(isMedia(ch) ? 'panel-media' : 'panel-' + ch.id);
   const pts = points(ch);
-  const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>' : '';
+  const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>'
+    : (ch.id === 'cost' ? `<button class="aux-open" id="cost-mode" type="button" aria-pressed="${state.costMode === 'aa'}" title="默认本站口径：固定汇率 6.7 折算 + 每模型仅最高档 + 起评线 + 每榜前 30；按下切到 AA 官方口径：美元原值 + 全部思考档 + 不设起评线 + 不取前 30">${state.costMode === 'aa' ? '切回本站口径' : '切换 AA 官方口径'}</button>` : '');
   let sub = ch.sub;
   if (ch.id === 'fact' && pts.length) {
     const maxAccuracy = Math.max(...pts.map(p => p._y));
     if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
   }
-  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(ch.titleEn || '')}</span></h2><span class="sub">${esc(sub)}</span>${aux}</div>`;
+  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(enOf(ch.titleEn))}</span></h2><span class="sub">${esc(sub)}</span>${aux}</div>`;
   if (!pts.length) {
     panel.innerHTML = head + `<div class="sheet"><svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tick">当前筛选下没有可用数据；未收录不补 0</text></svg></div><aside class="front-list"></aside>`;
     return;
   }
-  const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
+  const top = ch.official ? pts : topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
   const fr = pareto(top.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better);
   const frIds = new Set(fr.map(p => p._id));
-  const shown = top;                        // 斩杀线只统计每榜前 30 个模型
+  const shown = top;                        // 本站口径：斩杀线只统计每榜前 30 个模型；AA 官方口径：全配置入图
   const sx = ch.x.log ? scaleLog(pts.map(p => p._x)) : scaleLin(pts.map(p => p._x));
   const sy = ch.id === 'fact' ? scaleLin(pts.map(p => p._y).concat(95)) : (ch.y.log ? scaleLog(pts.map(p => p._y)) : scaleLin(pts.map(p => p._y)));
   const X = v => ML + sx.pos(v) * IW;
@@ -184,9 +219,9 @@ function renderChart(ch, animate) {
   });
   const xLab = typeof ch.x.label === 'function' ? ch.x.label() : ch.x.label;
   g += `<text x="${ML + IW / 2}" y="${H - 25}" text-anchor="middle" class="axis-title">${esc(xLab)}</text>` +
-       `<text x="${ML + IW / 2}" y="${H - 11}" text-anchor="middle" class="axis-en">${esc(ch.x.en || '')}</text>`;
+       `<text x="${ML + IW / 2}" y="${H - 11}" text-anchor="middle" class="axis-en">${esc(enOf(ch.x.en))}</text>`;
   g += `<text transform="translate(12 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-title">${esc(ch.y.label)}</text>` +
-       `<text transform="translate(26 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-en">${esc(ch.y.en || '')}</text>`;
+       `<text transform="translate(26 ${MT + IH / 2}) rotate(-90)" text-anchor="middle" class="axis-en">${esc(enOf(ch.y.en))}</text>`;
 
   if (ch.id === 'fact' && sy.lo <= 95 && sy.hi >= 95) {
     const ry = Y(95);
@@ -200,7 +235,7 @@ function renderChart(ch, animate) {
 
   const chip = (p, on) => {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
-    const low = num(p.i) && p.i < state.minScore;
+    const low = num(p.i) && p.i < state.minScore && !ch.official;
     const inner = p.logo
       ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
@@ -278,7 +313,7 @@ function renderChart(ch, animate) {
     const best = list.reduce((m, p) => scoreOf(p) > scoreOf(m) ? p : m, list[0]);
     const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(best._x) : '≥ ' + ch.x.fmt(best._x);
     const items = list.sort((a, c) => scoreOf(c) - scoreOf(a)).map(p =>
-      `<li data-id="${esc(p._id)}" title="点击查看模型详情">${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
+      `<li data-id="${esc(p._id)}" title="点击查看模型详情">${badges(p, ch.official)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
       `<span class="vv">${esc(ch.y.fmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
     const tierTitle = ch.id === 'fact' ? ch.y.fmt(scoreOf(best)) + ' 准确率档' : ch.y.fmt(scoreOf(best)) + ' 分档';
     return `<div class="tier"><div class="tier-head"><span class="t">${esc(tierTitle)}</span>` +
@@ -296,7 +331,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${qualityRule}；入图 ${shown.length} 个模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${qualityRule}；入图 ${shown.length} 个${ch.official ? '配置（AA 官方口径：全部思考档、不设起评线、不取前 30）' : `模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}）`}，线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + auditHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -610,7 +645,8 @@ const arBar = (label, v, tip) =>
   `<span class="v">${arVal(v)}</span></div>`;
 function arDetail(d) {
   const cats = (AR.categories || []).map(c => arBar(c.short || c.name || c.key, d.cats ? d.cats[c.key] : null, c.brief)).join('');
-  const tasks = (AR.tasks || []).map(t => arBar(t.short || t.key, d.tasks ? d.tasks[t.key] : null, t.brief)).join('');
+  const tasks = (AR.tasks || []).map(t => arBar(t.short || t.key, d.tasks ? d.tasks[t.key] : null,
+    [t.brief, t.min ? '限时 ' + t.min + ' 分钟' : '', t.kind === 'design' ? '主动设计题' : (t.kind === 'standard' ? '标准评判题' : '')].filter(Boolean).join(' · '))).join('');
   const kv = [];
   if (d.agent) kv.push(['参测 harness', d.agent + (d.effort ? ' · ' + d.effort : '')]);
   if (d.tested) kv.push(['测试日期', d.tested]);
@@ -627,6 +663,14 @@ function arDetail(d) {
            `<div class="r"${note ? ` title="${esc(note)}"` : ''}>${esc(z.zh || '上游未记录原因')}</div></div>`;
   }).join('');
   const c = d.cost || {}, costRows = [];
+  const notes = (d.notes || []).map(n => {   // v2.18.1：上游 task_info 标注（手动补分来源 / 评分员异常说明）原样展示
+    const t = (AR.tasks || []).find(x => x.key === n.t);
+    const parts = [];
+    if (n.source) parts.push('来源 ' + n.source);
+    (n.anomalies || []).forEach(a => parts.push(a));
+    return `<div class="ar-zero"><div class="t">${esc((t && (t.short || t.key)) || n.t)} · 上游标注</div>` +
+           `<div class="r">${esc(parts.join('；') || '（上游未附文字说明）')}</div></div>`;
+  }).join('');
   if (num(c.cny)) costRows.push(['订阅额度折算', '¥' + arMoney(c.cny)]);
   if (num(c.api_usd)) costRows.push(['按 API 价折算', '$' + arMoney(c.api_usd)]);
   if (num(c.tokens)) costRows.push(['总 token', (c.tokens / 1e6).toFixed(1) + 'M']);
@@ -638,6 +682,7 @@ function arDetail(d) {
     ${kv.length ? dl(kv) : ''}
     <div class="ar-sec"><h4>十类分项（各占 10%）</h4>${cats}</div>
     <div class="ar-sec"><h4>十三题分项</h4>${tasks}</div>
+    ${notes ? `<div class="ar-sec"><h4>上游标注（评分员备注）</h4>${notes}</div>` : ''}
     ${zeros ? `<div class="ar-sec"><h4>零分 / 拒答原因</h4>${zeros}</div>` : ''}
     ${costRows.length ? `<div class="ar-sec"><h4>UP 主实测成本（非本站 AA 口径）</h4>${dl(costRows)}</div>` : ''}
     <p class="ar-note">口径：13 题 / 10 类各占 10%；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。UP 主自述：仅供娱乐，不衡量模型综合能力。</p>`;
@@ -656,7 +701,7 @@ function renderAllround() {
   if (!arState.id || !rows.some(d => d.id === arState.id)) arState.id = ranked.length ? ranked[0].id : null;
   const cur = rows.find(d => d.id === arState.id) || null;
   const head = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2>
-    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种 / 国产开源开关；搜索、厂商、国家筛选有效。</span></div>`;
+    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种 / 国产开源开关；搜索、厂商、国家筛选有效。</span></div>`;
   const rowHtml = d => {
     const sel = d.id === arState.id;
     const logo = d.logo
@@ -791,8 +836,33 @@ document.querySelectorAll('.seg-cur button').forEach(b => b.addEventListener('cl
   state.cur = b.dataset.cur;
   document.querySelectorAll('.seg-cur button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   renderAll(false);
+  syncEnLabels();
   if (!modal.hidden && lastModalId) openModel(lastModalId);
 }));
+/* v2.18.1：静态表头里的英文单位与「折算价 ¥/M」随币种同步（默认人民币 → RMB） */
+function syncEnLabels() {
+  document.querySelectorAll('[data-en]').forEach(el => { const k = el.dataset.en; if (EN[k]) el.textContent = EN[k]; });
+  document.querySelectorAll('[data-cur-label="pr"]').forEach(el => { el.textContent = '折算价 ' + curSym() + '/M'; });
+}
+/* v2.18.1：AA 官方口径下起评线 / 每模型仅最高档 / 计价币种不参与该图，控件置灰并标注 */
+function syncCostMode() {
+  const aa = state.costMode === 'aa';
+  document.body.classList.toggle('cost-aa', aa);
+  ['f-min', 'min-score', 'f-top'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.disabled = aa; el.setAttribute('aria-disabled', String(aa)); }
+  });
+  document.querySelectorAll('.seg-cur button').forEach(b => { b.disabled = aa; b.setAttribute('aria-disabled', String(aa)); });
+}
+document.getElementById('panel-cost').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('#cost-mode') : null;
+  if (!b) return;
+  state.costMode = state.costMode === 'aa' ? 'site' : 'aa';
+  syncCostMode();
+  renderChart(CHARTS.find(c => c.id === 'cost'), false);
+});
+syncEnLabels();
+syncCostMode();
 const h0 = location.hash.slice(1);
 setView(h0 || 'cost', true);
 if (h0 === 'image' || h0 === 'video') setCat(h0, true);

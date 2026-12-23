@@ -1,4 +1,4 @@
-// v2.18.0 真实数据浏览器验收。
+// v2.18.1 真实数据浏览器验收。
 // 运行：node src/validate_browser.mjs --url http://127.0.0.1:8765/ --offline offline/model-cutline-offline.html
 // 本地未安装 playwright 时，可用 PLAYWRIGHT_PATH 指向其包目录，EDGE_PATH 指向本机 Edge/Chrome。
 import { createRequire } from "node:module";
@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.18.0", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.18.1", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -62,7 +62,7 @@ async function geometry(page, label) {
   check(`${label} 文档无纵向滚动`, m.document[1] <= m.viewport[1] + 1, m.document);
   check(`${label} 图表面板无内部滚动`, m.sheet.scrollHeight <= m.sheet.clientHeight + 1, m.sheet);
   check(`${label} 成本轴中英文标题完整在视口内`, m.axes.some(x => x.text.includes("Cost per Task") && x.bottom <= m.viewport[1] + 1), m.axes);
-  check(`${label} 默认筛选后21个事实点`, m.chips === 21, m.chips);
+  check(`${label} 默认筛选后22个事实点`, m.chips === 22, m.chips);
   check(`${label} 成本准确率为11个前沿配置`, m.frontier === 11, m.frontier);
   check(`${label} 95% 饱和线为唯一水平线`, m.satLines === 1 && m.satHorizontal, { lines: m.satLines, horizontal: m.satHorizontal });
   report.desktop.push({ label, ...m });
@@ -72,8 +72,8 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.0" && window.__DATA__.meta.stamp === "20261222T164907Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.0-20261222", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.1" && window.__DATA__.meta.stamp === "20261223T071019Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.1-20261223", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("选项卡顺序：十项全能排第 2", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "table", "method"]), tabOrder);
   const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
@@ -87,7 +87,7 @@ try {
   check("主图标题正确", (await page.locator("#panel-fact h2").innerText()).includes("事实准确率 × 每任务成本"));
   check("接近 95% 明示区分度下降", (await page.locator("#panel-fact .chart-head .sub").innerText()).includes("区分度下降"));
   const factSvg = await page.locator("#svg-fact").textContent();
-  check("成本横轴、准确率纵轴、智能分不作坐标", factSvg.includes("每任务成本（人民币 · 对数刻度）") && factSvg.includes("Cost per Task (USD)") && factSvg.includes("事实准确率（%）") && factSvg.includes("越左上越好") && !factSvg.includes("AA 智能分"));
+  check("成本横轴、准确率纵轴、智能分不作坐标", factSvg.includes("每任务成本（人民币 · 对数刻度）") && factSvg.includes("Cost per Task (RMB)") && factSvg.includes("事实准确率（%）") && factSvg.includes("越左上越好") && !factSvg.includes("AA 智能分"));
   const satOverlap = await page.evaluate(() => {
     const a = document.querySelector("#svg-fact .sat-label").getBoundingClientRect();
     return [...document.querySelectorAll("#svg-fact .flab,#svg-fact .fval")].some(e => {
@@ -150,6 +150,17 @@ try {
     };
   });
   check("十项全能面板非空且行数等于已排名模型数", arInfo.rows === arInfo.ranked && arInfo.ranked >= 20, arInfo);
+  const opus = await page.evaluate(() => {
+    const r = [...document.querySelectorAll("#panel-allround .ar-row")]
+      .find(x => /opus 5\.6/i.test((x.querySelector(".ar-name") || {}).textContent || ""));
+    return r ? { rank: r.querySelector(".ar-rank").textContent.trim(), val: r.querySelector(".ar-val").textContent.trim() } : null;
+  });
+  check("十项全能已含 Claude Opus 5.6（第 2 名 89.9）", !!opus && opus.rank === "2" && opus.val === "89.9", opus);
+  check("面板写明数据取自已发布站点", (await page.locator("#panel-allround .chart-head").innerText()).includes("gh-pages"));
+  const noteId = await page.evaluate(() => { const m = window.__DATA__.allround.models.find(x => (x.notes || []).length); return m ? m.id : null; });
+  check("快照含上游标注数据", !!noteId, noteId);
+  await page.locator(`#panel-allround .ar-row[data-id="${noteId}"]`).click();
+  check("详情展示上游标注（评分员备注）", (await page.locator("#panel-allround .front-list").innerText()).includes("上游标注"));
   check("十项全能首行为第 1 名且分数与数据一致", arInfo.firstRank === "1" && Math.abs(parseFloat(arInfo.firstVal) - arInfo.firstTotal) < 0.05, arInfo);
   check("十类分项 10 条", arInfo.catBars === 10, arInfo.catBars);
   check("十三题分项 13 条", arInfo.taskBars === 13, arInfo.taskBars);
@@ -184,7 +195,7 @@ try {
   if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-1440x900.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
-  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 21);
+  check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 22);
   if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-mobile.png"), fullPage: true });
   await page.locator('[data-view="allround"]').click();
   await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
@@ -192,7 +203,7 @@ try {
     sw: document.documentElement.scrollWidth, iw: innerWidth,
     rows: document.querySelectorAll("#panel-allround .ar-row").length,
   }));
-  check("移动端十项全能无横向溢出且行数完整", arMobile.sw <= arMobile.iw + 1 && arMobile.rows === 35, arMobile);
+  check("移动端十项全能无横向溢出且行数完整", arMobile.sw <= arMobile.iw + 1 && arMobile.rows === arInfo.rows, arMobile);
   if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-allround-mobile.png"), fullPage: true });
 
   // 开源态抽查：成本图 + 开源开关（Kimi K3.1 Pro 在开源集、Qwen Max 系不在）
@@ -208,6 +219,51 @@ try {
   check("开源态含 Kimi K3.1 Pro", openNames.some(n => /kimi k3\.1 pro/i.test(n)), openNames.length);
   check("开源态不含 Qwen Max 系", !openNames.some(n => /qwen.*max/i.test(n)), openNames.filter(n => /qwen.*max/i.test(n)));
   await page.locator("#f-open").click();
+  await page.waitForTimeout(200);
+
+  // v2.18.1：币种单位标签随币种联动（默认人民币 → RMB）+ 成本图 AA 官方口径按钮
+  const axisEn = async () => page.evaluate(() => [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent));
+  const thCt = async () => page.locator('#tbl th[data-k="ct"] .en-sub').textContent();
+  const thPr = async () => page.locator('#tbl th[data-k="pr"] [data-cur-label="pr"]').textContent();
+  const costChips = await page.locator("#panel-cost .chip").count();
+  check("默认人民币：成本轴与表头单位为 RMB、折算价表头为 ¥",
+    (await axisEn()).some(t => t.includes("Cost per Task (RMB)")) && (await thCt()) === "Cost per Task (RMB)" && (await thPr()).includes("¥"),
+    { axis: await axisEn(), th: await thCt(), pr: await thPr() });
+  await page.locator('.seg-cur button[data-cur="usd"]').click();
+  await page.waitForTimeout(250);
+  check("切美元：成本轴与表头单位变 USD、折算价表头变 $",
+    (await axisEn()).some(t => t.includes("Cost per Task (USD)")) && (await thCt()) === "Cost per Task (USD)" && (await thPr()).includes("$"),
+    { axis: await axisEn(), th: await thCt(), pr: await thPr() });
+  await page.locator('.seg-cur button[data-cur="cny"]').click();
+  await page.waitForTimeout(250);
+  check("切回人民币：单位回到 RMB", (await axisEn()).some(t => t.includes("Cost per Task (RMB)")), await axisEn());
+
+  await page.locator("#cost-mode").click();
+  await page.waitForTimeout(350);
+  const official = await page.evaluate(() => ({
+    axis: [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent),
+    title: document.querySelector("#panel-cost h2").textContent,
+    chips: document.querySelectorAll("#panel-cost .chip").length,
+    front: document.querySelectorAll("#panel-cost .chip.front").length,
+    lowBadges: document.querySelectorAll("#panel-cost .badge.low").length,
+    disabled: ["f-min", "min-score", "f-top"].map(id => document.getElementById(id).disabled),
+    curDisabled: document.querySelector('.seg-cur button[data-cur="cny"]').disabled,
+    pressed: document.getElementById("cost-mode").getAttribute("aria-pressed"),
+  }));
+  check("AA 官方口径：美元原值 + 全配置入图（多于本站前 30）",
+    official.axis.some(t => t.includes("AA official")) && official.chips > costChips && official.chips > 30 && official.pressed === "true", official);
+  check("AA 官方口径：起评线 / 每模型仅最高档 / 计价币种控件置灰", official.disabled.every(Boolean) && official.curDisabled === true, official);
+  check("AA 官方口径：标题写明口径且不再标起评线徽标", official.title.includes("AA 官方口径") && official.lowBadges === 0, official);
+  await page.locator("#cost-mode").click();
+  await page.waitForTimeout(350);
+  const back = await page.evaluate(() => ({
+    chips: document.querySelectorAll("#panel-cost .chip").length,
+    axis: [...document.querySelectorAll("#svg-cost .axis-en")].map(e => e.textContent),
+    minDisabled: document.getElementById("f-min").disabled,
+    pressed: document.getElementById("cost-mode").getAttribute("aria-pressed"),
+  }));
+  check("切回本站口径：恢复前 30、RMB 单位与控件可用",
+    back.chips === costChips && back.axis.some(t => t.includes("Cost per Task (RMB)")) && back.minDisabled === false && back.pressed === "false", { ...back, costChips });
   await context.close();
 
   if (offline) {
@@ -216,7 +272,7 @@ try {
     p2.on("request", r => { if (/^https?:/i.test(r.url())) external.push(r.url()); });
     await p2.goto(pathToFileURL(path.resolve(offline)).href + "#fact", { waitUntil: "load" });
     await p2.waitForSelector("#panel-fact:not([hidden]) .chip");
-    check("离线 file:// 真实事实图与11前沿可用", await p2.locator("#panel-fact .chip").count() === 21 && await p2.locator("#panel-fact .chip.front").count() === 11);
+    check("离线 file:// 真实事实图与11前沿可用", await p2.locator("#panel-fact .chip").count() === 22 && await p2.locator("#panel-fact .chip.front").count() === 11);
     check("离线零外部 HTTP 请求", external.length === 0, external);
     await c2.close();
   }

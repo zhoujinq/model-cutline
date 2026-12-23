@@ -540,6 +540,82 @@ class TestAllroundV2180(unittest.TestCase):
         self.assertEqual(data['counts'], {})
 
 
+class TestAllroundV2181(unittest.TestCase):
+    """v2.18.1 十项全能改抓已发布站点数据（gh-pages decathlon/data）：tasks.json 列表结构、
+    上游 rank 与 task_info 标注、题目限时与题型；上游未给名次时按总分补名次。"""
+    SCORES = {
+        'updated': '2026-12-22',
+        'order': ['a', 'b', 'c'],
+        'scores': {
+            'a': {'total': 89.9, 'rank': 2, 'status': 'ranked', 'done': 13,
+                  'kinds': {'standard': 92.7, 'design': 87.2},
+                  'categories': {'reason': 90.0, 'algo': 80.0},
+                  'tasks': {'t1': 100.0, 't2': 0},
+                  'task_info': {'t2': {'source': 'manual', 'anomaly': [{'text': 'with fallback'}]}},
+                  'cost': {'cny': 35.4, 'api_usd': 239.0, 'tokens': 378602757, 'tps': 126.5,
+                           'plan': {'name': 'Claude Ultra'}}},
+            'b': {'total': 92.1, 'rank': 1, 'status': 'ranked', 'done': 13,
+                  'kinds': {}, 'categories': {}, 'tasks': {}, 'cost': {}},
+            'c': {'total': 62.9, 'rank': None, 'status': 'ranked', 'done': 13,
+                  'kinds': {}, 'categories': {}, 'tasks': {'t1': 0}, 'cost': {}},
+        }}
+    MODELS = [{'id': 'a', 'name': 'Claude Opus 5.6', 'vendor': 'Anthropic', 'region': 'us',
+               'agent': 'Claude Code', 'effort': 'xhigh', 'tested': '2026-12-22'},
+              {'id': 'b', 'name': 'GPT 6.3 Astra', 'vendor': 'OpenAI', 'region': 'us'},
+              {'id': 'c', 'name': 'Claude Opus 5.5', 'vendor': 'Anthropic', 'region': 'us'}]
+    TASKS = [{'key': 'reason', 'name': '数学推理', 'short': '数学推理', 'kind': 'standard', 'weight': 10,
+              'tasks': [{'key': 't1', 'name': '形式化证明', 'short': '形式化证明', 'name_en': 'Formal Proofs',
+                         'minutes': 60, 'kind': 'standard', 'no': 1},
+                        {'key': 't2', 'name': '数学竞赛', 'short': '数学竞赛', 'minutes': 60,
+                         'kind': 'standard', 'no': 2}]},
+             {'key': 'algo', 'name': '性能优化', 'short': '性能优化', 'kind': 'standard', 'weight': 10,
+              'tasks': []}]
+    ZEROS = {'reasons': {'t2': {'a': {'kind': 'wrong', 'zh': '答案错误', 'en': 'wrong'}}}}
+
+    def _raw(self):
+        return {'allround_scores': json.dumps(self.SCORES), 'allround_models': json.dumps(self.MODELS),
+                'allround_tasks': json.dumps(self.TASKS), 'allround_zeros': json.dumps(self.ZEROS)}
+
+    def test_published_site_structure_notes_and_rank_fallback(self):
+        data, status, err = b.parse_allround(self._raw())
+        self.assertIsNone(status)
+        self.assertIsNone(err)
+        self.assertEqual(data['updated'], '2026-12-22')
+        self.assertEqual(data['source_branch'], 'gh-pages')
+        self.assertEqual(data['counts'],
+                         {'models': 3, 'ranked': 3, 'categories': 2, 'tasks': 2, 'zero_pairs': 2})
+        a = data['models'][0]
+        self.assertEqual((a['n'], a['c'], a['total'], a['rank']), ('Claude Opus 5.6', 'Anthropic', 89.9, 2))
+        self.assertEqual(a['notes'], [{'t': 't2', 'source': 'manual', 'anomalies': ['with fallback']}])
+        self.assertEqual(a['zeros'], [{'t': 't2', 'kind': 'wrong', 'zh': '答案错误'}])
+        self.assertEqual(a['cost']['plan'], 'Claude Ultra')
+        self.assertEqual(data['models'][1]['notes'], [])
+        # 上游未给名次（c）→ 按总分降序补名次，上游已给的名次口径不变
+        self.assertEqual([r['rank'] for r in data['models']], [2, 1, 3])
+        self.assertEqual(data['tasks'][0]['min'], 60)
+        self.assertEqual(data['tasks'][0]['kind'], 'standard')
+        self.assertEqual(data['tasks'][0]['no'], 1)
+        self.assertEqual(data['categories'][0]['kind'], 'standard')
+        self.assertEqual(data['categories'][0]['weight'], 10)
+
+    def test_legacy_tasks_meta_key_still_parses(self):
+        raw = self._raw()
+        raw['allround_tasks_meta'] = json.dumps({'categories': json.loads(raw.pop('allround_tasks'))})
+        data, status, err = b.parse_allround(raw)
+        self.assertIsNone(status)
+        self.assertEqual(len(data['tasks']), 2)
+
+    def test_loader_maps_legacy_tasks_meta_file(self):
+        import gzip
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            with gzip.open(os.path.join(d, 'allround_tasks_meta.json.gz'), 'wt', encoding='utf-8') as f:
+                f.write(json.dumps(self.TASKS))
+            out = b.load_allround_raw(d)
+        self.assertIn('allround_tasks', out)
+        self.assertNotIn('allround_tasks_meta', out)
+
+
 class TestShippedSnapshot(unittest.TestCase):
     """入库产物自检：latest.json、版本化快照、index.html、离线版必须互相一致，数据引用不能断。"""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -616,6 +692,7 @@ class TestShippedSnapshot(unittest.TestCase):
         totals = [r['total'] for r in by_rank]
         self.assertEqual(totals, sorted(totals, reverse=True), '排名与总分不一致')
         for r in ar['models']:
+            self.assertIsInstance(r.get('notes'), list, r['n'])   # v2.18.1：上游标注字段必须存在
             for v in list((r.get('cats') or {}).values()) + list((r.get('tasks') or {}).values()):
                 if v is not None:   # testing 中的模型分项为 null，不补 0
                     self.assertTrue(0 <= v <= 100, r['n'])

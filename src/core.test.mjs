@@ -167,7 +167,7 @@ test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2', () => {
   assert.deepEqual(views, ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method']);
   const nos = [...html.matchAll(/<span class="vno">(\d)<\/span>/g)].map(m => m[1]);
   assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7']);
-  assert.match(html, /<span class="ver num">v2\.18\.0<\/span>/);
+  assert.match(html, /<span class="ver num">__VER__<\/span>/);
 });
 
 test('v2.18.0 十项全能面板：模板有面板位、渲染层有渲染函数，且不进帕累托图配置', () => {
@@ -192,4 +192,47 @@ test('v2.12.0 Omniscience 上游改版：面板显示状态空态，且不谎报
   assert.match(app, /<h3>AA-Omniscience\$\{omni\.length \?/);
   assert.match(app, /omniMeta\.status/);
   assert.match(app, /不使用旧表补位/);
+});
+
+test('v2.18.1 币种单位标签：英文不再写死 USD，随币种联动，默认人民币为 RMB', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  assert.match(app, /const curCode = \(\) => state\.cur === 'cny' \? 'RMB' : 'USD';/);
+  assert.match(app, /get ct\(\) \{ return 'Cost per Task \(' \+ curCode\(\) \+ '\)'; \}/);
+  assert.match(app, /get pr\(\) \{ return 'Blended Price \(per 1M tokens, ' \+ curCode\(\) \+ '\)'; \}/);
+  assert.match(app, /const enOf = v => \(typeof v === 'function' \? v\(\) : \(v \|\| ''\)\);/);
+  assert.match(app, /\$\{esc\(enOf\(ch\.titleEn\)\)\}/);
+  assert.match(app, /\$\{esc\(enOf\(ch\.x\.en\)\)\}/);
+  assert.match(app, /function syncEnLabels\(\)/);
+  assert.match(html, /<span class="en-sub" data-en="ct">Cost per Task \(RMB\)<\/span>/);
+  assert.match(html, /data-cur-label="pr"/);
+  assert.doesNotMatch(html, /data-en="ct">Cost per Task \(USD\)/, '表头不得再写死 USD 单位');
+});
+
+test('v2.18.1 成本图 AA 官方口径按钮：默认本站口径，按下切美元原值 + 全配置重算前沿', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  assert.match(app, /costMode: 'site'/);
+  assert.match(app, /function costChart\(ch\)/);
+  assert.match(app, /if \(ch\.id !== 'cost' \|\| state\.costMode !== 'aa'\) return ch;/);
+  assert.match(app, /official: true/);
+  assert.match(app, /function passesOfficial\(d\)/);
+  assert.match(app, /ch\.official \? passesOfficial\(d\) : passes\(d, ch\)/);
+  assert.match(app, /const top = ch\.official \? pts : topN\(/);
+  assert.match(app, /id="cost-mode"/);
+  assert.match(app, /state\.costMode = state\.costMode === 'aa' \? 'site' : 'aa';/);
+  assert.match(app, /function syncCostMode\(\)/);
+  assert.match(html, /body\.cost-aa #f-min/);
+});
+
+test('v2.18.1 十项全能：抓取源切到已发布站点数据，面板展示上游标注', () => {
+  const fetchSrc = readFileSync(new URL('./fetch_v2.py', import.meta.url), 'utf8');
+  const build = readFileSync(new URL('./build_data_v2.py', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(fetchSrc, /AI-All-Round-Bench\/gh-pages\/' \+ path/);
+  assert.match(fetchSrc, /\('tasks', 'decathlon\/data\/tasks\.json'\)/);
+  assert.doesNotMatch(fetchSrc, /AI-All-Round-Bench\/main\//, '不再抓落后的 main 分支');
+  assert.match(build, /'source_branch': 'gh-pages'/);
+  assert.match(build, /'notes': notes/);
+  assert.match(app, /上游标注（评分员备注）/);
 });

@@ -187,6 +187,9 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 /* v2.10.0 辅助测评与饱和参考线 */
 .aux-open{flex:none;font:inherit;font-size:11px;font-weight:700;padding:5px 10px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--accent);cursor:pointer}
 .aux-open:hover{background:var(--accent);color:#fff}
+.aux-open[aria-pressed="true"]{background:var(--accent);color:#fff}
+/* v2.18.1：成本图切到 AA 官方口径时，起评线 / 每模型仅最高档 / 计价币种不参与该图，置灰说明 */
+body.cost-aa #f-min,body.cost-aa #min-score,body.cost-aa #f-top,body.cost-aa .seg-cur{opacity:.42;pointer-events:none}
 .sat-line{stroke:var(--danger);stroke-width:1.4;stroke-dasharray:5 4}
 .sat-label{font-family:var(--cjk);font-size:10.5px;fill:var(--danger);paint-order:stroke;stroke:var(--surface);stroke-width:3px;pointer-events:none}
 .aux-sec{margin:14px 0 18px}.aux-sec h3{margin:0 0 4px;font-size:14px}.aux-sec p{margin:4px 0;font-size:11.5px;color:var(--muted)}
@@ -265,7 +268,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">v2.18.0</span>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">__VER__</span>
       <div class="meta">
         <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
@@ -330,10 +333,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <thead><tr>
           <th data-k="n">模型 / 配置</th>
           <th data-k="i" class="num-h">AA 智能分<span class="en-sub">AA-Intelligence Index</span></th>
-          <th data-k="ct" class="num-h">每任务成本<span class="en-sub">Cost per Task (USD)</span></th>
+          <th data-k="ct" class="num-h">每任务成本<span class="en-sub" data-en="ct">Cost per Task (RMB)</span></th>
           <th data-k="tpt" class="num-h">每任务时间<span class="en-sub">Time per Task (min)</span></th>
           <th data-k="sc" class="num-h">AIHOT评分<span class="en-sub">AIHOT Score</span></th>
-          <th data-k="pr" class="num-h">折算价 ¥/M<span class="en-sub">Blended Price (per 1M tokens)</span></th>
+          <th data-k="pr" class="num-h"><span data-cur-label="pr">折算价 ¥/M</span><span class="en-sub" data-en="pr">Blended Price (per 1M tokens, RMB)</span></th>
           <th data-k="ttft" class="num-h">TTFT<span class="en-sub">Time to First Token (s)</span></th>
           <th data-k="ttfat" class="num-h">TTFAT<span class="en-sub">Time to First Answer Token (s)</span></th>
           <th data-k="e2e" class="num-h">输出速度<span class="en-sub">Output Speed (tok/s)</span></th>
@@ -353,6 +356,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
         <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。站内<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；上游数据缺失时面板显示空态，不拿旧值补位。</li>
+        <li><b>v2.18.1 十项全能数据源 + 币种单位 + AA 官方口径按钮</b>：① 十项全能改抓<b>已发布站点数据</b>（仓库 gh-pages 分支 <span class="num">decathlon/data/</span>，与 octathlon.wendystars.com 逐字节一致），不再用落后的 main 分支 <span class="num">website/topics/decathlon/data</span>（缺 Claude Opus 5.6 等）；面板新增「上游标注（评分员备注）」与每题限时提示，零分原因沿用上游官方中英文文本。② 带币种的英文单位不再写死 USD，随工具条币种联动（默认人民币 → <span class="num">Cost per Task (RMB)</span>，切美元 → <span class="num">Cost per Task (USD)</span>）；榜单表头「折算价 ¥/M」同步为「折算价 $/M」。③ 「智能分 × 每任务成本」页新增<b>「切换 AA 官方口径」按钮</b>：默认仍是本站口径（固定汇率 6.7 折算 + 每模型仅最高档 + 起评线 + 每榜前 30）；按下后横轴改用 AA 官方 API 的 <span class="num">cost_per_task.total_cost</span> 美元原值、全部思考档配置入图、不设起评线、不取前 30，阶梯线按全配置重算；该口径下起评线 / 每模型仅最高档 / 计价币种控件置灰不参与，国产 / 开源 / 厂商 / 国家 / 思考档 / 搜索筛选仍生效。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
         <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
         <li><b>v2.7.0 开源判定</b>：开源标记三层定源——人工确认 override &gt; AIHOT 榜开源标记 &gt; 家族前缀 + 闭源产品档守卫。Qwen Max/Plus 系为闭源产品档（不再因 Qwen 家族标开源）；Kimi K3/K3.1 Pro 为开放权重（K3.1 Pro 2.8T）入开源集。裸 Max 后缀仅带 fallback 注记时才算思考档，否则保留为产品档名（Qwen4 Max 不再被拆成 Qwen4 (max)）。</li>
@@ -400,7 +404,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <span>数据：AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">v2.18.0</span>
+  <span id="foot-ver">__VER__</span>
   <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
   <span class="atlas-link" id="atlas-link">看底层模型能力/价格榜留在本页；看具体 AI 工具怎么选、什么时候别用 → <a href="https://zhoujinq.github.io/ai-atlas/" target="_blank" rel="noopener noreferrer">《AI 图鉴》</a>（<a href="https://github.com/zhoujinq/ai-atlas" target="_blank" rel="noopener noreferrer">仓库</a>）</span>
 </footer>

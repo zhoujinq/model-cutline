@@ -126,17 +126,19 @@ def main():
         print('aa %s board: %d bytes' % (key, len(rawm)))
     meta['sources']['aa_media'] = media
 
-    # v2.18.0：AI 十项全能（AI-All-Round-Bench / AI Decathlon，B 站 UP 主自建限时编程 agent 榜）。
+    # v2.18.1：AI 十项全能（AI-All-Round-Bench / AI Decathlon，B 站 UP 主自建限时编程 agent 榜）。
+    # 数据源改为「已发布站点数据」= 仓库 gh-pages 分支 decathlon/data/（与 octathlon.wendystars.com 逐字节一致）。
+    # 仓库 main 的 website/topics/decathlon/data 与 meta/tasks_meta.json 落后于线上（缺 Claude Opus 5.6 等），不再作为主源。
     # 4 个源文件：分数 / 模型元数据 / 题目与分类元数据 / 零分原因。单源失败写入 meta，
     # build 侧降级为空态（与 AA-Omniscience 同策略），不拿旧值或其他榜单补位。
     allround = {}
     for key, path in (
-        ('scores', 'website/topics/decathlon/data/scores.json'),
-        ('models', 'website/topics/decathlon/data/models.json'),
-        ('tasks_meta', 'website/topics/decathlon/meta/tasks_meta.json'),
-        ('zeros', 'website/topics/decathlon/data/zeros.json'),
+        ('scores', 'decathlon/data/scores.json'),
+        ('models', 'decathlon/data/models.json'),
+        ('tasks', 'decathlon/data/tasks.json'),
+        ('zeros', 'decathlon/data/zeros.json'),
     ):
-        url = 'https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/main/' + path
+        url = 'https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/gh-pages/' + path
         try:
             rawa = fetch(url)
             with gzip.open(os.path.join(out, 'allround_%s.json.gz' % key), 'wb') as f:
@@ -149,6 +151,7 @@ def main():
     meta['sources']['allround'] = {
         'repo': 'https://github.com/Wendystar0628/AI-All-Round-Bench',
         'site': 'https://octathlon.wendystars.com/decathlon/',
+        'branch': 'gh-pages',
         'files': allround}
 
     # v2.10.0：事实性主图与辅助测评信源。单源失败写入 meta，不拿旧值/其他榜单补位。

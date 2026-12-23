@@ -416,7 +416,7 @@ def resolve_omniscience(fact_raw):
     return rows, None, None
 
 
-# ---------- AI 十项全能（v2.18.0；B 站 UP 主自建限时编程 agent 榜 AI-All-Round-Bench） ----------
+# ---------- AI 十项全能（v2.18.0 接入；v2.18.1 改抓已发布站点数据 gh-pages；B 站 UP 主自建限时编程 agent 榜） ----------
 ALLROUND_REPO = 'https://github.com/Wendystar0628/AI-All-Round-Bench'
 ALLROUND_SITE = 'https://octathlon.wendystars.com/decathlon/'
 # 厂商名 -> 本站 logo 键（素材来自 AIHOT 公开厂商图标）；无素材者前端回退首字母方块
@@ -429,41 +429,55 @@ ALLROUND_UNAVAILABLE = '上游缺失·暂不可用'
 
 
 def load_allround_raw(rawdir):
+    """v2.18.1 起 tasks 来自已发布站点数据（gh-pages decathlon/data/tasks.json）；
+    v2.18.0 旧快照的 allround_tasks_meta.json.gz 仍映射到 tasks，保证历史快照可复算。"""
     out = {}
-    for key in ('scores', 'models', 'tasks_meta', 'zeros'):
+    for key in ('scores', 'models', 'tasks', 'zeros'):
         p = os.path.join(rawdir, 'allround_%s.json.gz' % key)
         if os.path.exists(p):
             with gzip.open(p, 'rt', encoding='utf-8') as f:
                 out['allround_' + key] = f.read()
+    if not out.get('allround_tasks'):
+        p = os.path.join(rawdir, 'allround_tasks_meta.json.gz')
+        if os.path.exists(p):
+            with gzip.open(p, 'rt', encoding='utf-8') as f:
+                out['allround_tasks'] = f.read()
     return out
 
 
 def parse_allround(raw):
     """十项全能：13 题 / 10 类各占 10%（7 道标准题 + 6 道主动设计题），每题限时 60–100 分钟、无人协助。
-    返回 (data, status, error)：四个源文件任一缺失 → 空态（不拿旧值补位，与 AA-Omniscience 同策略）。"""
-    need = ('allround_scores', 'allround_models', 'allround_tasks_meta', 'allround_zeros')
-    if not all(raw.get(k) for k in need):
+    返回 (data, status, error)：四个源文件任一缺失 → 空态（不拿旧值补位，与 AA-Omniscience 同策略）。
+    v2.18.1：源改为已发布站点数据（gh-pages decathlon/data）：scores 带 rank / task_info 标注，
+    models 为列表，tasks.json 为分类列表（取代旧 meta/tasks_meta.json），zeros 自带官方中英文原因。"""
+    need = ('allround_scores', 'allround_models', 'allround_zeros')
+    tasks_raw = raw.get('allround_tasks') or raw.get('allround_tasks_meta')   # v2.18.0 旧快照键名兼容
+    if not all(raw.get(k) for k in need) or not tasks_raw:
         return ({'models': [], 'categories': [], 'tasks': [], 'counts': {}},
-                ALLROUND_UNAVAILABLE, '四个源文件未全部抓到（scores/models/tasks_meta/zeros）')
+                ALLROUND_UNAVAILABLE, '四个源文件未全部抓到（scores/models/tasks/zeros）')
     scores = json.loads(raw['allround_scores'])
     models = json.loads(raw['allround_models'])
-    tmeta = json.loads(raw['allround_tasks_meta'])
+    tmeta = json.loads(tasks_raw)
     zeros = json.loads(raw['allround_zeros'])
+    cat_src = tmeta if isinstance(tmeta, list) else (tmeta.get('categories') or [])
     cats, tasks = [], []
-    for c in tmeta.get('categories', []):
+    for c in cat_src:
         cats.append({'key': c['key'], 'name': c.get('name') or c.get('short') or c['key'],
                      'short': c.get('short') or c.get('name') or c['key'],
-                     'en': c.get('en'), 'brief': c.get('brief')})
+                     'en': c.get('en') or c.get('short_en'), 'brief': c.get('brief'),
+                     'kind': c.get('kind'), 'weight': c.get('weight')})
         for t in c.get('tasks', []):
             tasks.append({'key': t['key'], 'cat': c['key'],
-                          'short': t.get('short') or t.get('source') or t['key'],
-                          'en': t.get('name_en'), 'brief': t.get('brief')})
+                          'short': t.get('short') or t.get('name') or t.get('source') or t['key'],
+                          'en': t.get('name_en') or t.get('short_en'), 'brief': t.get('brief'),
+                          'min': t.get('minutes'), 'kind': t.get('kind'),
+                          'no': t.get('no'), 'weight': t.get('weight')})
     cat_keys = [c['key'] for c in cats]
     task_keys = [t['key'] for t in tasks]
     reasons = zeros.get('reasons') or {}
-    by_id = {m.get('id'): m for m in models}
+    by_id = {m.get('id'): m for m in models} if isinstance(models, list) else dict(models or {})
     rows = []
-    for mid in scores.get('order', []):
+    for mid in scores.get('order') or list((scores.get('scores') or {}).keys()):
         e = (scores.get('scores') or {}).get(mid) or {}
         m = by_id.get(mid) or {}
         vendor = m.get('vendor') or ''
@@ -478,6 +492,12 @@ def parse_allround(raw):
             if v == 0:   # 零分/拒答：UP 主逐条记录原因，无记录者只标零分不编原因
                 r = (reasons.get(k) or {}).get(mid) or {}
                 zero_list.append({'t': k, 'kind': r.get('kind'), 'zh': r.get('zh')})
+        # v2.18.1：上游标注（评分员备注 / 手动补分来源 / 异常说明）原样带出，前端展示不改写
+        notes = []
+        for tk, info in (e.get('task_info') or {}).items():
+            info = info or {}
+            notes.append({'t': tk, 'source': info.get('source'),
+                          'anomalies': [a.get('text') for a in (info.get('anomaly') or []) if a.get('text')]})
         cost = e.get('cost') or {}
         rows.append({
             '_id': 'r%d' % len(rows), 'id': mid,
@@ -490,14 +510,25 @@ def parse_allround(raw):
             'cats': cat_scores, 'tasks': task_scores,
             'agent': m.get('agent'), 'effort': m.get('effort'),
             'tested': m.get('tested') or None, 'rel': m.get('released') or None,
-            'zeros': zero_list,
+            'zeros': zero_list, 'notes': notes,
             'cost': {'cny': cost.get('cny'), 'basis': cost.get('basis'), 'method': cost.get('method'),
                      'api_usd': cost.get('api_usd'), 'api_cny': cost.get('api_cny'),
                      'tokens': cost.get('tokens'), 'tps': cost.get('tps'),
                      'plan': (cost.get('plan') or {}).get('name')},
         })
     ranked = [r for r in rows if r['status'] == 'ranked' and r['total'] is not None]
+    # 上游未给名次时按总分降序补（同分同名次 1,1,3），不改动上游已给的名次口径
+    if any(r['rank'] is None for r in ranked):
+        prev, prev_rank = None, 0
+        for k, r in enumerate(sorted(ranked, key=lambda r: -r['total'])):
+            if prev is not None and r['total'] == prev:
+                r['rank'] = prev_rank
+            else:
+                r['rank'] = k + 1
+                prev_rank = k + 1
+            prev = r['total']
     data = {'updated': scores.get('updated'), 'repo': ALLROUND_REPO, 'site': ALLROUND_SITE,
+            'source_branch': 'gh-pages',
             'cost_source': scores.get('cost_source') or {},
             'categories': cats, 'tasks': tasks, 'models': rows,
             'counts': {'models': len(rows), 'ranked': len(ranked), 'categories': len(cats),
@@ -641,7 +672,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.18.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.18.1',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
