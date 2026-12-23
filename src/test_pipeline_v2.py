@@ -714,7 +714,20 @@ class TestShippedSnapshot(unittest.TestCase):
             a = f.read()
         with open(versioned, encoding='utf-8') as f:
             self.assertEqual(f.read(), a, '离线版稳定文件名与版本文件名内容不一致')
-        self.assertEqual(re.findall(r'assets/[A-Za-z0-9_\-./]+', a), [], '离线版仍引用本地 assets')
+        # v2.19.0：静态区逐处内联；数据区（18 周历史快照）不再逐处内联，改为 window.__ASSETS__ 映射，
+        # 由 app.js 的 assetSrc() 取用——否则同一张 logo 会出现两千多次，离线版涨到 9 MB。
+        marker = 'window.__ASSETS__ = '
+        k = a.find(marker)
+        self.assertGreaterEqual(k, 0, '离线版缺少 window.__ASSETS__ 资源映射')
+        mapping, _ = json.JSONDecoder().raw_decode(a[k + len(marker):])
+        self.assertTrue(mapping, '资源映射为空')
+        for rel, uri in mapping.items():
+            self.assertTrue(uri.startswith('data:'), rel + ' 不是 data URI')
+        refs = set(re.findall(r'assets/[A-Za-z0-9_\-./]+', a))
+        self.assertEqual(refs - set(mapping), set(), '离线版仍有未内联/未映射的本地资源')
+        self.assertLess(a.find(marker), a.find('<script type="module">'), '映射必须在模块脚本之前注入')
+        self.assertNotIn('src="assets/', a)
+        self.assertNotIn('href="assets/', a)
 
 
 class TestBuildReproducibleAndNoLeaks(unittest.TestCase):

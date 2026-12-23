@@ -154,7 +154,8 @@ def main():
         by_week[week] = {
             'week': week,
             'ts': ts,
-            'captured': '%s-%s-%s %s:%s UTC' % (ts[0:4], ts[4:6], ts[6:8], ts[9:11], ts[11:13]),
+            # ts 是 14 位 YYYYMMDDHHMMSS（没有 T），小时=ts[8:10]、分钟=ts[10:12]
+            'captured': '%s-%s-%s %s:%s UTC' % (ts[0:4], ts[4:6], ts[6:8], ts[8:10], ts[10:12]),
             'diff_days': diff,
             'picked_reason': reason,
             'url': 'https://web.archive.org/web/%sid_/%s' % (ts, BOARD),

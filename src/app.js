@@ -31,6 +31,10 @@ const curCode = () => state.cur === 'cny' ? 'RMB' : 'USD';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/* v2.19.0 离线版资源映射：build_offline.py 把每个 logo 只内联一次放进 window.__ASSETS__，
+   避免同一张 svg 在 18 周历史数据里被重复内联上千次（离线版从 9 MB 回到 2.8 MB）。线上无此映射时原样返回。 */
+const assetSrc = p => (p && window.__ASSETS__ && window.__ASSETS__[p]) || p;
+
 /* v2.9.0 指标英文名（与单位直接取 AA 榜单页官方表头，避免歧义）；中文名下的小灰字
    v2.18.1：带币种的英文名不再写死 USD，改为随工具条币种联动（默认人民币 → RMB） */
 const EN = {
@@ -125,11 +129,12 @@ function passes(d, ch) {
   return true;
 }
 function points(ch) {
-  const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [] }[ch.src];
+  const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [],
+                tm: TM.rows }[ch.src];   // v2.19.0：时光机按图取源，历史行不污染主视图的 D.aa
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
-  if ((ch.src === 'aa' || ch.src === 'fact') && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
+  if ((ch.src === 'aa' || ch.src === 'fact' || ch.src === 'tm') && state.topOnly) {   // 默认每模型只留最高思考档；关掉开关则全档入图
     arr = bestPerModel(arr, p => nk(p.n) + '|' + nk(p.c), p => p.i);
   }
   return arr;
@@ -156,10 +161,10 @@ function badges(d) {
 }
 
 function renderChart(ch, animate) {
-  const panel = document.getElementById(isMedia(ch) ? 'panel-media' : 'panel-' + ch.id);
+  const panel = document.getElementById(ch.id === 'tm' ? 'panel-tm-chart' : (isMedia(ch) ? 'panel-media' : 'panel-' + ch.id));
   const pts = points(ch);
   const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>' : '';
-  let sub = ch.sub;
+  let sub = typeof ch.sub === 'function' ? ch.sub() : ch.sub;
   if (ch.id === 'fact' && pts.length) {
     const maxAccuracy = Math.max(...pts.map(p => p._y));
     if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
@@ -207,7 +212,7 @@ function renderChart(ch, animate) {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
     const low = num(p.i) && p.i < state.minScore;
     const inner = p.logo
-      ? `<image href="${esc(p.logo)}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
+      ? `<image href="${esc(assetSrc(p.logo))}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
     return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" data-c="${esc(p.c)}" data-mk="${esc(groupOf(p.c))}" data-country="${esc(p.country || 'other')}" data-e="${esc(p.e || '')}" tabindex="0" role="button" ` +
            `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
@@ -301,7 +306,7 @@ function renderChart(ch, animate) {
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
     `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
-    `<p class="rule">${qualityRule}；入图 ${shown.length} 个模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
+    `<p class="rule">${qualityRule}；入图 ${shown.length} 个模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact' || ch.src === 'tm') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + auditHtml + `</aside>`;
 
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -378,6 +383,10 @@ const mcard = document.getElementById('modal-card');
 let lastFocus = null;
 let lastModalId = null;
 function openModel(id) {
+  if (/^t\d{8}-\d{4}$/.test(String(id || ''))) {   // v2.19.0 时光机历史行（_id 形如 t20260823-0001）
+    const t = TM.rows.find(x => x._id === id);
+    if (t) { openTmModel(t); return; }
+  }
   let a = D.aa.find(x => x._id === id);
   let fc = (D.facts || []).find(x => x._id === id || (a && x._id === 'f' + a._id));
   if (!a && fc) a = D.aa.find(x => x._id === fc._id.slice(1));
@@ -393,7 +402,7 @@ function openModel(id) {
     const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
     const isImg = (D.image || []).some(x => x._id === id);
     let h = `<div class="m-head">` +
-      (md.logo ? `<span class="m-logo${md.logoDark ? ' dark' : ''}"><img src="${esc(md.logo)}" alt=""></span>`
+      (md.logo ? `<span class="m-logo${md.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(md.logo))}" alt=""></span>`
                : `<span class="m-logo"><span class="mono-init" style="color:${esc(md.color || '#697068')}">${esc((md.c || '?').slice(0, 1))}</span></span>`) +
       `<div><div class="m-name" id="m-name">${esc(md.n)}</div>` +
       `<div class="m-sub">${esc(md.c)}${md.rel ? ' · ' + esc(md.rel) + ' 上线' : ''} ${badges(md)}</div></div>` +
@@ -423,7 +432,7 @@ function openModel(id) {
   const plain = v => num(v) ? fmt.money(v) : '—';   // 标签已带币种符号时用，避免 $$ 双符号
   const sym = curSym();
   let h = `<div class="m-head">` +
-    (d.logo ? `<span class="m-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(d.logo)}" alt=""></span>`
+    (d.logo ? `<span class="m-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(d.logo))}" alt=""></span>`
             : `<span class="m-logo"><span class="mono-init" style="color:${esc(d.color || '#697068')}">${esc((d.c || '?').slice(0, 1))}</span></span>`) +
     `<div><div class="m-name" id="m-name">${esc(d.n)}${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</div>` +
     `<div class="m-sub">${esc(d.c)}${d.rel ? ' · ' + esc(d.rel) + ' 上线' : ''} ${badges(d)}</div></div>` +
@@ -473,6 +482,49 @@ function openModel(id) {
   modal.hidden = false;
   document.body.classList.add('modal-open');
   lastFocus = document.activeElement;
+  tip.hidden = true;
+  document.getElementById('m-close').focus();
+}
+/* v2.19.0 时光机历史行详情：只展示该期存档里有的字段，不与今天的 AIHOT / Epoch 混排 */
+function openTmModel(d) {
+  const m = TM.meta || {};
+  const cell = (k, v) => `<div class="m-cell"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const plain = v => num(v) ? fmt.money(v) : '—';
+  const sym = curSym();
+  const usd = Array.isArray(d.pr) ? d.pr : null;
+  const when = TM.week === 'today' ? '今天（站内最新快照）' : (m.week || '') + ' 周日存档 ' + (m.captured || '');
+  let h = `<div class="m-head">` +
+    (d.logo ? `<span class="m-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(d.logo))}" alt=""></span>`
+            : `<span class="m-logo"><span class="mono-init" style="color:${esc(d.color || '#697068')}">${esc((d.c || '?').slice(0, 1))}</span></span>`) +
+    `<div><div class="m-name" id="m-name">${esc(d.n)}${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</div>` +
+    `<div class="m-sub">${esc(d.c)}${d.rel ? ' · ' + esc(d.rel) + ' 上线' : ''} ${badges(d)}</div></div>` +
+    `<button id="m-close" aria-label="关闭详情">×</button></div>`;
+  h += `<div class="m-sec"><h4>本期快照分数${en('Snapshot Scores')}</h4><div class="m-big">` +
+    cell('AA 智能分' + en(EN.i), fmt.score(d.i)) +
+    cell('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
+    `</div><p class="m-note">${esc(when)}。${TM.week === 'today' ? '' : '历史页面未标注 AA 指数版本号，分数只在本期可比；'}原样展示，不做修正。</p></div>`;
+  h += `<div class="m-sec"><h4>官方价格（每百万 Token · ${curName()}）${en('Official Price (per 1M tokens · ' + curCode() + ')')}</h4><div class="m-grid">`;
+  if (usd && usd.some(num)) {
+    h += cell('缓存命中 ' + sym + en('Cache Hit'), plain(cv(usd[0], 'usd'))) + cell('输入 ' + sym + en('Input'), plain(cv(usd[1], 'usd'))) +
+         cell('输出 ' + sym + en('Output'), plain(cv(usd[2], 'usd'))) + (num(usd[3]) ? cell('缓存写入 ' + sym + en('Cache Write'), plain(cv(usd[3], 'usd'))) : '');
+  } else h += cell('价格' + en('Price'), '该期存档未收录');
+  h += `</div><p class="m-note">美元源为该期 AA 榜单页存档收录的官方 API 价；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p></div>`;
+  h += `<div class="m-sec"><h4>AA 实测速度与成本${en('AA Measured Speed & Cost')}</h4><div class="m-grid">` +
+    cell('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) + cell('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
+    cell('TTFT' + en(EN.ttft), num(d.ttft) ? fmt.sec(d.ttft) + ' s' : '—') + cell('TTFAT' + en(EN.ttfat), num(d.ttfat) ? fmt.sec(d.ttfat) + ' s' : '—') +
+    cell('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—') +
+    `</div></div>`;
+  const links = [];
+  if (d.web) links.push(`<a href="${esc(d.web)}" target="_blank" rel="noopener">厂商官网</a>`);
+  if (d.slug) links.push(`<a href="https://artificialanalysis.ai/models/${esc(d.slug)}" target="_blank" rel="noopener">AA 模型页（今天）</a>`);
+  if (m.url) links.push(`<a href="${esc(m.url)}" target="_blank" rel="noopener">该期 Wayback 存档页</a>`);
+  if (links.length) h += `<div class="m-sec"><h4>链接</h4><div class="m-links">${links.join('')}</div></div>`;
+  h += `<p class="m-foot">${esc(when)} · <a href="#method" id="m-method">口径与数据来源</a> · Esc 或点遮罩关闭</p>`;
+  mcard.innerHTML = h;
+  modal.hidden = false;
+  document.body.classList.add('modal-open');
+  lastFocus = document.activeElement;
+  lastModalId = d._id;   // 切币种时按同一行重算
   tip.hidden = true;
   document.getElementById('m-close').focus();
 }
@@ -542,21 +594,23 @@ document.addEventListener('keydown', e => {
 /* ---------- 提示浮层 ---------- */
 const tip = document.getElementById('tip');
 function showTip(node) {
-  const ch = CHARTS.find(c => c.id === node.dataset.ch) || MEDIA[node.dataset.ch];
+  const ch = CHARTS.find(c => c.id === node.dataset.ch) || MEDIA[node.dataset.ch] ||
+             (node.dataset.ch === 'tm' ? TMCH : null);
   if (!ch) return;
   const src = ch.src === 'aa' ? D.aa : ch.src === 'fact' ? (D.facts || []) :
-              ch.src === 'aihot' ? D.aihot : (D[ch.src] || []);
+              ch.src === 'aihot' ? D.aihot : ch.src === 'tm' ? TM.rows : (D[ch.src] || []);
   const d = src.find(x => x._id === node.dataset.id);
   if (!d) return;
   const line = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
   let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
-  if (ch.src === 'aa') {
+  if (ch.src === 'aa' || ch.src === 'tm') {
     h += line('智能分' + en(EN.i), fmt.score(d.i)) +
          line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
          line('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT' + en('Time to First Token / First Answer Token (s)'), (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
-         line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—');
+         line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—') +
+         (ch.src === 'tm' ? line('快照周' + en('Snapshot Week'), TM.week === 'today' ? '今天' : TM.week) : '');
   } else if (ch.src === 'fact') {
     h += line('事实准确率' + en(EN.accuracy), fmt.score(d.accuracy) + '%') +
          line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
@@ -675,7 +729,7 @@ function renderAllround() {
   const rowHtml = d => {
     const sel = d.id === arState.id;
     const logo = d.logo
-      ? `<span class="ar-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(d.logo)}" alt=""></span>`
+      ? `<span class="ar-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(d.logo))}" alt=""></span>`
       : `<span class="ar-logo"><span class="mono-init">${esc((d.c || '?').slice(0, 1))}</span></span>`;
     const meta = [d.c, d.agent, d.effort].filter(Boolean).join(' · ');
     const zn = (d.zeros || []).length;
@@ -700,19 +754,148 @@ document.getElementById('panel-allround').addEventListener('click', e => {
   renderAllround();
 });
 
+/* ---------- v2.19.0 斩杀镜时光机：每周一档历史快照（只做第 1 榜「智能分 × 每任务成本」） ---------- */
+const TMX = window.__TM__ || { index: [], weeks: {} };
+const TM = { week: 'today', rows: [], meta: {}, list: [] };
+TM.list = (TMX.index || []).map(w => ({ week: w.week, captured: w.captured, diff_days: w.diff_days }))
+  .concat([{ week: 'today', captured: '', diff_days: 0 }]);
+TM.week = TM.list.length > 1 ? TM.list[TM.list.length - 2].week : (TM.list[0] ? TM.list[0].week : 'today');   // 默认打开最近一个历史周
+const round2 = v => Math.round(v * 100) / 100;
+const tmStamp = s => (s && String(s).length >= 13)
+  ? `${String(s).slice(0, 4)}-${String(s).slice(4, 6)}-${String(s).slice(6, 8)} ${String(s).slice(9, 11)}:${String(s).slice(11, 13)} UTC`
+  : String(s || '');
+/* 「今天」不落周文件，直接复用站内最新快照 D.aa（与第 1 榜同一份数据） */
+function tmToday() {
+  const rows = D.aa;
+  const best = cc => {
+    const p = rows.filter(r => (r.country || 'other') === cc);
+    if (!p.length) return null;
+    const b = p.reduce((m, x) => (num(x.i) && (!num(m.i) || x.i > m.i)) ? x : m, p[0]);
+    return { n: b.n, e: b.e, c: b.c, i: round2(b.i), ct: b.ct };
+  };
+  const cn = best('cn'), us = best('us');
+  const iv = ((META.sources || {}).aa_board || {}).index_version;
+  return {
+    meta: {
+      week: 'today', ts: META.stamp, captured: tmStamp(META.stamp), diff_days: 0, url: null, index_version: iv || null,
+      counts: { population: rows.length, rows: rows.length,
+                models: new Set(rows.map(r => nk(r.n) + '|' + nk(r.c))).size,
+                ge30: rows.filter(r => num(r.i) && r.i >= 30).length,
+                with_cost: rows.filter(r => num(r.ct)).length },
+      best: { cn, us, gap: cn && us ? round2(us.i - cn.i) : null },
+      cost_shape: 'flat',
+      notes: ['今天是站内最新快照（AA 指数 v' + (iv || '未标注') + '）；历史周的指数版本可能不同，跨周横比仅供参考。']
+    },
+    aa: rows
+  };
+}
+function tmSet(week) {
+  const src = week === 'today' ? tmToday() : (TMX.weeks || {})[week];
+  if (!src || !Array.isArray(src.aa)) return false;
+  TM.week = week; TM.rows = src.aa; TM.meta = src.meta || {};
+  return true;
+}
+const TMCH = { id: 'tm', src: 'tm', title: '时光机 · 智能分 × 每任务成本',
+  titleEn: () => 'Time Machine · AA-Intelligence Index × Cost per Task (' + curCode() + ')', tier: 'budget',
+  x: CHARTS[0].x, y: CHARTS[0].y, good: CHARTS[0].good,
+  sub: () => {
+    const m = TM.meta || {};
+    if (TM.week === 'today') {
+      return '今天：站内最新快照（AA 指数 v' + (((META.sources || {}).aa_board || {}).index_version || '未标注') +
+        '）。横轴即 AA 官方 API 的 cost_per_task.total_cost（美元原值按固定汇率 6.7 折成人民币）；阶梯线右下方的配置被支配。';
+    }
+    return '历史快照：Wayback 存档 ' + (m.captured || '') + '（' + (m.week || TM.week) + ' 周日' +
+      (m.diff_days ? ' ±' + m.diff_days + ' 天内最近一档' : '当天') + '），只读不改；横轴为该期存档里的 AA 每任务成本（美元原值按固定汇率 6.7 折成人民币）。' +
+      '历史页面未标注 AA 指数版本号，分数只在本周内可比，跨周横比仅供参考。';
+  } };
+function renderTmBar() {
+  const bar = document.getElementById('tm-bar');
+  if (!bar) return;
+  const m = TM.meta || {}, c = m.counts || {}, b = m.best || {};
+  const i = TM.list.findIndex(w => w.week === TM.week);
+  const chips = TM.list.map(w =>
+    `<button type="button" class="tm-chip${w.week === TM.week ? ' on' : ''}" data-week="${esc(w.week)}" aria-pressed="${w.week === TM.week}" ` +
+    `title="${esc(w.week === 'today' ? '今天：站内最新快照' : w.week + ' 周日 · 存档 ' + (w.captured || ''))}">${esc(w.week === 'today' ? '今天' : w.week.slice(5))}</button>`).join('');
+  const who = x => x ? `${esc(x.n)}${x.e ? ' <span class="vv">' + esc(x.e) + '</span>' : ''} <b class="num">${fmt.score(x.i)}</b>` : '—';
+  const head = TM.week === 'today'
+    ? `<span><b>今天</b> · 站内最新快照 ${esc(tmStamp(META.stamp))}</span>`
+    : `<span><b>${esc(m.week || TM.week)}</b>（周日）· Wayback 存档 ${esc(m.captured || '')}${m.diff_days ? ' · 偏离该周日 ' + m.diff_days + ' 天' : ''}</span>`;
+  const n = v => (v == null ? '—' : v);
+  const counts = `<span>配置 <b class="num">${n(c.population)}</b> · 有智能分 <b class="num">${n(c.rows)}</b> · 有每任务成本 <b class="num">${n(c.with_cost)}</b> · ≥30 分 <b class="num">${n(c.ge30)}</b></span>`;
+  const tops = `<span>中国最高 ${who(b.cn)} · 美国最高 ${who(b.us)}</span>`;
+  const notes = (m.notes || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const link = m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">看该期存档页</a>` : '';
+  bar.innerHTML = `<div class="tm-weeks" role="group" aria-label="选择周快照">${chips}</div>` +
+    `<div class="tm-meta">${head}${counts}${tops}<span class="tm-nav">` +
+    `<button type="button" data-tm-nav="prev"${i <= 0 ? ' disabled' : ''}>◀ 上一周</button>` +
+    `<button type="button" data-tm-nav="next"${i < 0 || i >= TM.list.length - 1 ? ' disabled' : ''}>下一周 ▶</button>${link}</span></div>` +
+    (notes ? `<ul class="tm-notes">${notes}</ul>` : '');
+  const on = bar.querySelector('.tm-chip.on');
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function renderTm(animate) {
+  if (!tmSet(TM.week)) tmSet('today');
+  renderTmBar();
+  renderChart(TMCH, animate);
+}
+function tmGo(week, step) {
+  if (step) {
+    const i = TM.list.findIndex(w => w.week === TM.week), j = i + step;
+    if (i < 0 || j < 0 || j >= TM.list.length) return;
+    week = TM.list[j].week;
+  }
+  if (!tmSet(week)) return;
+  syncFilters();
+  const hash = '#tm-' + TM.week;
+  if (location.hash !== hash) history.replaceState(null, '', hash);
+  tip.hidden = true;
+  renderTm(false);
+}
+/* 切视图 / 换周时按当前数据源重建厂商与思考档下拉（历史周的厂商集合与今天不同） */
+function syncFilters() {
+  const tm = state.view === 'tm';
+  const src = tm ? TM.rows : D.aa.concat(D.aihot);
+  const groups = [...new Map(src.map(d => d.c).filter(Boolean).map(c => [groupOf(c), labelOf(c)])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'zh'));
+  if (state.maker !== 'all' && !groups.some(([k]) => k === state.maker)) state.maker = 'all';
+  makerSel.innerHTML = '<option value="all">全部厂商</option>' +
+    groups.map(([k, lab]) => `<option value="${esc(k)}"${k === state.maker ? ' selected' : ''}>${esc(lab)}</option>`).join('');
+  const base = tm ? TM.rows : D.aa;
+  const effs = ['max', 'xhigh', 'high', 'medium', 'low', 'non-reasoning'].filter(v => base.some(d => d.e === v));
+  if (state.eff !== 'all' && !effs.includes(state.eff)) state.eff = 'all';
+  effSel.innerHTML = '<option value="all">全部档位</option>' +
+    effs.map(v => `<option value="${v}"${v === state.eff ? ' selected' : ''}>${v}</option>`).join('');
+}
+document.getElementById('tm-bar').addEventListener('click', e => {
+  const chip = e.target.closest ? e.target.closest('.tm-chip') : null;
+  if (chip) { tmGo(chip.dataset.week); return; }
+  const nav = e.target.closest ? e.target.closest('[data-tm-nav]') : null;
+  if (nav) tmGo(null, nav.dataset.tmNav === 'prev' ? -1 : 1);
+});
+
 /* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
-const VIEWS = ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method'];
+const VIEWS = ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'];
+/* v2.19.0：时光机支持 #tm-<周日> / #tm-today 深链 */
+function parseHash(h) {
+  const m = /^tm-(\d{4}-\d{2}-\d{2}|today)$/.exec(h || '');
+  return m ? { view: 'tm', week: m[1] } : { view: h || 'cost', week: null };
+}
 function setView(v, replace) {
   if (!VIEWS.includes(v)) v = 'cost';
   state.view = v;
   VIEWS.forEach(id => { document.getElementById('panel-' + id).hidden = id !== v; });
+  const tmc = document.getElementById('panel-tm-chart');   // v2.19.0：内层图表面板跟着视图显隐，避免 .panel 枚举把它当成当前视图
+  if (tmc) tmc.hidden = v !== 'tm';
   document.querySelectorAll('.vtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
-  const hash = '#' + v;
+  if (v === 'tm' && !tmSet(TM.week)) tmSet('today');
+  const hash = v === 'tm' ? '#tm-' + TM.week : '#' + v;
   if (location.hash !== hash) {
     if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
   }
+  syncFilters();
   if (v === 'table') renderTable();
   if (v === 'allround') renderAllround();
+  if (v === 'tm') renderTm(false);
 }
 document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => {
   if (state.cat !== 'llm') setCat('llm', true);
@@ -721,14 +904,18 @@ document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () =
 addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (h === 'image' || h === 'video') { setCat(h, true); return; }
+  const p = parseHash(h);
+  if (p.week) tmSet(p.week);
   if (state.cat !== 'llm') setCat('llm', true);
-  setView(h, true);
+  setView(p.view, true);
 });
 addEventListener('popstate', () => {
   const h = location.hash.slice(1);
   if (h === 'image' || h === 'video') { setCat(h, true); return; }
+  const p = parseHash(h);
+  if (p.week) tmSet(p.week);
   if (state.cat !== 'llm') setCat('llm', true);
-  setView(h, true);
+  setView(p.view, true);
 });
 
 /* ---------- 装配 ---------- */
@@ -737,6 +924,7 @@ function renderAll(animate) {
   CHARTS.forEach(c => renderChart(c, animate && c.id === state.view));
   renderAllround();
   if (state.view === 'table') renderTable();
+  if (state.view === 'tm') renderTm(animate);
 }
 /* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */
 function setCat(cat, replace) {
@@ -746,6 +934,8 @@ function setCat(cat, replace) {
   const pm = document.getElementById('panel-media');
   if (cat !== 'llm') {
     VIEWS.forEach(id => { document.getElementById('panel-' + id).hidden = true; });
+    const tmc = document.getElementById('panel-tm-chart');
+    if (tmc) tmc.hidden = true;
     document.querySelectorAll('.vtab').forEach(b => b.setAttribute('aria-selected', 'false'));
     pm.hidden = false;
     renderChart(MEDIA[cat], true);
@@ -784,15 +974,10 @@ minInput.addEventListener('change', e => {
 });
 /* ---------- v2.4.0 筛选器：厂商 / 国家 / 思考档 / 仅最高档 ---------- */
 const makerSel = document.getElementById('f-maker');
-const makerGroups = [...new Map(D.aa.concat(D.aihot).map(d => d.c).filter(Boolean)
-  .map(c => [groupOf(c), labelOf(c)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'zh'));
-makerSel.innerHTML = '<option value="all">全部厂商</option>' +
-  makerGroups.map(([k, lab]) => `<option value="${esc(k)}">${esc(lab)}</option>`).join('');
 makerSel.addEventListener('change', e => { state.maker = e.target.value; renderAll(false); });
 const effSel = document.getElementById('f-eff');
-const effs = ['max', 'xhigh', 'high', 'medium', 'low', 'non-reasoning'].filter(v => D.aa.some(d => d.e === v));
-effSel.innerHTML = '<option value="all">全部档位</option>' + effs.map(v => `<option value="${v}">${v}</option>`).join('');
 effSel.addEventListener('change', e => { state.eff = e.target.value; renderAll(false); });
+syncFilters();   // v2.19.0：初始按主视图数据源建下拉；切到时光机 / 换周时再重建
 document.querySelectorAll('.seg-country button').forEach(b => b.addEventListener('click', () => {
   state.country = b.dataset.country;
   document.querySelectorAll('.seg-country button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -816,6 +1001,8 @@ function syncEnLabels() {
 }
 syncEnLabels();
 const h0 = location.hash.slice(1);
-setView(h0 || 'cost', true);
+const p0 = parseHash(h0);
+if (p0.week) tmSet(p0.week);
+setView(p0.view || 'cost', true);
 if (h0 === 'image' || h0 === 'video') setCat(h0, true);
 renderAll(true);

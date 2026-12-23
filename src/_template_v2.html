@@ -46,6 +46,8 @@ a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){.sw-track,.knob{transition:none}}
 .toolbar input[type=search]{font:inherit;font-size:12.5px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:180px}
 .toolbar select{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+/* v2.19.0：历史周厂商名单更长（MBZUAI Institute of Foundation Models 等），限宽让「思考档」标签留在第一行，工具条不因换周抖动 */
+#f-maker{max-width:190px}
 .ratio-label{font-size:12px;color:var(--muted)}
 .min-input{width:58px;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 /* 国家三分类分段开关 */
@@ -259,6 +261,30 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 .ar-kv dt{color:var(--muted)}
 .ar-kv dd{margin:0;font-family:var(--mono);text-align:right}
 .ar-note{font-size:10.5px;color:var(--muted);margin:6px 0 0;line-height:1.4}
+/* v2.19.0 斩杀镜时光机：周选择条 + 当期元信息（只做第 1 榜「智能分 × 每任务成本」的历史快照） */
+#panel-tm{display:flex;flex-direction:column;overflow:hidden}
+#panel-tm[hidden]{display:none}
+#panel-tm .panel.chart{flex:1;min-height:0;padding-top:6px}
+.tm-bar{flex:none;border-bottom:1px solid var(--line);padding:6px 0 8px}
+.tm-weeks{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.tm-chip{flex:none;font-family:var(--mono);font-size:11px;padding:3px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer}
+.tm-chip:hover{color:var(--ink);background:var(--accent-soft)}
+.tm-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.tm-meta{display:flex;gap:4px 14px;flex-wrap:wrap;align-items:baseline;font-size:11.5px;color:var(--muted);margin-top:5px}
+.tm-meta b{color:var(--ink);font-weight:600}
+.tm-meta .vv{font-size:10px;color:var(--muted)}
+.tm-notes{margin:4px 0 0;padding-left:16px;font-size:11px;color:var(--muted)}
+.tm-notes li{margin:1px 0}
+.tm-nav{display:flex;gap:6px;align-items:center;margin-left:auto}
+.tm-nav button{font:inherit;font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--muted);cursor:pointer}
+.tm-nav button:hover:not([disabled]){color:var(--ink);border-color:var(--accent)}
+.tm-nav button[disabled]{opacity:.45;cursor:not-allowed}
+.tm-nav a{font-size:11px}
+@media (max-width:960px){
+  #panel-tm{overflow:visible}
+  #panel-tm .panel.chart{flex:none}
+  .tm-nav{margin-left:0}
+}
 </style>
 </head>
 <body>
@@ -312,6 +338,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <button class="vtab" role="tab" data-view="time" aria-selected="false"><span class="vno">5</span>智能分 × 每任务时间</button>
   <button class="vtab" role="tab" data-view="ttft" aria-selected="false"><span class="vno">6</span>智能分 × TTFT</button>
   <button class="vtab" role="tab" data-view="ttfat" aria-selected="false"><span class="vno">7</span>智能分 × TTFAT</button>
+  <button class="vtab sep" role="tab" data-view="tm" aria-selected="false">时光机</button>
   <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
   <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
 </nav>
@@ -323,6 +350,10 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <div class="panel chart" id="panel-time" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-ttft" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-ttfat" role="tabpanel" hidden></div>
+  <div class="panel" id="panel-tm" role="tabpanel" hidden>
+    <div class="tm-bar" id="tm-bar"></div>
+    <div class="panel chart" id="panel-tm-chart" hidden></div>
+  </div>
   <div class="panel" id="panel-table" role="tabpanel" hidden>
     <div class="chart-head"><h2>全量榜单</h2><span class="sub" id="tcount"></span><span class="sub">点表头排序；点行看详情；空值排最后。</span></div>
     <div class="tbl-wrap">
@@ -354,6 +385,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
         <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。站内<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；上游数据缺失时面板显示空态，不拿旧值补位。</li>
         <li><b>v2.18.2 成本口径统一 + 币种标志统一 + 十项全能换源</b>：① 「智能分 × 每任务成本」横轴<b>就是 AA 官方 API 的 <span class="num">cost_per_task.total_cost</span></b>（美元原值按固定汇率 6.7 折成人民币），因此<b>不设「AA 官方口径」切换按钮</b>——默认即官方口径，只保留本站的每模型仅最高档 / 每榜前 30 / 起评线筛选。② <b>币种标志统一</b>：站内默认人民币，所有带币种的英文单位一律写 <span class="num">RMB</span>（切美元才写 USD），不再出现「人民币数值配 USD 标志」或 CNY 混用；榜单表头「折算价 ¥/M」随币种同步。③ 十项全能改抓<b>已发布站点数据</b>（仓库 gh-pages 分支 <span class="num">decathlon/data/</span>，与 octathlon.wendystars.com 逐字节一致），不再用落后的 main 分支 <span class="num">website/topics/decathlon/data</span>；面板含 Claude Opus 5.6，并新增「上游标注（评分员备注）」与每题限时提示。</li>
+        <li><b>v2.19.0 斩杀镜时光机（只做第 1 榜）</b>：选项卡「时光机」按周回放「智能分 × 每任务成本」的历史快照，共 __NTM__ 周（2026-08-23 起每周日一档，另含「今天」站内最新快照）。数据源是 Wayback Machine 上 <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">AA 榜单页</a> 当时存档里内嵌的模型对象，不是今天的 API：每周取该周日 ±3 天内 status=200 的最近一档（同日取时间戳最早的一档），并过解析闸门（配置总数 ≥250、有数值智能分 ≥60、带每任务成本 ≥30）。<b>原样展示，不做修正</b>：历史页面未标注 AA 指数版本号，<b>分数只在本周内可比</b>，跨周横比仅供参考；2026-11-01 起 AA 页面把配置拆成「有智能分」与「只有分项成绩」两拨，有智能分的那拨只有 86~140 行，这是上游当时的状态，不补 0、不回填。厂商国家 / 开源标记 / logo / 官网沿用站内口径（名单外厂商记「其他」），每任务时间按站内口径由秒转分钟；不与 AIHOT、Epoch、十项全能混排，其余六榜不做时光机。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
         <li><b>v2.6.0 图像/视频类别</b>：AA Image Arena（text-to-image）与 Video Arena（text-to-video）人类盲投 Elo + 官方 API 价；图像价 $/1k imgs ÷ 1000 折每张图、视频价 $/min 每分钟生成视频；No API / Coming soon 记缺不入图。类别切换后为单图（Elo × 单价）+ 斩杀线清单，厂商/国家/搜索/币种仍可用；起评线、思考档、折算价口径为 LLM 专属，媒体态隐藏。默认仍 LLM 视图，与旧版逐芯片一致。</li>
         <li><b>v2.7.0 开源判定</b>：开源标记三层定源——人工确认 override &gt; AIHOT 榜开源标记 &gt; 家族前缀 + 闭源产品档守卫。Qwen Max/Plus 系为闭源产品档（不再因 Qwen 家族标开源）；Kimi K3/K3.1 Pro 为开放权重（K3.1 Pro 2.8T）入开源集。裸 Max 后缀仅带 fallback 注记时才算思考档，否则保留为产品档名（Qwen4 Max 不再被拆成 Qwen4 (max)）。</li>
@@ -412,6 +444,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 <div id="tip" hidden></div>
 <script type="module">
 window.__DATA__ = __DATA_JSON__;
+window.__TM__ = __TM_JSON__;
 __CORE__
 __APP__
 </script>

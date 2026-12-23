@@ -1,4 +1,4 @@
-// v2.18.2 真实数据浏览器验收。
+// v2.19.0 真实数据浏览器验收。
 // 运行：node src/validate_browser.mjs --url http://127.0.0.1:8765/ --offline offline/model-cutline-offline.html
 // 本地未安装 playwright 时，可用 PLAYWRIGHT_PATH 指向其包目录，EDGE_PATH 指向本机 Edge/Chrome。
 import { createRequire } from "node:module";
@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.18.2", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.19.0", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -72,10 +72,10 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.18.2" && window.__DATA__.meta.stamp === "20261223T071019Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.18.2-20261223", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.19.0" && window.__DATA__.meta.stamp === "20261223T071019Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.19.0-20261223", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
-  check("选项卡顺序：十项全能排第 2", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "table", "method"]), tabOrder);
+  check("选项卡顺序：十项全能排第 2、时光机在第 7 榜之后", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "tm", "table", "method"]), tabOrder);
   const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
   check("七个榜编号 1–7", JSON.stringify(tabNos) === JSON.stringify(["1", "2", "3", "4", "5", "6", "7"]), tabNos);
   const factTabLabel = await page.evaluate(() => {
@@ -97,7 +97,7 @@ try {
   });
   check("95%提示不遮挡前沿标签", !satOverlap);
   await geometry(page, "1490×836");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-fact-1490x836.png"), fullPage: true });
 
   await page.locator("#panel-fact .chip").first().hover();
   check("悬浮提示含 Epoch、成本与智能分筛选角色", (await page.locator("#tip").innerText()).includes("Epoch 版本") && (await page.locator("#tip").innerText()).includes("每任务成本") && (await page.locator("#tip").innerText()).includes("仅筛选"));
@@ -125,7 +125,7 @@ try {
   await page.locator("#hhem-q").fill("finix_s1_32b");
   check("辅助表按模型名筛选", await page.locator("#hhem-body tr").count() === 1);
   check("finix 映射为 Answer 99.5 / 一致率 98.2 / 词数 172.4", (await page.locator("#hhem-body tr").innerText()).includes("99.5%") && (await page.locator("#hhem-body tr").innerText()).includes("98.2%") && (await page.locator("#hhem-body tr").innerText()).includes("172.4"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-aux-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-aux-1490x836.png"), fullPage: true });
   await page.keyboard.press("Escape");
 
   // v2.18.0 第 2 榜：AI 十项全能（非帕累托，按排名原样展示总分与分项）
@@ -186,17 +186,17 @@ try {
   await page.locator("#q").fill("");
   await page.waitForTimeout(120);
   check("清空搜索后恢复全量", await page.locator("#panel-allround .ar-row").count() === arInfo.rows);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-allround-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-allround-1490x836.png"), fullPage: true });
   await page.locator('[data-view="fact"]').click();
   await page.waitForSelector("#panel-fact:not([hidden]) .chip");
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await geometry(page, "1440×900");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-1440x900.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-fact-1440x900.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
   check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 22);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-fact-mobile.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-fact-mobile.png"), fullPage: true });
   await page.locator('[data-view="allround"]').click();
   await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
   const arMobile = await page.evaluate(() => ({
@@ -204,7 +204,7 @@ try {
     rows: document.querySelectorAll("#panel-allround .ar-row").length,
   }));
   check("移动端十项全能无横向溢出且行数完整", arMobile.sw <= arMobile.iw + 1 && arMobile.rows === arInfo.rows, arMobile);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.18.0-allround-mobile.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-allround-mobile.png"), fullPage: true });
 
   // 开源态抽查：成本图 + 开源开关（Kimi K3.1 Pro 在开源集、Qwen Max 系不在）
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -244,6 +244,104 @@ try {
   check("切回人民币：单位回到 RMB", (await axisEn()).some(t => t.includes("Cost per Task (RMB)")), await axisEn());
   const costFront = await page.locator("#panel-cost .chip.front").count();
   check("成本图回到本站口径：30 点 / 8 前沿", costChips === 30 && costFront === 8, { chips: costChips, front: costFront });
+
+  // v2.19.0 斩杀镜时光机：只做第 1 榜；默认落最近历史周，可切周/深链/看历史行详情，且不污染主视图
+  const makerOptsBefore = await page.locator("#f-maker option").count();
+  const tmExpect = week => page.evaluate(w => {
+    const m = ((window.__TM__.weeks || {})[w] || {}).meta || {};
+    const c = m.counts || {}, b = m.best || {};
+    return {
+      captured: m.captured || "",
+      counts: [c.population, c.rows, c.with_cost, c.ge30].map(String),
+      cn: b.cn ? [b.cn.n, Number(b.cn.i).toFixed(1)] : [],
+      us: b.us ? [b.us.n, Number(b.us.i).toFixed(1)] : [],
+      notes: (m.notes || []).length,
+    };
+  }, week);
+  const tmSnap = () => page.evaluate(() => {
+    const on = document.querySelector("#tm-bar .tm-chip.on");
+    const nav = k => document.querySelector(`#tm-bar [data-tm-nav="${k}"]`);
+    return {
+      week: on ? on.dataset.week : null,
+      chips: document.querySelectorAll("#tm-bar .tm-chip").length,
+      meta: document.querySelector("#tm-bar .tm-meta").innerText,
+      notes: [...document.querySelectorAll("#tm-bar .tm-notes li")].map(li => li.textContent),
+      points: document.querySelectorAll("#panel-tm-chart .chip").length,
+      front: document.querySelectorAll("#panel-tm-chart .chip.front").length,
+      prevDisabled: nav("prev").disabled,
+      nextDisabled: nav("next").disabled,
+      hash: location.hash,
+      axisEn: [...document.querySelectorAll("#svg-tm .axis-en")].map(e => e.textContent),
+      listText: document.querySelector("#panel-tm-chart .front-list").innerText,
+      makerOpts: document.querySelectorAll("#f-maker option").length,
+    };
+  });
+
+  await page.locator('[data-view="tm"]').click();
+  await page.waitForSelector("#panel-tm:not([hidden]) #svg-tm");
+  const tmNow = await tmSnap();
+  const e1220 = await tmExpect("2026-12-20");
+  check("时光机默认落最近一个历史周（12-20）并同步深链", tmNow.week === "2026-12-20" && tmNow.hash === "#tm-2026-12-20", tmNow);
+  check("周芯片 18 周 + 今天 = 19 个", tmNow.chips === 19, tmNow.chips);
+  check("12-20 元信息取自该期真实快照（存档时间/四项计数/中美最高分）",
+    tmNow.meta.includes("Wayback 存档 " + e1220.captured) && e1220.counts.every(v => new RegExp("\\b" + v + "\\b").test(tmNow.meta)) &&
+    e1220.cn.every(v => tmNow.meta.includes(v)) && e1220.us.every(v => tmNow.meta.includes(v)), { meta: tmNow.meta, expect: e1220 });
+  check("历史周口径提示：未标注指数版本、分数只在本周内可比", tmNow.notes.some(t => t.includes("分数只在本周内可比")), tmNow.notes);
+  check("时光机横轴单位跟随币种（RMB）", tmNow.axisEn.some(t => t.includes("Cost per Task (RMB)")), tmNow.axisEn);
+  check("12-20 入图 24 点 / 8 前沿", tmNow.points === 24 && tmNow.front === 8, { points: tmNow.points, front: tmNow.front });
+  check("默认周上一周/下一周都可用", !tmNow.prevDisabled && !tmNow.nextDisabled, tmNow);
+  check("时光机清单仍按斩杀线口径展示", tmNow.listText.includes("斩杀线上"), tmNow.listText.slice(0, 120));
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-tm-1220.png"), fullPage: true });
+
+  await page.locator('#tm-bar .tm-chip[data-week="2026-08-23"]').click();
+  await page.waitForTimeout(200);
+  const tmFirst = await tmSnap();
+  const e0823 = await tmExpect("2026-08-23");
+  check("切到 08-23：深链同步、上一周禁用", tmFirst.week === "2026-08-23" && tmFirst.hash === "#tm-2026-08-23" && tmFirst.prevDisabled && !tmFirst.nextDisabled, tmFirst);
+  check("08-23 元信息取自该期真实快照",
+    tmFirst.meta.includes("Wayback 存档 " + e0823.captured) && e0823.counts.every(v => new RegExp("\\b" + v + "\\b").test(tmFirst.meta)) &&
+    e0823.cn.every(v => tmFirst.meta.includes(v)) && e0823.us.every(v => tmFirst.meta.includes(v)), { meta: tmFirst.meta, expect: e0823 });
+  check("08-23 入图 30 点 / 9 前沿（与 12-20 不同）", tmFirst.points === 30 && tmFirst.front === 9 && tmFirst.points !== tmNow.points, { points: tmFirst.points, front: tmFirst.front });
+  check("历史周厂商下拉按该期数据重建", tmFirst.makerOpts >= 2, tmFirst.makerOpts);
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.19.0-tm-0823.png"), fullPage: true });
+
+  await page.locator("#panel-tm-chart .chip").first().click();
+  await page.waitForTimeout(150);
+  const tmModal = await page.locator("#modal-card").innerText();
+  check("历史行详情走时光机专属弹层（本期快照分数 + 存档页外链）", tmModal.includes("本期快照分数") && tmModal.includes("该期 Wayback 存档页"), tmModal.slice(0, 160));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(120);
+  check("Esc 关闭时光机详情弹层", await page.evaluate(() => document.getElementById("modal").hidden));
+
+  await page.locator('#tm-bar .tm-chip[data-week="2026-10-25"]').click();
+  await page.waitForTimeout(200);
+  const tmPeak = await tmSnap();
+  const e1025 = await tmExpect("2026-10-25");
+  check("10-25 尖峰周带 notes 说明且元信息来自该期快照", tmPeak.notes.length === e1025.notes && tmPeak.notes.length >= 1 && e1025.cn.every(v => tmPeak.meta.includes(v)), { notes: tmPeak.notes, expect: e1025 });
+
+  await page.locator('#tm-bar .tm-chip[data-week="today"]').click();
+  await page.waitForTimeout(200);
+  const tmToday = await tmSnap();
+  check("「今天」档点数与第 1 榜一致（30 点 / 8 前沿）且下一周禁用", tmToday.week === "today" && tmToday.points === costChips && tmToday.front === costFront && tmToday.nextDisabled, { ...tmToday, costChips, costFront });
+  const tmTodaySub = await page.locator("#panel-tm-chart .chart-head .sub").innerText();
+  check("「今天」档标注站内最新快照与 AA 指数版本", tmToday.meta.includes("今天") && tmToday.meta.includes("站内最新快照") && /AA 指数 v/.test(tmTodaySub), { meta: tmToday.meta, sub: tmTodaySub });
+
+  await page.locator('[data-view="cost"]').click();
+  await page.waitForSelector("#panel-cost:not([hidden]) .chip");
+  const costAfter = await page.locator("#panel-cost .chip").count();
+  const makerOptsAfter = await page.locator("#f-maker option").count();
+  check("回主视图后第 1 榜点数与厂商下拉未被历史周污染", costAfter === costChips && makerOptsAfter === makerOptsBefore, { costAfter, costChips, makerOptsAfter, makerOptsBefore });
+  check("离开时光机后内层图表面板已收起", await page.evaluate(() => document.getElementById("panel-tm-chart").hidden) === true);
+
+  // 图像类别：.panel 枚举必须落到 panel-media，而不是藏在隐藏父面板里的时光机图表面板
+  await page.goto(base + "#image", { waitUntil: "networkidle" });
+  await page.waitForTimeout(250);
+  const mediaState = await page.evaluate(() => ({
+    firstPanel: ([...document.querySelectorAll(".panel")].find(p => !p.hidden) || {}).id,
+    tmChartHidden: document.getElementById("panel-tm-chart").hidden,
+    tmHidden: document.getElementById("panel-tm").hidden,
+  }));
+  check("图像类别下当前面板是 panel-media，时光机面板与图表面板都已收起", mediaState.firstPanel === "panel-media" && mediaState.tmChartHidden && mediaState.tmHidden, mediaState);
   await context.close();
 
   if (offline) {
@@ -254,6 +352,19 @@ try {
     await p2.waitForSelector("#panel-fact:not([hidden]) .chip");
     check("离线 file:// 真实事实图与11前沿可用", await p2.locator("#panel-fact .chip").count() === 22 && await p2.locator("#panel-fact .chip.front").count() === 11);
     check("离线零外部 HTTP 请求", external.length === 0, external);
+    await p2.goto(pathToFileURL(path.resolve(offline)).href + "#tm-2026-11-15", { waitUntil: "load" });
+    await p2.waitForSelector("#panel-tm:not([hidden]) #svg-tm");
+    const tmOff = await p2.evaluate(() => ({
+      week: (document.querySelector("#tm-bar .tm-chip.on") || { dataset: {} }).dataset.week,
+      chips: document.querySelectorAll("#tm-bar .tm-chip").length,
+      points: document.querySelectorAll("#panel-tm-chart .chip").length,
+      assets: !!window.__ASSETS__,
+      logoDataUri: [...document.querySelectorAll("#svg-tm image")].some(im => (im.getAttribute("href") || "").startsWith("data:image/svg+xml;base64,")),
+      residual: [...document.querySelectorAll("#panel-tm-chart [href]")].filter(e => (e.getAttribute("href") || "").startsWith("assets/")).length,
+    }));
+    check("离线版时光机可深链切周且 18 周 + 今天齐全", tmOff.week === "2026-11-15" && tmOff.chips === 19 && tmOff.points > 0, tmOff);
+    check("离线版 logo 走 data URI 映射、无残留相对资源", tmOff.assets && tmOff.logoDataUri && tmOff.residual === 0, tmOff);
+    check("离线版时光机仍零外部 HTTP 请求", external.length === 0, external);
     await c2.close();
   }
   check("浏览器控制台零错误", report.consoleErrors.length === 0, report.consoleErrors);

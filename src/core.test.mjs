@@ -151,7 +151,7 @@ test('v2.11.0 事实准确率图：成本更低且准确率更高构成前沿，
 
 test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，AA 仅筛选', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  const block = app.match(/\{ id: 'fact',[\s\S]*?good: \{[^\n]+ \} \},/);
+  const block = app.match(/\{ id: 'fact',[\s\S]*?good: \{[^\r\n]+ \} \},/);
   assert.ok(block, '找不到 fact 图定义');
   assert.match(block[0], /title: '事实准确率 × 每任务成本'/);
   assert.match(block[0], /x: \{ f: 'ct', better: 'low', log: true/);
@@ -161,12 +161,12 @@ test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，
   assert.doesNotMatch(block[0], /y: \{ f: 'i'/);
 });
 
-test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2', () => {
+test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2；v2.19.0 时光机排在第 7 榜之后', () => {
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(views, ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method']);
+  assert.deepEqual(views, ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method']);
   const nos = [...html.matchAll(/<span class="vno">(\d)<\/span>/g)].map(m => m[1]);
-  assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7']);
+  assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7'], '时光机不占榜号，七个榜编号不变');
   assert.match(html, /<span class="ver num">__VER__<\/span>/);
 });
 
@@ -175,8 +175,9 @@ test('v2.18.0 十项全能面板：模板有面板位、渲染层有渲染函数
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(html, /<div class="panel chart" id="panel-allround" role="tabpanel" hidden><\/div>/);
   assert.match(app, /function renderAllround\(\)/);
-  assert.match(app, /const VIEWS = \['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'table', 'method'\];/);
-  assert.match(app, /renderAllround\(\);\n  if \(state\.view === 'table'\) renderTable\(\);/);
+  assert.match(app, /const VIEWS = \['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'\];/);
+  // 用 \s* 而不是 \n：仓库 core.autocrlf=true，签出后可能是 CRLF，断言不能被换行符绑死
+  assert.match(app, /renderAllround\(\);\s*if \(state\.view === 'table'\) renderTable\(\);\s*if \(state\.view === 'tm'\) renderTm\(animate\);/);
   assert.doesNotMatch(app, /id: 'allround'/, '十项全能不是斩杀线，不得进 CHARTS/MEDIA');
 });
 
@@ -236,4 +237,61 @@ test('v2.18.1 十项全能：抓取源切到已发布站点数据，面板展示
   assert.match(build, /'source_branch': 'gh-pages'/);
   assert.match(build, /'notes': notes/);
   assert.match(app, /上游标注（评分员备注）/);
+});
+
+/* ---------- v2.19.0 斩杀镜时光机 ---------- */
+
+test('v2.19.0 时光机：模板有选项卡与面板位，渲染层有周选择/切周/历史行详情，且不进 CHARTS', () => {
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(html, /<button class="vtab sep" role="tab" data-view="tm" aria-selected="false">时光机<\/button>/);
+  assert.match(html, /<div class="panel" id="panel-tm" role="tabpanel" hidden>/);
+  assert.match(html, /<div class="tm-bar" id="tm-bar"><\/div>/);
+  assert.match(html, /<div class="panel chart" id="panel-tm-chart" hidden><\/div>/);
+  assert.match(app, /tmc\.hidden = v !== 'tm';/, '内层图表面板必须跟着视图显隐');
+  assert.match(app, /tmc\.hidden = true;/, '切到图像/视频类别时也要收起时光机图表面板');
+  assert.match(html, /window\.__TM__ = __TM_JSON__;/);
+  for (const fn of ['function tmSet(week)', 'function renderTmBar()', 'function renderTm(animate)',
+                    'function tmGo(week, step)', 'function syncFilters()', 'function openTmModel(d)',
+                    'function tmToday()', 'function parseHash(h)']) {
+    assert.match(app, new RegExp(fn.replace(/[()]/g, '\\$&')), '缺 ' + fn);
+  }
+  assert.match(app, /const TMCH = \{ id: 'tm', src: 'tm'/, '时光机图源是 tm，不是 aa');
+  assert.doesNotMatch(app, /\{ id: 'tm', src: 'aa'/, '时光机不得混进主视图的 aa 源');
+  assert.match(app, /if \(state\.view === 'tm'\) renderTm\(animate\);/);
+  assert.match(app, /const hash = v === 'tm' \? '#tm-' \+ TM\.week : '#' \+ v;/);
+  assert.match(app, /\/\^tm-\(\\d\{4\}-\\d\{2\}-\\d\{2\}\|today\)\$\//, '支持 #tm-<周日> / #tm-today 深链');
+});
+
+test('v2.19.0 时光机：历史行不污染主视图 D.aa，且走时光机专属详情', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /tm: TM\.rows \}\[ch\.src\]/, '按图取源，历史行只在 tm 源里');
+  assert.match(app, /\/\^t\\d\{8\}-\\d\{4\}\$\/\.test\(String\(id \|\| ''\)\)/, 'openModel 顶部按 t 前缀分发');
+  assert.match(app, /openTmModel\(t\); return;/);
+  assert.match(app, /本期快照分数/);
+  assert.match(app, /历史页面未标注 AA 指数版本号，分数只在本期可比/);
+  assert.match(app, /const assetSrc = p => \(p && window\.__ASSETS__ && window\.__ASSETS__\[p\]\) \|\| p;/);
+  const uses = (app.match(/assetSrc\(/g) || []).length;
+  assert.equal(uses, 5, '5 处 logo 引用（image href / md.logo / 3× d.logo）都要走 assetSrc');
+});
+
+test('v2.19.0 时光机：站点注入每周 JSON，离线版按路径去重内联（不再逐处内联）', () => {
+  const site = readFileSync(new URL('./build_site_v2.py', import.meta.url), 'utf8');
+  const off = readFileSync(new URL('./build_offline.py', import.meta.url), 'utf8');
+  assert.match(site, /__TM_JSON__/);
+  assert.match(site, /__NTM__/);
+  assert.match(site, /timemachine\/index\.json|os\.path\.join\(ROOT, 'timemachine'\)/);
+  assert.match(site, /idx\['weeks'\] if isinstance\(idx, dict\) else idx/);
+  assert.match(off, /DATA_LINE_RE/, '数据区单独摘出，不逐处内联');
+  assert.match(off, /window\.__ASSETS__/, '每个不同路径只内联一次，写进映射');
+  assert.match(off, /asset_map\[rel\] = uri/);
+});
+
+test('v2.19.0 时光机：口径区写明只做第 1 榜、原样展示、分数只在本周内可比', () => {
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  assert.match(html, /v2\.19\.0 斩杀镜时光机（只做第 1 榜）/);
+  assert.match(html, /原样展示，不做修正/);
+  assert.match(html, /分数只在本周内可比/);
+  assert.match(html, /其余六榜不做时光机/);
+  assert.match(html, /__NTM__ 周/);
 });
