@@ -814,5 +814,103 @@ class TestOpenWeightsFlags(unittest.TestCase):
         for x in self._aa(d, 'Kimi K3.1 Pro'):
             self.assertEqual(x['o'], 1, '月之暗面 2026-11-04 已放 Kimi K3.1 Pro 权重，AA 页标 Open weights')
 
+class TestAllroundSpeedJoin(unittest.TestCase):
+    """v2.20.0：十项全能行补「智能分 × 平均速度」子榜要用的两个量。
+    tps ＝ 上游 cost.tps 原样带出（UP 主实测平均速度，不改算）；
+    i   ＝ 该模型在 AA 的最高智能分（同名配置取最高档，与站内默认「每模型仅最高档」同口径）。
+    匹配：全名相同 > AA 侧带厂商前缀时尾词相同且厂商一致 > 全名是唯一一条 AA 名前缀且厂商一致；
+    歧义或未命中一律留 None，不补 0、不借用别的模型。"""
+
+    AA = [
+        {'_id': 'a0', 'n': 'GPT-6.3 Astra', 'c': 'OpenAI', 'i': 59, 'e': 'xhigh'},
+        {'_id': 'a1', 'n': 'GPT-6.3 Astra', 'c': 'OpenAI', 'i': 61, 'e': 'max'},
+        {'_id': 'a2', 'n': 'Tencent Hy4', 'c': 'Tencent', 'i': 32, 'e': ''},
+        {'_id': 'a3', 'n': 'ERNIE 5.5 Flash Preview', 'c': 'Baidu', 'i': 29, 'e': ''},
+        {'_id': 'a4', 'n': 'No Score', 'c': 'OpenAI', 'i': None, 'e': 'max'},
+    ]
+
+    def _ar(self):
+        return {'models': [
+            {'n': 'GPT 6.3 Astra', 'c': 'OpenAI', 'cost': {'tps': 40.9}},
+            {'n': 'Hy4', 'c': 'Tencent', 'cost': {'tps': 71.0}},
+            {'n': 'ERNIE 5.5 Flash', 'c': 'Baidu', 'cost': {'tps': 131.6}},
+            {'n': 'GPT 6.2 Astra', 'c': 'OpenAI', 'cost': {'tps': 24.0}},
+            {'n': 'No Speed', 'c': 'OpenAI', 'cost': {}},
+            {'n': 'No Score', 'c': 'OpenAI', 'cost': {'tps': 10.0}},
+        ]}
+
+    def test_join_rules_and_stats(self):
+        ar = self._ar()
+        st = b.join_allround_speed(ar, self.AA)
+        by = {r['n']: r for r in ar['models']}
+        a = by['GPT 6.3 Astra']
+        self.assertEqual((a['i'], a['ai_e'], a['ai_id'], a['ai_src'], a['tps']),
+                         (61, 'max', 'a1', 'name', 40.9), '同名多档取最高档，并记住该档位与 AA 行 id')
+        self.assertEqual((by['Hy4']['i'], by['Hy4']['ai_id'], by['Hy4']['ai_src']),
+                         (32, 'a2', 'tail'), 'AA 侧带厂商前缀：尾词相同且厂商一致')
+        self.assertEqual((by['ERNIE 5.5 Flash']['i'], by['ERNIE 5.5 Flash']['ai_id'], by['ERNIE 5.5 Flash']['ai_src']),
+                         (29, 'a3', 'prefix'), '十项全能名是唯一一条 AA 名前缀且厂商一致')
+        self.assertIsNone(by['GPT 6.2 Astra']['i'], 'AA 未收录 → 不补 0')
+        self.assertIsNone(by['GPT 6.2 Astra']['ai_id'])
+        self.assertEqual(by['GPT 6.2 Astra']['tps'], 24.0, '速度仍如实带出')
+        self.assertIsNone(by['No Speed']['tps'], '上游无速度 → 不补 0')
+        self.assertIsNone(by['No Score']['i'], 'AA 行没有智能分 → 不算命中')
+        self.assertEqual(st['joined'], 3)
+        self.assertEqual(st['unmatched'], 3)
+        self.assertEqual(st['with_speed'], 5)
+        self.assertEqual(st['plottable'], 3)
+        self.assertEqual(ar['counts']['speed'], st, '统计写回 counts')
+
+    def test_vendor_mismatch_does_not_join(self):
+        ar = {'models': [{'n': 'Hy4', 'c': 'Baidu', 'cost': {'tps': 5.0}}]}
+        st = b.join_allround_speed(ar, self.AA)
+        self.assertIsNone(ar['models'][0]['i'], '厂商不同不得对齐')
+        self.assertEqual(st['unmatched'], 1)
+
+    def test_ambiguous_prefix_or_tail_stays_unmatched(self):
+        aa = [{'_id': 'a0', 'n': 'Foo Bar', 'c': 'X', 'i': 40, 'e': 'max'},
+              {'_id': 'a1', 'n': 'Foo Baz', 'c': 'X', 'i': 41, 'e': 'max'},
+              {'_id': 'a2', 'n': 'Qux Bar', 'c': 'X', 'i': 42, 'e': 'max'}]
+        ar = {'models': [{'n': 'Foo', 'c': 'X', 'cost': {'tps': 10.0}},
+                         {'n': 'Bar', 'c': 'X', 'cost': {'tps': 11.0}}]}
+        st = b.join_allround_speed(ar, aa)
+        self.assertEqual([r['i'] for r in ar['models']], [None, None], '前缀/尾词歧义时不猜')
+        self.assertEqual(st['unmatched'], 2)
+
+
+class TestAllroundSpeedSnapshot(unittest.TestCase):
+    """v2.20.0：入库快照里十项全能行必须带 tps / i / ai_*，且命中行的 i 等于 AA 同名最高档。"""
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_rows_carry_speed_and_intelligence(self):
+        with open(os.path.join(self.ROOT, 'src', 'data', 'latest.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        rows = d['allround']['models']
+        self.assertTrue(rows)
+        for r in rows:
+            for k in ('tps', 'i', 'ai_e', 'ai_id', 'ai_n', 'ai_src'):
+                self.assertIn(k, r, '%s 缺字段 %s' % (r['n'], k))
+            self.assertEqual(r['tps'], (r.get('cost') or {}).get('tps'), r['n'])
+        best = {}
+        for a in d['aa']:
+            if a.get('i') is None:
+                continue
+            k = b.open_key(a['n'])
+            best[k] = max(best.get(k, -1), a['i'])
+        for r in rows:
+            if r['ai_src'] == 'name':
+                self.assertEqual(r['i'], best[b.open_key(r['n'])], r['n'])
+            if r['i'] is not None:
+                self.assertTrue(0 <= r['i'] <= 100, r['n'])
+                self.assertTrue(any(a['_id'] == r['ai_id'] and a['i'] == r['i'] for a in d['aa']), r['n'])
+        st = d['allround']['counts']['speed']
+        self.assertEqual(st['joined'], sum(1 for r in rows if r['i'] is not None))
+        self.assertEqual(st['unmatched'], sum(1 for r in rows if r['i'] is None))
+        self.assertEqual(st['with_speed'], sum(1 for r in rows if r['tps'] is not None))
+        self.assertEqual(st['plottable'], sum(1 for r in rows if r['i'] is not None and r['tps'] is not None))
+        self.assertGreaterEqual(st['plottable'], 15, '可入图的点太少，上游可能改版')
+
+
 if __name__ == '__main__':
     unittest.main()

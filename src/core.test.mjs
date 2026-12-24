@@ -265,7 +265,8 @@ test('v2.19.0 时光机：模板有选项卡与面板位，渲染层有周选择
 
 test('v2.19.0 时光机：历史行不污染主视图 D.aa，且走时光机专属详情', () => {
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  assert.match(app, /tm: TM\.rows \}\[ch\.src\]/, '按图取源，历史行只在 tm 源里');
+  assert.match(app, /tm: TM\.rows/, '按图取源，历史行只在 tm 源里');
+  assert.doesNotMatch(app, /tm: D\.aa/, '时光机不得取主视图的 AA 行');
   assert.match(app, /\/\^t\\d\{8\}-\\d\{4\}\$\/\.test\(String\(id \|\| ''\)\)/, 'openModel 顶部按 t 前缀分发');
   assert.match(app, /openTmModel\(t\); return;/);
   assert.match(app, /本期快照分数/);
@@ -313,4 +314,27 @@ test('v2.19.2 开源标记＝权重可得性：撤掉 MiniMax M4 override、GLM-
   assert.doesNotMatch(ov[0], /'minimax m4': 1/, 'M4 权重未发布，不得 override 成开源');
   assert.match(ov[0], /'glm 5\.4': 1/, 'GLM-5.4 已开放权重');
   assert.match(build, /2026-12-24/, 'override 口径变更需带日期注记');
+});
+test('v2.20.0 第 5 榜子榜：十项全能「平均速度」接进智能分 × 每任务时间榜单，保留一键切换按钮', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const build = readFileSync(new URL('./build_data_v2.py', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  const block = app.match(/const SPEED = \{[\s\S]*?good: \{[^\r\n]*\}\s*\};/);
+  assert.ok(block, '找不到 SPEED 子榜定义');
+  assert.match(block[0], /id: 'speed', panelId: 'panel-time', src: 'allround'/, '子榜复用第 5 榜面板，源是十项全能');
+  assert.match(block[0], /title: '智能分 × 平均速度'/, '子榜标题');
+  assert.match(block[0], /x: \{ f: 'i', better: 'high'/, '横轴为 AA 智能分');
+  assert.match(block[0], /y: \{ f: 'tps', better: 'high'/, '纵轴为十项全能平均速度 tok/s');
+  assert.match(block[0], /noEff: true/, '子榜不适用思考档筛选（十项全能行的档位是 UP 主的 harness 档）');
+  assert.match(app, /allround: \(D\.allround && D\.allround\.models\) \|\| \[\]/, 'points() 要能取到十项全能源');
+  assert.match(app, /ch\.panelId \|\|/, 'renderChart 按 panelId 复用面板');
+  assert.match(app, /id="time-mode"/, '第 5 榜面板头要保留切换按钮');
+  assert.match(app, /data-mode="time"/);
+  assert.match(app, /data-mode="speed"/);
+  assert.match(app, /state\.speed \? SPEED : c/, 'renderAll 按子榜状态换图');
+  assert.match(app, /node\.dataset\.ch === 'speed' \? SPEED/, '悬浮提示要认得子榜');
+  assert.match(app, /ai_id/, '点子榜芯片要能回落到对应 AA 行详情');
+  assert.match(build, /def join_allround_speed\(/, '管线要有速度/智能分对齐函数');
+  assert.match(build, /'plottable'/, '对齐统计要落 counts');
+  assert.match(html, /\.seg-mode/, '模板要有切换按钮样式');
 });

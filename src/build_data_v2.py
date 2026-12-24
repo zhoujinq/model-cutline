@@ -539,6 +539,57 @@ def parse_allround(raw):
     return data, None, None
 
 
+def join_allround_speed(allround, aa):
+    """v2.20.0：给十项全能行补第 5 榜子榜「智能分 × 平均速度」要用的两个量。
+    tps：上游 cost.tps 原样带出（UP 主实测的平均速度，不改算、不跨行借用）；
+    i  ：该模型在 AA 的最高智能分（同名配置取最高档，与站内默认「每模型仅最高档」同口径）。
+    匹配顺序与 v2.19.1 开源标记一致：全名相同 > AA 侧带厂商前缀时尾词相同且厂商一致 >
+    全名是唯一一条 AA 名前缀且厂商一致；歧义（多条 AA 名都匹配）一律不猜。
+    未命中或 AA 行没有智能分 → i 留 None（不补 0、不借用别的模型）；ai_id 供前端点芯片回落 AA 详情。"""
+    best, tails = {}, {}
+    for d in aa:
+        i = d.get('i')
+        if i is None:
+            continue
+        k = open_key(d['n'])
+        cand = {'i': i, 'e': d.get('e') or None, 'id': d.get('_id'), 'c': d.get('c'), 'n': d['n'], 'k': k}
+        if k not in best or i > best[k]['i']:
+            best[k] = cand
+        toks = k.split()
+        for j in range(1, len(toks)):
+            tails.setdefault(' '.join(toks[j:]), []).append(cand)
+    st = {'joined': 0, 'by_name': 0, 'by_tail': 0, 'by_prefix': 0, 'unmatched': 0,
+          'with_speed': 0, 'plottable': 0}
+    for r in allround.get('models') or []:
+        k = open_key(r['n'])
+        hit, how = best.get(k), 'name'
+        if hit is None:
+            tl = [t for t in tails.get(k, []) if t['c'] == r.get('c')]
+            if len({t['k'] for t in tl}) == 1:
+                hit, how = max(tl, key=lambda t: t['i']), 'tail'
+        if hit is None:
+            pf = {kk: v for kk, v in best.items() if kk.startswith(k + ' ') and v['c'] == r.get('c')}
+            if len(pf) == 1:
+                hit, how = next(iter(pf.values())), 'prefix'
+        r['tps'] = (r.get('cost') or {}).get('tps')
+        r['i'] = hit['i'] if hit else None
+        r['ai_e'] = hit['e'] if hit else None
+        r['ai_id'] = hit['id'] if hit else None
+        r['ai_n'] = hit['n'] if hit else None
+        r['ai_src'] = how if hit else None
+        if hit:
+            st['joined'] += 1
+            st['by_' + how] += 1
+        else:
+            st['unmatched'] += 1
+        if r['tps'] is not None:
+            st['with_speed'] += 1
+        if hit and r['tps'] is not None:
+            st['plottable'] += 1
+    allround.setdefault('counts', {})['speed'] = st
+    return st
+
+
 def main():
     rawroot = os.path.join(HERE, 'data', 'raw')
     dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
@@ -630,6 +681,13 @@ def main():
             k = open_key(r['n'])
             tail = [o for o, c in aa_tail.get(k, []) if c == r.get('c')]
             r['o'] = aa_open[k] if k in aa_open else (tail[0] if tail else is_open(r['n'], open_map, None, None))
+        # v2.20.0：第 5 榜子榜「智能分 × 平均速度」——行上补 tps（上游 cost.tps 原样带出）与 i（AA 同名最高档智能分）。
+        sp = join_allround_speed(allround, aa)
+        print('allround speed: 命中智能分 %d（name %d / tail %d / prefix %d）· 未命中 %d · 有速度 %d · 可入图 %d' %
+              (sp['joined'], sp['by_name'], sp['by_tail'], sp['by_prefix'], sp['unmatched'],
+               sp['with_speed'], sp['plottable']))
+        if sp['plottable'] < 10:
+            print('WARN: 平均速度子榜可入图仅 %d 点（<10），面板可能空态；查上游 tps 字段与 AA 名称对齐' % sp['plottable'])
     if ar_status:
         allround = {**allround, 'status': ar_status, 'error': ar_error}
         print('WARN: 十项全能 %s：%s；不阻断发版，面板显示空态' % (ar_status, ar_error))
@@ -694,7 +752,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.19.2',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.20.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

@@ -4,6 +4,7 @@ const META = D.meta;
 const FACT_META = META.factuality || {};
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
+                speed: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
 const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
 
@@ -85,6 +86,19 @@ const CHARTS = [
     good: { c: 'br', t: '越右下越好', s: '更聪明 · 首答案更快' } }
 ];
 
+/* v2.20.0 第 5 榜子榜：智能分 × 平均速度。
+   纵轴取「2 AI 十项全能」UP 主实测的平均速度（上游 cost.tps 原值，13 题合计口径，非本站 AA 口径）；
+   横轴取该模型在 AA 的最高智能分（同名配置取最高档）——本次实测的 harness 档位未必同档，面板与提示都写明。
+   与「每任务时间」共用第 5 榜面板，靠面板头按钮一键互换。 */
+const SPEED = { id: 'speed', panelId: 'panel-time', src: 'allround', title: '智能分 × 平均速度',
+  titleEn: 'AA-Intelligence Index × Average Speed (tok/s)', tier: 'speed', noEff: true, tierFmt: fmt.score,
+  x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
+  y: { f: 'tps', better: 'high', log: true, label: '平均速度（tok/s · 对数刻度）', en: 'Average Speed (tok/s)', fmt: fmt.min, valFmt: v => fmt.min(v) + ' tok/s' },
+  sub: () => (D.allround && D.allround.status)
+    ? '十项全能上游缺失（' + D.allround.status + '）：' + (D.allround.error || '') + '；本子榜空态，不拿旧值补位。'
+    : '纵轴＝十项全能 UP 主实测的平均速度（上游 cost.tps 原值，非 AA 口径）；横轴＝该模型在 AA 的最高智能分（同名取最高档，与本次实测档位未必同档）。未收录不入图、不补 0；不适用思考档。',
+  good: { c: 'tr', t: '越右上越好', s: '更聪明 · 更快' } };
+
 function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
 function yval(d, ch) { return d[ch.y.f]; }
 /* v2.6.0 类别管道：图像/视频 Arena（Elo × 官方单价），无思考档/起评线概念 */
@@ -120,7 +134,7 @@ function passes(d, ch) {
   if (state.open && !d.o) return false;
   if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
   if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
-  if (state.eff !== 'all' && (d.e || '') !== state.eff) return false;
+  if (state.eff !== 'all' && !(ch && ch.noEff) && (d.e || '') !== state.eff) return false;   // v2.20.0：十项全能行的档位是 UP 主的 harness 档，子榜不吃思考档筛选
   if (state.q) {
     const q = state.q.toLowerCase();
     if (!((d.n || '').toLowerCase().includes(q) || (d.c || '').toLowerCase().includes(q) ||
@@ -130,7 +144,7 @@ function passes(d, ch) {
 }
 function points(ch) {
   const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [],
-                tm: TM.rows }[ch.src];   // v2.19.0：时光机按图取源，历史行不污染主视图的 D.aa
+                tm: TM.rows, allround: (D.allround && D.allround.models) || [] }[ch.src];   // v2.19.0：时光机按图取源，历史行不污染主视图的 D.aa
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
             .filter(p => num(p._x) && num(p._y))
             .filter(p => (!ch.x.log || p._x > 0) && (!ch.y.log || p._y > 0));
@@ -161,15 +175,20 @@ function badges(d) {
 }
 
 function renderChart(ch, animate) {
-  const panel = document.getElementById(ch.id === 'tm' ? 'panel-tm-chart' : (isMedia(ch) ? 'panel-media' : 'panel-' + ch.id));
+  const panel = document.getElementById(ch.panelId || (ch.id === 'tm' ? 'panel-tm-chart' : (isMedia(ch) ? 'panel-media' : 'panel-' + ch.id)));
   const pts = points(ch);
   const aux = ch.id === 'fact' ? '<button class="aux-open" id="aux-open" type="button">辅助测评</button>' : '';
+  /* v2.20.0 第 5 榜面板头的子榜切换：每任务时间 ⇄ 平均速度（十项全能 UP 主实测 tok/s） */
+  const modeSeg = (ch.id === 'time' || ch.id === 'speed')
+    ? `<div class="seg seg-mode" id="time-mode" role="group" aria-label="第 5 榜纵轴口径">` +
+      `<button type="button" data-mode="time" aria-pressed="${!state.speed}">每任务时间</button>` +
+      `<button type="button" data-mode="speed" aria-pressed="${state.speed}">平均速度</button></div>` : '';
   let sub = typeof ch.sub === 'function' ? ch.sub() : ch.sub;
   if (ch.id === 'fact' && pts.length) {
     const maxAccuracy = Math.max(...pts.map(p => p._y));
     if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
   }
-  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(enOf(ch.titleEn))}</span></h2><span class="sub">${esc(sub)}</span>${aux}</div>`;
+  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(enOf(ch.titleEn))}</span></h2><span class="sub">${esc(sub)}</span>${aux}${modeSeg}</div>`;
   if (!pts.length) {
     panel.innerHTML = head + `<div class="sheet"><svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tick">当前筛选下没有可用数据；未收录不补 0</text></svg></div><aside class="front-list"></aside>`;
     return;
@@ -208,6 +227,7 @@ function renderChart(ch, animate) {
   g += `<path d="${path.head}" class="front-line"/><path d="${path.tail}" class="front-line"/>`;
   g += `<path d="${path.solid}" class="front-line" id="front-${ch.id}" stroke-dasharray="none"/>`;
 
+  const valFmt = ch.y.valFmt || ch.y.fmt;   // v2.20.0：刻度只留数字（单位在轴标题），数据标签/清单可带单位
   const chip = (p, on) => {
     const s = on ? 34 : 18, r = on ? 10 : 6, cx = X(p._x), cy = Y(p._y);
     const low = num(p.i) && p.i < state.minScore;
@@ -215,7 +235,7 @@ function renderChart(ch, animate) {
       ? `<image href="${esc(assetSrc(p.logo))}" x="${cx - s * 0.32}" y="${cy - s * 0.32}" width="${s * 0.64}" height="${s * 0.64}" opacity="${on ? 1 : 0.5}"/>`
       : `<text x="${cx}" y="${cy + s * 0.17}" text-anchor="middle" class="mono-init" fill="${esc(p.color || '#697068')}" opacity="${on ? 1 : 0.6}">${esc((p.c || '?').slice(0, 1))}</text>`;
     return `<g class="chip${on ? ' front' : ''}" data-id="${esc(p._id)}" data-ch="${ch.id}" data-c="${esc(p.c)}" data-mk="${esc(groupOf(p.c))}" data-country="${esc(p.country || 'other')}" data-e="${esc(p.e || '')}" tabindex="0" role="button" ` +
-           `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(ch.y.fmt(p._y))}">` +
+           `aria-label="${esc(p.n)} ${esc(p.e || '')} ${esc(ch.x.fmt(p._x))} ${esc(valFmt(p._y))}">` +
            `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${r}" fill="${p.logoDark ? 'var(--ink)' : 'var(--surface)'}" ` +
            `stroke="${on ? (low ? 'var(--danger)' : 'var(--accent)') : 'var(--line)'}" stroke-width="${on ? 2 : 1}" ${on && low ? 'stroke-dasharray="4 3"' : ''} opacity="${on ? 1 : 0.62}"/>` +
            inner + `</g>`;
@@ -248,7 +268,7 @@ function renderChart(ch, animate) {
   placed.push(tl ? [tx - 2, ty - 14, tx + 104, ty + 22] : [tx - 106, ty - 14, tx + 2, ty + 22]);
   labeled.forEach(p => {
     const cx = X(p._x), cy = Y(p._y);
-    const val = ch.y.fmt(p._y) + ' · ' + ch.x.fmt(p._x);
+    const val = valFmt(p._y) + ' · ' + ch.x.fmt(p._x);
     const w = Math.max(p.n.length * 6.4, val.length * 6.0) + 10, h = 30;
     const cands = [
       [cx + 22, cy - h / 2, 'right'], [cx - 22 - w, cy - h / 2, 'left'],
@@ -289,8 +309,9 @@ function renderChart(ch, animate) {
     const gate = ch.tier === 'budget' ? '≤ ' + ch.x.fmt(best._x) : '≥ ' + ch.x.fmt(best._x);
     const items = list.sort((a, c) => scoreOf(c) - scoreOf(a)).map(p =>
       `<li data-id="${esc(p._id)}" title="点击查看模型详情">${badges(p)}<span class="nm">${esc(p.n)}${p.e ? ' <span class="vv">' + esc(p.e) + '</span>' : ''}</span>` +
-      `<span class="vv">${esc(ch.y.fmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
-    const tierTitle = ch.id === 'fact' ? ch.y.fmt(scoreOf(best)) + ' 准确率档' : ch.y.fmt(scoreOf(best)) + ' 分档';
+      `<span class="vv">${esc(valFmt(p._y))} · ${esc(ch.x.fmt(p._x))}</span></li>`).join('');
+    const tierFmt = ch.tierFmt || ch.y.fmt;   // v2.20.0：分档标题用横轴（智能分）的格式，子榜纵轴带 tok/s 单位
+    const tierTitle = ch.id === 'fact' ? tierFmt(scoreOf(best)) + ' 准确率档' : tierFmt(scoreOf(best)) + ' 分档';
     return `<div class="tier"><div class="tier-head"><span class="t">${esc(tierTitle)}</span>` +
            `<span class="v">${esc(gate)}</span></div><ul>${items}</ul></div>`;
   }).join('');
@@ -388,6 +409,10 @@ function openModel(id) {
     if (t) { openTmModel(t); return; }
   }
   let a = D.aa.find(x => x._id === id);
+  if (!a && /^r\d+$/.test(String(id || ''))) {   // v2.20.0 第 5 榜子榜：十项全能行（_id 形如 r12）回落到它对齐的那条 AA 行
+    const r = ((D.allround && D.allround.models) || []).find(x => x._id === id);
+    if (r && r.ai_id) a = D.aa.find(x => x._id === r.ai_id);
+  }
   let fc = (D.facts || []).find(x => x._id === id || (a && x._id === 'f' + a._id));
   if (!a && fc) a = D.aa.find(x => x._id === fc._id.slice(1));
   if (a && !fc) fc = (D.facts || []).find(x => x._id === 'f' + a._id);
@@ -595,14 +620,16 @@ document.addEventListener('keydown', e => {
 const tip = document.getElementById('tip');
 function showTip(node) {
   const ch = CHARTS.find(c => c.id === node.dataset.ch) || MEDIA[node.dataset.ch] ||
-             (node.dataset.ch === 'tm' ? TMCH : null);
+             (node.dataset.ch === 'tm' ? TMCH : null) || (node.dataset.ch === 'speed' ? SPEED : null);
   if (!ch) return;
   const src = ch.src === 'aa' ? D.aa : ch.src === 'fact' ? (D.facts || []) :
-              ch.src === 'aihot' ? D.aihot : ch.src === 'tm' ? TM.rows : (D[ch.src] || []);
+              ch.src === 'aihot' ? D.aihot : ch.src === 'tm' ? TM.rows :
+              ch.src === 'allround' ? ((D.allround && D.allround.models) || []) : (D[ch.src] || []);
   const d = src.find(x => x._id === node.dataset.id);
   if (!d) return;
   const line = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
-  let h = `<div class="t-name">${esc(d.n)}${d.e ? ' · ' + esc(d.e) : ''}</div>` +
+  const effTxt = d.e || d.effort || '';   // v2.20.0：十项全能行的档位在 effort 字段
+  let h = `<div class="t-name">${esc(d.n)}${effTxt ? ' · ' + esc(effTxt) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa' || ch.src === 'tm') {
     h += line('智能分' + en(EN.i), fmt.score(d.i)) +
@@ -622,6 +649,12 @@ function showTip(node) {
     h += line((ch.src === 'image' ? '图像' : '视频') + ' Elo' + en(ch.src === 'image' ? EN.eloImg : EN.eloVid), fmt.score(d.elo)) +
          line('盲投样本' + en('Blind Votes'), d.samples == null ? '—' : d.samples) +
          line((ch.src === 'image' ? '每张图价格' : '每分钟视频价格') + en(ch.src === 'image' ? EN.imgPrice : EN.vidPrice), moneyCur(d.price, 'usd'));
+  } else if (ch.src === 'allround') {
+    h += line('AA 智能分' + en(EN.i), num(d.i) ? fmt.score(d.i) + (d.ai_e ? '（最高档 ' + d.ai_e + '）' : '') : '—') +
+         line('平均速度' + en('Average Speed (tok/s)'), num(d.tps) ? fmt.min(d.tps) + ' tok/s' : '—') +
+         line('十项全能总分' + en('AI Decathlon Total'), num(d.total) ? fmt.score(d.total) : '—') +
+         line('参测 harness' + en('Harness'), d.agent || '—') +
+         line('总 token' + en('Total Tokens'), d.cost && num(d.cost.tokens) ? (d.cost.tokens / 1e6).toFixed(1) + 'M' : '—');
   } else {
     h += line('AIHOT评分' + en(EN.sc), fmt.score(d.sc)) +
          line('缓存/输入/输出' + en('Cache / Input / Output'), moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
@@ -749,6 +782,15 @@ function renderAllround() {
     `<div class="sheet"><div class="ar-list">${list || '<div class="ar-testing">当前筛选下没有模型。</div>'}</div></div>` +
     `<div class="front-list">${cur ? arDetail(cur) : '<p class="rule">当前筛选下没有模型。</p>'}</div>`;
 }
+/* v2.20.0 第 5 榜子榜切换：面板头按钮在「每任务时间」与「平均速度」之间互换，只重画这一张面板 */
+document.getElementById('panel-time').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('#time-mode [data-mode]') : null;
+  if (!b) return;
+  const want = b.dataset.mode === 'speed';
+  if (state.speed === want) return;
+  state.speed = want;
+  renderChart(state.speed ? SPEED : CHARTS.find(c => c.id === 'time'), false);
+});
 document.getElementById('panel-allround').addEventListener('click', e => {
   const b = e.target.closest ? e.target.closest('.ar-row') : null;
   if (!b) return;
@@ -923,7 +965,10 @@ addEventListener('popstate', () => {
 /* ---------- 装配 ---------- */
 function renderAll(animate) {
   if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
-  CHARTS.forEach(c => renderChart(c, animate && c.id === state.view));
+  CHARTS.forEach(c => {
+    const ch = c.id === 'time' && state.speed ? SPEED : c;   // v2.20.0：第 5 榜按子榜状态换图，面板与切换按钮不变
+    renderChart(ch, animate && c.id === state.view);
+  });
   renderAllround();
   if (state.view === 'table') renderTable();
   if (state.view === 'tm') renderTm(animate);
