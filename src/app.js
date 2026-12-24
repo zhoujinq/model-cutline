@@ -652,6 +652,8 @@ const AR_KIND_NOTE = { none: '没写出答案或作品，或只交了空壳、�
   wrong: '能运行，但输出错误，没有一项判对', slow: '结果对，但没达到计分门槛',
   rule: '用了题目禁止的工具或做法', other: '原因见评分员备注' };
 const arPasses = d => {
+  if (state.cn && !d.cn) return false;      // v2.19.1：国产/开源开关在本面板生效
+  if (state.open && !d.o) return false;
   if (state.maker !== 'all' && groupOf(d.c) !== state.maker) return false;
   if (state.country !== 'all' && (d.country || 'other') !== state.country) return false;
   if (state.q) {
@@ -725,7 +727,7 @@ function renderAllround() {
   if (!arState.id || !rows.some(d => d.id === arState.id)) arState.id = ranked.length ? ranked[0].id : null;
   const cur = rows.find(d => d.id === arState.id) || null;
   const head = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2>
-    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种 / 国产开源开关；搜索、厂商、国家筛选有效。</span></div>`;
+    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种；搜索、厂商、国家、国产、开源筛选有效（国产沿用本榜上游地区标记，开源沿用站内定源口径）。</span></div>`;
   const rowHtml = d => {
     const sel = d.id === arState.id;
     const logo = d.logo

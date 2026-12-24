@@ -608,6 +608,25 @@ def main():
         print('WARN: AA-Omniscience 解析不足 50 行 -> %s；不阻断发版，面板显示空态' % omni_status)
     # v2.18.0：AI 十项全能。源文件缺失 → 空态；解析漂移（类别/题目数、已排名数、分数越界）→ 停止发版。
     allround, ar_status, ar_error = parse_allround(load_allround_raw(rawdir))
+    # v2.19.1：十项全能行补国产/开源标记（此前行的 cn/o 缺失、arPasses 也不看这两个开关，面板开关点了没反应）。
+    # 国产沿用本榜上游地区标记（与本榜「国家」筛选同一口径）；开源优先取站内 AA 行已定源结果（同名；
+    # AA 侧带厂商前缀时尾词相同且厂商一致也算），未命中再走 is_open 定源链（override > AIHOT > Qwen 守卫 > 家族兜底）。
+    if not ar_status and allround.get('models'):
+        aa_open = {}                       # 站内 AA 同名行已定源的开源标记
+        aa_tail = {}                       # AA 侧带厂商前缀（如 Tencent Hy4）：尾词相同且厂商一致才认
+        for d in aa:
+            if d.get('o') is None:
+                continue
+            k = open_key(d['n'])
+            aa_open.setdefault(k, d['o'])
+            toks = k.split()
+            for i in range(1, len(toks)):
+                aa_tail.setdefault(' '.join(toks[i:]), []).append((d['o'], d.get('c')))
+        for r in allround['models']:
+            r['cn'] = 1 if r.get('country') == 'cn' else 0
+            k = open_key(r['n'])
+            tail = [o for o, c in aa_tail.get(k, []) if c == r.get('c')]
+            r['o'] = aa_open[k] if k in aa_open else (tail[0] if tail else is_open(r['n'], open_map, None, None))
     if ar_status:
         allround = {**allround, 'status': ar_status, 'error': ar_error}
         print('WARN: 十项全能 %s：%s；不阻断发版，面板显示空态' % (ar_status, ar_error))
@@ -672,7 +691,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.19.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.19.1',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

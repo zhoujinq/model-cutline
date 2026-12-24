@@ -295,3 +295,14 @@ test('v2.19.0 时光机：口径区写明只做第 1 榜、原样展示、分数
   assert.match(html, /其余六榜不做时光机/);
   assert.match(html, /__NTM__ 周/);
 });
+test('v2.19.1 十项全能：国产/开源开关在面板生效（arPasses 读 state.cn/state.open，行带 cn/o 字段）', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const build = readFileSync(new URL('./build_data_v2.py', import.meta.url), 'utf8');
+  const block = app.match(/const arPasses = d => \{[\s\S]*?\n\};/);
+  assert.ok(block, '找不到 arPasses');
+  assert.match(block[0], /if \(state\.cn && !d\.cn\) return false;/, '国产开关必须过滤十项全能行');
+  assert.match(block[0], /if \(state\.open && !d\.o\) return false;/, '开源开关必须过滤十项全能行');
+  assert.doesNotMatch(app, /国产开源开关/, '面板头不再写「国产开源开关不适用」');
+  assert.match(build, /r\['cn'\] = 1 if r\.get\('country'\) == 'cn' else 0/, '管线按上游 region 给行补国产标记');
+  assert.match(build, /aa_open\[k\] if k in aa_open else \(tail\[0\] if tail else is_open\(r\['n'\], open_map, None, None\)\)/, '开源标记沿用站内定源：AA 同名或尾词+厂商对齐，未命中走 is_open');
+});

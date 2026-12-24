@@ -2,6 +2,15 @@
 
 本文件记录 v2.15.1 起的版本变更；v2.15.0 及更早版本见 [README.md](README.md#版本)。版本号遵循语义化版本（SemVer）。
 
+## [v2.19.1] - 2026-12-24
+
+### 修复
+- **十项全能面板的「国产模型」「开源模型」开关点了没反应**：行数据缺 `cn`／`o` 字段（36 行全为 null），渲染层 `arPasses()` 只看厂商／国家／搜索，面板头还写着「本榜不适用…国产开源开关」。现在 `build_data_v2.py` 给每行补齐：国产取本榜上游 `region=cn`（与本榜「国家」筛选同口径）；开源优先取站内 AA 行已定源结果（同名；AA 侧带厂商前缀时尾词相同且厂商一致才算，如 `Hy4` ↔ `Tencent Hy4`），未命中再走 `is_open()` 定源链（override > AIHOT > Qwen Max/Plus 守卫 > 家族兜底）。`app.js` 的 `arPasses()` 增加 `state.cn`／`state.open` 两条判断；面板头改为「本榜不适用起评线 / 思考档 / 折算价 / 币种；搜索、厂商、国家、国产、开源筛选有效」。当前 36 行中国产 15 行、开源 10 行。
+- 上游十项全能原始数据只有 `region`／`vendor`，没有开源字段，所以开源标记一律走站内定源，不自行推断：仅前缀相同的 `ERNIE 5.5 Flash`（AA 侧为 `ERNIE 5.5 Flash Preview`）不做对齐，按原链判为闭源。
+
+### 闸门
+- TDD：先落三条红用例（`core.test.mjs` 源码契约、`test_pipeline_v2.py` 数据契约、`validate_browser.mjs` 行为断言：打开国产只剩国产行、打开开源只剩开源行、关闭后恢复全量、面板头不再写「国产开源开关不适用」），再改实现；改完全绿——core 37/37、pipeline 46/46、`test_timemachine` 36/36、`timemachine_build.py --check` 18 周一致、浏览器 93 项断言（console 0 错误）、9 视图几何审计 cross=0／tb=0、时光机冒烟 27/27。
+
 ## [v2.19.0] - 2026-12-24
 
 ### 新增

@@ -750,5 +750,32 @@ class TestBuildReproducibleAndNoLeaks(unittest.TestCase):
 
 
 
+
+class TestAllroundCnOpenFlags(unittest.TestCase):
+    """v2.19.1：十项全能行必须带国产/开源标记，否则面板的国产/开源开关点了没反应。"""
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_rows_carry_cn_and_open_flags(self):
+        with open(os.path.join(self.ROOT, 'src', 'data', 'latest.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        rows = d['allround']['models']
+        self.assertTrue(rows)
+        for r in rows:
+            self.assertIn(r.get('cn'), (0, 1), r['n'])
+            self.assertIn(r.get('o'), (0, 1), r['n'])
+        by = {r['n']: r for r in rows}
+        self.assertEqual(by['DeepSeek V4.1 Flash 1214']['cn'], 1, '国产按上游 region=cn')
+        self.assertEqual(by['GPT 6.3 Astra']['cn'], 0)
+        self.assertEqual(by['Kimi K3.1 Pro']['o'], 1, '站内 override：开放权重')
+        self.assertEqual(by['MiniMax M4']['o'], 1, '站内 override：开放权重')
+        self.assertEqual(by['Qwen4 Max']['o'], 0, 'Qwen Max 系闭源')
+        self.assertEqual(by['GPT 6.3 Astra']['o'], 0)
+        self.assertEqual(by['Hy4']['o'], 1, 'AA 侧 Tencent Hy4 页判开放权重，尾词+厂商对齐后应一致')
+        cn = sum(r['cn'] for r in rows)
+        op = sum(r['o'] for r in rows)
+        self.assertTrue(0 < cn < len(rows), cn)
+        self.assertTrue(0 < op < len(rows), op)
+
 if __name__ == '__main__':
     unittest.main()
