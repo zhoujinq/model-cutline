@@ -2,6 +2,18 @@
 
 本文件记录 v2.15.1 起的版本变更；v2.15.0 及更早版本见 [README.md](README.md#版本)。版本号遵循语义化版本（SemVer）。
 
+## [v2.19.2] - 2026-12-24
+
+### 变更
+- **开源口径收紧：权重已公开可下载才算开源，承诺开源但权重未放不算。** 据此撤掉 v2.9.0 给 `MiniMax-M4` 加的 `OPEN_OVERRIDE`（当时口径是「承诺即算开源」），M4 回到 AA 模型页主源（12-23 快照 Proprietary；截至 12-22 Hugging Face 仍无 M4 权重仓库）；新增 `'glm 5.4': 1`（智谱 2026-12-23 23:49 官方开放 GLM-5.4 权重，AA 页快照未跟上；AA 页转 Open weights 后该条可删）。`Kimi K3.1 Pro`／`Kimi K3`／`MiniMax-M3` 保持开源（权重均已在 Hugging Face），`Qwen4 Max` 保持闭源。
+- 开源前沿变化：M4（max 43.0）退出开源集，GLM-5.4（max 37.0／每任务 $6.62）进入；十项全能 36 行里 M4 转闭源、GLM-5.4 转开源，开源行数仍为 10。开源定源 `override 4／AA 模型页 106`，`open_conflicts` 0、`open_unresolved` 为空。
+
+### 修复
+- 时光机 12-06、12-13、12-20 三周的开源标记按「沿用站内口径」重算（`timemachine_build.py` 重建后 `--check` 18 周一致）；历史周的分数与成本原样不动。**已知局限**：时光机的开源标记沿用当前站内口径、不是当周事实——GLM-5.4 在 12-20 周显示为开源，而权重实际 12-23 才放出。
+
+### 闸门
+- TDD：先落三条红用例（`core.test.mjs` 源码契约：`OPEN_OVERRIDE` 不得含 `'minimax m4': 1`、须含 `'glm 5.4': 1`、源码须带 `2026-12-24`；`test_pipeline_v2.py` 数据契约：M4 → 0 且十项全能同步、GLM-5.4 → 1 且十项全能同步、K3.1 Pro 保持 1；`validate_browser.mjs` 行为断言：开源态不含 MiniMax-M4、含 GLM-5.4、线上数据 GLM-5.4 记为开源），确认红后改实现；旧口径断言（v2.9.0 的 `test_open_override_minimax_m4_m3`、v2.19.1 的十项全能 M4 断言）按新口径改写。全绿：core 38/38、pipeline 49/49、`test_timemachine` 36/36、`timemachine_build.py --check` 18 周一致、浏览器 96 项断言（console 0 错误）、9 视图几何审计 cross=0／tb=0、时光机冒烟 27/27。
+
 ## [v2.19.1] - 2026-12-24
 
 ### 修复

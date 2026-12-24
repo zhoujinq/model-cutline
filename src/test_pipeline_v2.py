@@ -274,15 +274,17 @@ class TestParsers(unittest.TestCase):
 
 
     def test_open_override_minimax_m4_m3(self):
-        # v2.9.0 用户确认：MiniMax-M4 / M3 为开放权重（权重尚未公开下载，AA 页暂标 Proprietary）
-        # override 优先级最高，压过 AA 模型页与 AIHOT 标记
+        # v2.9.0 曾按用户口径把 MiniMax-M4 计入开源（当时权重未公开、AA 页标 Proprietary）。
+        # v2.19.2（2026-12-24）更正：开源＝权重已公开可下载 → M4 权重未放，不再 override，回到 AA 页；
+        # M3 权重已在 HF 上，override 保留；GLM-5.4 于 2026-12-23 官方开放权重，override 记开源。
         self.assertEqual(b.open_key('MiniMax-M4'), 'minimax m4')
         self.assertEqual(b.open_key('MiniMax-M3'), 'minimax m3')
         pmap = {'minimax-m4': 0, 'minimax-m3': 0}
         omap = {b.open_key('MiniMax-M4'): 0}
-        self.assertEqual(b.is_open('MiniMax-M4', omap, pmap, 'minimax-m4'), 1)
-        self.assertEqual(b.is_open('MiniMax-M3', {}, pmap, 'minimax-m3'), 1)
+        self.assertEqual(b.is_open('MiniMax-M4', omap, pmap, 'minimax-m4'), 0)   # 跟随 AA 页 Proprietary
+        self.assertEqual(b.is_open('MiniMax-M3', {}, pmap, 'minimax-m3'), 1)      # override 仍压过 AA 页
         self.assertEqual(b.is_open('MiniMax-M3.1-Flash', {}, {}, 'minimax-m3-1-flash'), 1)  # 家族兜底不受影响
+        self.assertEqual(b.is_open('GLM-5.4', {}, {'glm-5-4': 0}, 'glm-5-4'), 1)  # 已放权重，压过 AA 页旧标记
 
     def test_model_open_parse_and_chain(self):
         # v2.7.1：AA 模型页标记解析＋定源优先级 override > AA页 > AIHOT > 家族
@@ -768,7 +770,8 @@ class TestAllroundCnOpenFlags(unittest.TestCase):
         self.assertEqual(by['DeepSeek V4.1 Flash 1214']['cn'], 1, '国产按上游 region=cn')
         self.assertEqual(by['GPT 6.3 Astra']['cn'], 0)
         self.assertEqual(by['Kimi K3.1 Pro']['o'], 1, '站内 override：开放权重')
-        self.assertEqual(by['MiniMax M4']['o'], 1, '站内 override：开放权重')
+        self.assertEqual(by['MiniMax M4']['o'], 0, 'v2.19.2：权重未发布，不计入开源')
+        self.assertEqual(by['GLM-5.4']['o'], 1, 'v2.19.2：2026-12-23 已开放权重')
         self.assertEqual(by['Qwen4 Max']['o'], 0, 'Qwen Max 系闭源')
         self.assertEqual(by['GPT 6.3 Astra']['o'], 0)
         self.assertEqual(by['Hy4']['o'], 1, 'AA 侧 Tencent Hy4 页判开放权重，尾词+厂商对齐后应一致')
@@ -776,6 +779,40 @@ class TestAllroundCnOpenFlags(unittest.TestCase):
         op = sum(r['o'] for r in rows)
         self.assertTrue(0 < cn < len(rows), cn)
         self.assertTrue(0 < op < len(rows), op)
+
+
+class TestOpenWeightsFlags(unittest.TestCase):
+    """v2.19.2：开源标记＝权重已公开可下载。承诺未放权重不算开源；已放权重的必须算开源。"""
+
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def _load(self):
+        with open(os.path.join(self.ROOT, 'src', 'data', 'latest.json'), encoding='utf-8') as f:
+            return json.load(f)
+
+    def _aa(self, d, name):
+        rows = [x for x in d['aa'] if x['n'] == name]
+        self.assertTrue(rows, name + ' 不在 AA 行里')
+        return rows
+
+    def test_minimax_m4_not_open_until_weights_released(self):
+        d = self._load()
+        for x in self._aa(d, 'MiniMax-M4'):
+            self.assertEqual(x['o'], 0, 'MiniMax M4 权重未发布（AA 页 12-23 仍 Proprietary、HF 无仓库），不得算开源')
+        ar = {r['n']: r for r in d['allround']['models']}
+        self.assertEqual(ar['MiniMax M4']['o'], 0, '十项全能行同步')
+
+    def test_glm_5_4_open_since_2026_12_23(self):
+        d = self._load()
+        for x in self._aa(d, 'GLM-5.4'):
+            self.assertEqual(x['o'], 1, '智谱 2026-12-23 已开放 GLM-5.4 权重（HF zai-org/GLM-5.4）')
+        ar = {r['n']: r for r in d['allround']['models']}
+        self.assertEqual(ar['GLM-5.4']['o'], 1, '十项全能行同步')
+
+    def test_kimi_k3_1_pro_stays_open(self):
+        d = self._load()
+        for x in self._aa(d, 'Kimi K3.1 Pro'):
+            self.assertEqual(x['o'], 1, '月之暗面 2026-11-04 已放 Kimi K3.1 Pro 权重，AA 页标 Open weights')
 
 if __name__ == '__main__':
     unittest.main()

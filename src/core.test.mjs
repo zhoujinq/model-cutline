@@ -306,3 +306,11 @@ test('v2.19.1 十项全能：国产/开源开关在面板生效（arPasses 读 s
   assert.match(build, /r\['cn'\] = 1 if r\.get\('country'\) == 'cn' else 0/, '管线按上游 region 给行补国产标记');
   assert.match(build, /aa_open\[k\] if k in aa_open else \(tail\[0\] if tail else is_open\(r\['n'\], open_map, None, None\)\)/, '开源标记沿用站内定源：AA 同名或尾词+厂商对齐，未命中走 is_open');
 });
+test('v2.19.2 开源标记＝权重可得性：撤掉 MiniMax M4 override、GLM-5.4 记开源，override 带日期注记', () => {
+  const build = readFileSync(new URL('./build_data_v2.py', import.meta.url), 'utf8');
+  const ov = build.match(/OPEN_OVERRIDE = \{[\s\S]*?\}/);
+  assert.ok(ov, '找不到 OPEN_OVERRIDE');
+  assert.doesNotMatch(ov[0], /'minimax m4': 1/, 'M4 权重未发布，不得 override 成开源');
+  assert.match(ov[0], /'glm 5\.4': 1/, 'GLM-5.4 已开放权重');
+  assert.match(build, /2026-12-24/, 'override 口径变更需带日期注记');
+});
