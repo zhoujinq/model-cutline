@@ -117,7 +117,7 @@ OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1,
                  'glm 5.4': 1, 'minimax m3': 1, 'minimax m4': 1}
 # 承诺态（官方已公开承诺开源、权重尚未放出）必须在此登记官方一手来源；未登记不得进 override。
 OPEN_PROMISED = {
-    'minimax m4': '官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明 We will release the weights soon；官方发布博客称安全评估完成后数周内放权重（2026-12-03 发布；权重状态核对日 2026-12-25，Hugging Face 仍无 M4 权重仓库）',
+    'minimax m4': '官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明 We will release the weights soon；官方发布博客称安全评估完成后数周内放权重（2026-12-03 发布；截至 2026-12-23 可核记录 Hugging Face 仍无 M4 权重仓库，2026-12-25 直抓接口三次失败未能复核）',
 }
 
 

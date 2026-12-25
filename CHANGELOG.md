@@ -5,7 +5,7 @@
 ## [v2.20.1] - 2026-12-25
 
 ### 变更
-- **开源口径改为「权重已公开可下载 或 官方亲口承诺开源」**（v2.19.2 的「权重已公开才算」由此废止）。承诺态只认官方一手来源——官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客；第三方媒体、榜单或传闻一律不算。据此 `OPEN_OVERRIDE` 加回 `'minimax m4': 1`，并新增 `OPEN_PROMISED` 登记表：承诺态必须登记官方一手来源，未登记不得进 override（`core.test.mjs` 逐键校验、`test_pipeline_v2.py` 校验承诺键必在 override 记 1）。MiniMax-M4 的官方一手依据：官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明「We will release the weights soon」；官方发布博客称安全评估完成后数周内放权重（2026-12-03）。权重状态核对日 2026-12-25，Hugging Face 仍无 M4 权重仓库；权重落地、AA 模型页翻成 Open weights 后该 override 可删。
+- **开源口径改为「权重已公开可下载 或 官方亲口承诺开源」**（v2.19.2 的「权重已公开才算」由此废止）。承诺态只认官方一手来源——官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客；第三方媒体、榜单或传闻一律不算。据此 `OPEN_OVERRIDE` 加回 `'minimax m4': 1`，并新增 `OPEN_PROMISED` 登记表：承诺态必须登记官方一手来源，未登记不得进 override（`core.test.mjs` 逐键校验、`test_pipeline_v2.py` 校验承诺键必在 override 记 1）。MiniMax-M4 的官方一手依据：官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明「We will release the weights soon」；官方发布博客称安全评估完成后数周内放权重（2026-12-03）。权重状态：截至 2026-12-23 可核记录，Hugging Face 仍无 M4 权重仓库（2026-12-25 直抓 HF 接口三次失败，未能直接复核）；权重落地、AA 模型页翻成 Open weights 后该 override 可删。
 - 开源集与前沿变化：AA 侧 MiniMax-M4 的 max（43.0 分／每任务 $1.91）与 low（37.0 分／$1.49）两行均记开源，开源定源 `override 6／AA 模型页 104`，`open_conflicts` 0、`open_unresolved` 为空；43.0 分档开源前沿由 Kimi K3.1 Pro（每任务 $4.59）换成更便宜的 MiniMax-M4。十项全能 36 行开源行数 10 → 11（国产仍 15 行）。时光机 12-06、12-13、12-20 三周的开源标记按「沿用站内口径」重算（历史周分数与成本原样不动；已知局限：时光机的开源标记不是当周事实）。
 
 ### 修复
