@@ -275,16 +275,19 @@ class TestParsers(unittest.TestCase):
 
     def test_open_override_minimax_m4_m3(self):
         # v2.9.0 曾按用户口径把 MiniMax-M4 计入开源（当时权重未公开、AA 页标 Proprietary）。
-        # v2.19.2（2026-12-24）更正：开源＝权重已公开可下载 → M4 权重未放，不再 override，回到 AA 页；
+        # v2.19.2（2026-12-24）曾收紧为「开源＝权重已公开可下载」并撤掉 M4 override；
+        # v2.20.1（2026-12-25）用户口径：官方亲口承诺开源即算开源（第三方传闻不算）→ M4 重新 override 记开源。
         # M3 权重已在 HF 上，override 保留；GLM-5.4 于 2026-12-23 官方开放权重，override 记开源。
         self.assertEqual(b.open_key('MiniMax-M4'), 'minimax m4')
         self.assertEqual(b.open_key('MiniMax-M3'), 'minimax m3')
         pmap = {'minimax-m4': 0, 'minimax-m3': 0}
         omap = {b.open_key('MiniMax-M4'): 0}
-        self.assertEqual(b.is_open('MiniMax-M4', omap, pmap, 'minimax-m4'), 0)   # 跟随 AA 页 Proprietary
+        self.assertEqual(b.is_open('MiniMax-M4', omap, pmap, 'minimax-m4'), 1)   # v2.20.1：官方亲口承诺开源，override 压过 AA 页 Proprietary
         self.assertEqual(b.is_open('MiniMax-M3', {}, pmap, 'minimax-m3'), 1)      # override 仍压过 AA 页
         self.assertEqual(b.is_open('MiniMax-M3.1-Flash', {}, {}, 'minimax-m3-1-flash'), 1)  # 家族兜底不受影响
         self.assertEqual(b.is_open('GLM-5.4', {}, {'glm-5-4': 0}, 'glm-5-4'), 1)  # 已放权重，压过 AA 页旧标记
+        for k in b.OPEN_PROMISED:
+            self.assertEqual(b.OPEN_OVERRIDE.get(k), 1, '承诺态必须 override 记开源：' + k)
 
     def test_model_open_parse_and_chain(self):
         # v2.7.1：AA 模型页标记解析＋定源优先级 override > AA页 > AIHOT > 家族
@@ -770,7 +773,7 @@ class TestAllroundCnOpenFlags(unittest.TestCase):
         self.assertEqual(by['DeepSeek V4.1 Flash 1214']['cn'], 1, '国产按上游 region=cn')
         self.assertEqual(by['GPT 6.3 Astra']['cn'], 0)
         self.assertEqual(by['Kimi K3.1 Pro']['o'], 1, '站内 override：开放权重')
-        self.assertEqual(by['MiniMax M4']['o'], 0, 'v2.19.2：权重未发布，不计入开源')
+        self.assertEqual(by['MiniMax M4']['o'], 1, 'v2.20.1：官方承诺开源，计入开源')
         self.assertEqual(by['GLM-5.4']['o'], 1, 'v2.19.2：2026-12-23 已开放权重')
         self.assertEqual(by['Qwen4 Max']['o'], 0, 'Qwen Max 系闭源')
         self.assertEqual(by['GPT 6.3 Astra']['o'], 0)
@@ -782,7 +785,7 @@ class TestAllroundCnOpenFlags(unittest.TestCase):
 
 
 class TestOpenWeightsFlags(unittest.TestCase):
-    """v2.19.2：开源标记＝权重已公开可下载。承诺未放权重不算开源；已放权重的必须算开源。"""
+    """v2.20.1：开源标记＝权重已公开可下载，或官方亲口承诺开源（第三方传闻不算）。"""
 
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -795,12 +798,12 @@ class TestOpenWeightsFlags(unittest.TestCase):
         self.assertTrue(rows, name + ' 不在 AA 行里')
         return rows
 
-    def test_minimax_m4_not_open_until_weights_released(self):
+    def test_minimax_m4_open_by_official_promise(self):
         d = self._load()
         for x in self._aa(d, 'MiniMax-M4'):
-            self.assertEqual(x['o'], 0, 'MiniMax M4 权重未发布（AA 页 12-23 仍 Proprietary、HF 无仓库），不得算开源')
+            self.assertEqual(x['o'], 1, 'MiniMax M4：官方技术报告自述 open-weight + 官方 README 承诺放权重 → 记开源')
         ar = {r['n']: r for r in d['allround']['models']}
-        self.assertEqual(ar['MiniMax M4']['o'], 0, '十项全能行同步')
+        self.assertEqual(ar['MiniMax M4']['o'], 1, '十项全能行同步')
 
     def test_glm_5_4_open_since_2026_12_23(self):
         d = self._load()

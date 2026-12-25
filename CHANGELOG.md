@@ -2,6 +2,19 @@
 
 本文件记录 v2.15.1 起的版本变更；v2.15.0 及更早版本见 [README.md](README.md#版本)。版本号遵循语义化版本（SemVer）。
 
+## [v2.20.1] - 2026-12-25
+
+### 变更
+- **开源口径改为「权重已公开可下载 或 官方亲口承诺开源」**（v2.19.2 的「权重已公开才算」由此废止）。承诺态只认官方一手来源——官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客；第三方媒体、榜单或传闻一律不算。据此 `OPEN_OVERRIDE` 加回 `'minimax m4': 1`，并新增 `OPEN_PROMISED` 登记表：承诺态必须登记官方一手来源，未登记不得进 override（`core.test.mjs` 逐键校验、`test_pipeline_v2.py` 校验承诺键必在 override 记 1）。MiniMax-M4 的官方一手依据：官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明「We will release the weights soon」；官方发布博客称安全评估完成后数周内放权重（2026-12-03）。权重状态核对日 2026-12-25，Hugging Face 仍无 M4 权重仓库；权重落地、AA 模型页翻成 Open weights 后该 override 可删。
+- 开源集与前沿变化：AA 侧 MiniMax-M4 的 max（43.0 分／每任务 $1.91）与 low（37.0 分／$1.49）两行均记开源，开源定源 `override 6／AA 模型页 104`，`open_conflicts` 0、`open_unresolved` 为空；43.0 分档开源前沿由 Kimi K3.1 Pro（每任务 $4.59）换成更便宜的 MiniMax-M4。十项全能 36 行开源行数 10 → 11（国产仍 15 行）。时光机 12-06、12-13、12-20 三周的开源标记按「沿用站内口径」重算（历史周分数与成本原样不动；已知局限：时光机的开源标记不是当周事实）。
+
+### 修复
+- README 与 CHANGELOG 里 v2.20.0 插入时丢掉的换行：README 两条要点被并成一行、CHANGELOG 的 `## [v2.19.2]` 标题前缺空行。
+- 复现性闸门暴露的构建顺序问题：口径改动后必须先 `timemachine_build.py` 重算历史周、再 `build_site_v2.py` / `build_offline.py`，否则入库 `index.html` 里嵌的还是旧的时光机开源标记（本版已按此顺序重建，`--check` 18 周一致）。
+
+### 闸门
+- TDD：先改红用例（`core.test.mjs` 开源口径契约、`test_pipeline_v2.py` 三项、`validate_browser.mjs` 开源态断言翻转 + 新增「线上数据 MiniMax-M4 记为开源」），确认红（core 38/39、pipeline 3 项红）后改实现；全绿：core 39/39、pipeline 53/53、`test_timemachine` 36/36、`timemachine_build.py --check` 18 周一致、浏览器 **108 项断言**（console 0 错误）、9 视图几何审计 cross=0／tb=0。
+
 ## [v2.20.0] - 2026-12-24
 
 ### 新增
@@ -14,6 +27,7 @@
 
 ### 闸门
 - TDD：先落红用例（`test_pipeline_v2.py` 新增 `TestAllroundSpeedJoin` 3 项 + `TestAllroundSpeedSnapshot` 1 项；`core.test.mjs` 新增 v2.20.0 源码契约 1 项；`validate_browser.mjs` 新增 11 项行为断言：默认仍是每任务时间、切换按钮存在且按压态正确、一键切到平均速度、入图点数与数据一致、坐标轴与口径说明、无内部滚动、悬浮提示、点芯片开 AA 详情、Esc 关闭、一键切回），确认红（core 38/39、pipeline 4 项红）后改实现；实现中暴露并修掉两个真问题：`panelId` 写成 `time` 导致 `renderChart` 拿到 null 面板、纵轴刻度带单位压住轴标题；另把 v2.19.0「时光机按图取源」那条契约断言从字面串改为意图断言（`tm: TM.rows` 仍在、不得出现 `tm: D.aa`）。全绿：core 39/39、pipeline 53/53、`test_timemachine` 36/36、`timemachine_build.py --check` 18 周一致、浏览器 **107 项断言**（console 0 错误）、9 视图几何审计 cross=0／tb=0、移动端 390 宽切换两态均无横向溢出。
+
 ## [v2.19.2] - 2026-12-24
 
 ### 变更

@@ -107,12 +107,18 @@ OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', '
 # v2.7.0 开源判定三层：用户确认 override > AA 模型页（权重可得性主源）> AIHOT 榜开源标记 > 家族前缀＋闭源产品档守卫。
 # 家族前缀一刀切曾把闭源 Qwen Max 系标开源、漏掉开源 Kimi K3.1 Pro（2.8T 开放权重）。
 # v2.9.0（2026-12-06）曾按用户口径把 MiniMax-M4 计入开源集（当时权重未公开、AA 页标 Proprietary）。
-# v2.19.2（2026-12-24）用户更正：开源＝权重已公开可下载，承诺未放权重不算开源 →
-#   撤掉 'minimax m4' override，回到 AA 页（12-23 快照仍 Proprietary；HF 上 MiniMaxAI 组织无 M4 权重仓库）；
+# v2.19.2（2026-12-24）曾收紧为「开源＝权重已公开可下载，承诺未放权重不算」并撤掉 'minimax m4' override。
+# v2.20.1（2026-12-25）用户口径改回并写死来源要求：开源＝权重已公开可下载 **或** 官方亲口承诺开源
+#   （官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客）；第三方媒体、榜单或传闻一律不算。
+#   MiniMax-M4 属承诺态（官方一手来源见 OPEN_PROMISED）→ override 记开源；权重落地、AA 页翻 Open weights 后此条可删。
 #   GLM-5.4 于 2026-12-23 23:49 由智谱官方开放权重（HF zai-org/GLM-5.4，MXFP8/BF16），
 #   AA 页快照未跟上，暂由 override 记开源，AA 页转 Open weights 后此条可删。
 OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1,
-                 'glm 5.4': 1, 'minimax m3': 1}
+                 'glm 5.4': 1, 'minimax m3': 1, 'minimax m4': 1}
+# 承诺态（官方已公开承诺开源、权重尚未放出）必须在此登记官方一手来源；未登记不得进 override。
+OPEN_PROMISED = {
+    'minimax m4': '官方技术报告 arXiv:2612.11484 自述 open-weight；官方 GitHub 仓库 MiniMax-M4 的 README 写明 We will release the weights soon；官方发布博客称安全评估完成后数周内放权重（2026-12-03 发布；权重状态核对日 2026-12-25，Hugging Face 仍无 M4 权重仓库）',
+}
 
 
 def open_key(s):
@@ -752,7 +758,7 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.20.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.20.1',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
