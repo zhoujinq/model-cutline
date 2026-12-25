@@ -8,10 +8,12 @@ test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => 
   assert.ok(Math.abs(blendPrice(d, 'gen') - 0.614) < 1e-9);
 });
 
-test('折算价默认 80:13:7', () => {
+test('折算价默认 93:6:1（v2.20.2 真实 Agent 用量实测）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
-  assert.ok(Math.abs(blendPrice(d) - 0.426) < 1e-9);
-  assert.ok(Math.abs(blendPrice(d, 'p80') - 0.426) < 1e-9);
+  assert.deepEqual(RATIOS.p80.w, [93, 6, 1]);
+  assert.equal(RATIOS.p80.label, '本站 93:6:1');
+  assert.ok(Math.abs(blendPrice(d) - 0.1186) < 1e-9);
+  assert.ok(Math.abs(blendPrice(d, 'p80') - 0.1186) < 1e-9);
 });
 
 test('折算价缺任一价格返回 null', () => {

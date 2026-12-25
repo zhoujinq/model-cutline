@@ -179,5 +179,5 @@ print('ttfat>=ttft:', all(x['ttfat'] >= x['ttft'] for x in aa))
 for x in ai:
     if 'DeepSeek V4.1 Flash 1017' in x['n']:
         print('check 7:2:1 =', round((7*x['cache'] + 2*x['inp'] + x['out'])/10, 4),
-              '| 80:13:7 =', round((80*x['cache'] + 13*x['inp'] + 7*x['out'])/100, 4),
+              '| 93:6:1 =', round((93*x['cache'] + 6*x['inp'] + 1*x['out'])/100, 4),
               '| prices', x['cache'], x['inp'], x['out'])

@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.20.1", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.20.2", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -72,8 +72,8 @@ async function geometry(page, label) {
 try {
   const { context, page } = await newPage({ width: 1490, height: 836 });
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
-  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.20.1" && window.__DATA__.meta.stamp === "20261223T071019Z"));
-  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.20.1-20261223", await page.title());
+  check("版本与快照为本周真实数据", await page.evaluate(() => window.__DATA__.meta.version === "v2.20.2" && window.__DATA__.meta.stamp === "20261223T071019Z"));
+  check("网页标题按版本+快照日期命名", (await page.title()) === "模型斩杀线v2.20.2-20261223", await page.title());
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("选项卡顺序：十项全能排第 2、时光机在第 7 榜之后", JSON.stringify(tabOrder) === JSON.stringify(["cost", "allround", "price", "fact", "time", "ttft", "ttfat", "tm", "table", "method"]), tabOrder);
   const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
@@ -97,7 +97,7 @@ try {
   });
   check("95%提示不遮挡前沿标签", !satOverlap);
   await geometry(page, "1490×836");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-fact-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-fact-1490x836.png"), fullPage: true });
 
   await page.locator("#panel-fact .chip").first().hover();
   check("悬浮提示含 Epoch、成本与智能分筛选角色", (await page.locator("#tip").innerText()).includes("Epoch 版本") && (await page.locator("#tip").innerText()).includes("每任务成本") && (await page.locator("#tip").innerText()).includes("仅筛选"));
@@ -125,7 +125,7 @@ try {
   await page.locator("#hhem-q").fill("finix_s1_32b");
   check("辅助表按模型名筛选", await page.locator("#hhem-body tr").count() === 1);
   check("finix 映射为 Answer 99.5 / 一致率 98.2 / 词数 172.4", (await page.locator("#hhem-body tr").innerText()).includes("99.5%") && (await page.locator("#hhem-body tr").innerText()).includes("98.2%") && (await page.locator("#hhem-body tr").innerText()).includes("172.4"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-aux-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-aux-1490x836.png"), fullPage: true });
   await page.keyboard.press("Escape");
 
   // v2.18.0 第 2 榜：AI 十项全能（非帕累托，按排名原样展示总分与分项）
@@ -214,7 +214,7 @@ try {
   await page.waitForTimeout(120);
   check("关闭开源开关后恢复全量", await page.locator("#panel-allround .ar-row").count() === arInfo.rows);
   check("面板头不再写「国产开源开关不适用」", !(await page.locator("#panel-allround .chart-head").innerText()).includes("国产开源开关"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-allround-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-allround-1490x836.png"), fullPage: true });
 
   // v2.20.0 第 5 榜子榜：智能分 × 平均速度（十项全能 UP 主实测 tok/s），面板头一键切换
   await page.locator('[data-view="time"]').click();
@@ -245,7 +245,7 @@ try {
   check("子榜横轴 AA 智能分、纵轴平均速度 tok/s", sp.axis.includes("AA 智能分") && sp.axis.includes("平均速度") && sp.axis.includes("tok/s"), sp.axis.slice(0, 220));
   check("子榜口径说明写明 UP 主实测与最高档", sp.sub.includes("UP 主") && sp.sub.includes("最高"), sp.sub.slice(0, 220));
   check("平均速度子榜面板无内部滚动、不撑出文档", sp.sh <= sp.ch + 1 && sp.doc <= sp.vh + 1, sp);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-speed-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-speed-1490x836.png"), fullPage: true });
   await page.locator("#panel-time .chip").first().hover();
   await page.waitForTimeout(150);
   const spTip = await page.locator("#tip").innerText();
@@ -260,17 +260,17 @@ try {
   await page.locator('#time-mode [data-mode="time"]').click();
   await page.waitForSelector("#panel-time:not([hidden]) svg#svg-time");
   check("一键切回智能分 × 每任务时间", (await page.locator("#panel-time h2").innerText()).includes("智能分 × 每任务时间"));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-time-1490x836.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-time-1490x836.png"), fullPage: true });
   await page.locator('[data-view="fact"]').click();
   await page.waitForSelector("#panel-fact:not([hidden]) .chip");
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await geometry(page, "1440×900");
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-fact-1440x900.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-fact-1440x900.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
   check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 22);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-fact-mobile.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-fact-mobile.png"), fullPage: true });
   await page.locator('[data-view="allround"]').click();
   await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
   const arMobile = await page.evaluate(() => ({
@@ -278,7 +278,7 @@ try {
     rows: document.querySelectorAll("#panel-allround .ar-row").length,
   }));
   check("移动端十项全能无横向溢出且行数完整", arMobile.sw <= arMobile.iw + 1 && arMobile.rows === arInfo.rows, arMobile);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-allround-mobile.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-allround-mobile.png"), fullPage: true });
 
   // 开源态抽查：成本图 + 开源开关（Kimi K3.1 Pro 在开源集、Qwen Max 系不在）
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -296,7 +296,7 @@ try {
   });
   check("开源态含 Kimi K3.1 Pro", openNames.some(n => /kimi k3\.1 pro/i.test(n)), openNames.length);
   check("开源态不含 Qwen Max 系", !openNames.some(n => /qwen.*max/i.test(n)), openNames.filter(n => /qwen.*max/i.test(n)));
-  // v2.20.1：开源＝权重已公开可下载 或 官方亲口承诺开源（第三方传闻不算）。
+  // v2.20.2：开源＝权重已公开可下载 或 官方亲口承诺开源（第三方传闻不算）。
   // MiniMax M4 官方技术报告自述 open-weight、官方 README 承诺放权重 → 必须在开源集；
   // GLM-5.4 于 2026-12-23 官方开放权重（HF zai-org/GLM-5.4）→ 必须在开源集。
   check("开源态含 MiniMax-M4（官方承诺开源）", openNames.some(n => /minimax[- ]?m4/i.test(n)), openNames.filter(n => /minimax[- ]?m4/i.test(n)));
@@ -376,7 +376,7 @@ try {
   check("12-20 入图 24 点 / 8 前沿", tmNow.points === 24 && tmNow.front === 8, { points: tmNow.points, front: tmNow.front });
   check("默认周上一周/下一周都可用", !tmNow.prevDisabled && !tmNow.nextDisabled, tmNow);
   check("时光机清单仍按斩杀线口径展示", tmNow.listText.includes("斩杀线上"), tmNow.listText.slice(0, 120));
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-tm-1220.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-tm-1220.png"), fullPage: true });
 
   await page.locator('#tm-bar .tm-chip[data-week="2026-08-23"]').click();
   await page.waitForTimeout(200);
@@ -388,7 +388,7 @@ try {
     e0823.cn.every(v => tmFirst.meta.includes(v)) && e0823.us.every(v => tmFirst.meta.includes(v)), { meta: tmFirst.meta, expect: e0823 });
   check("08-23 入图 30 点 / 9 前沿（与 12-20 不同）", tmFirst.points === 30 && tmFirst.front === 9 && tmFirst.points !== tmNow.points, { points: tmFirst.points, front: tmFirst.front });
   check("历史周厂商下拉按该期数据重建", tmFirst.makerOpts >= 2, tmFirst.makerOpts);
-  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.1-tm-0823.png"), fullPage: true });
+  if (shots) await page.screenshot({ path: path.join(shots, "v2.20.2-tm-0823.png"), fullPage: true });
 
   await page.locator("#panel-tm-chart .chip").first().click();
   await page.waitForTimeout(150);
