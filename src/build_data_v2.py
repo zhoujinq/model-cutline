@@ -5,6 +5,7 @@
 """
 import re, html, json, os, sys, gzip, glob
 import factuality as f
+import robustness  # v2.21.0 降级、硬门与 AA 结构检测
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -67,7 +68,7 @@ def logo_of(creator):
     return 'assets/logos/%s.svg' % s if s else None
 
 
-# 厂商官网（详情弹层外链用；只收稳定主域，不收营销落地页）
+# 厂商官网（详情弹层外链用；只收稳定主域，不收营销页）
 OFFICIAL = {'Anthropic': 'https://www.anthropic.com', 'OpenAI': 'https://openai.com',
             'Google': 'https://deepmind.google', 'DeepSeek': 'https://www.deepseek.com',
             'Alibaba': 'https://www.qwen.ai', 'Kimi': 'https://www.kimi.com',
@@ -110,7 +111,7 @@ OPEN_FAM = ('Qwen', 'DeepSeek', 'GLM', 'MiMo', 'Step ', 'MiniMax', 'Nemotron', '
 # v2.19.2（2026-12-24）曾收紧为「开源＝权重已公开可下载，承诺未放权重不算」并撤掉 'minimax m4' override。
 # v2.20.1（2026-12-25）用户口径改回并写死来源要求：开源＝权重已公开可下载 **或** 官方亲口承诺开源
 #   （官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客）；第三方媒体、榜单或传闻一律不算。
-#   MiniMax-M4 属承诺态（官方一手来源见 OPEN_PROMISED）→ override 记开源；权重落地、AA 页翻 Open weights 后此条可删。
+#   MiniMax-M4 属承诺态（官方一手来源见 OPEN_PROMISED）→ override 记开源；权重公开、AA 页翻 Open weights 后此条可删。
 #   GLM-5.4 于 2026-12-23 23:49 由智谱官方开放权重（HF zai-org/GLM-5.4，MXFP8/BF16），
 #   AA 页快照未跟上，暂由 override 记开源，AA 页转 Open weights 后此条可删。
 OPEN_OVERRIDE = {'qwen4 max': 0, 'kimi k3.1 pro': 1, 'kimi k3': 1,
@@ -312,14 +313,6 @@ def load_raw(rawdir):
             pages.append(json.load(f))
     with gzip.open(os.path.join(rawdir, 'aa_board.html.gz'), 'rt', encoding='utf-8') as f:
         board = f.read()
-    with gzip.open(os.path.join(rawdir, 'aihot.html.gz'), 'rt', encoding='utf-8') as f:
-        aihot = f.read()
-    cats = {}
-    for key in CATKEYS:
-        p = os.path.join(rawdir, 'aihot_cat_%s.html.gz' % key)
-        if os.path.exists(p):
-            with gzip.open(p, 'rt', encoding='utf-8') as f:
-                cats[key] = f.read()
     with open(os.path.join(rawdir, 'meta.json'), encoding='utf-8') as _mf:
         meta = json.load(_mf)
     media = {}
@@ -345,7 +338,7 @@ def load_raw(rawdir):
     if os.path.exists(full_omni):
         with gzip.open(full_omni, 'rt', encoding='utf-8') as f:
             fact_raw['aa_omniscience'] = f.read()
-    return pages, board, aihot, meta, cats, media, models, fact_raw
+    return pages, board, meta, media, models, fact_raw
 
 
 def attach_cats(aihot, catmaps):
@@ -549,8 +542,7 @@ def join_allround_speed(allround, aa):
     """v2.20.0：给十项全能行补第 5 榜子榜「智能分 × 平均速度」要用的两个量。
     tps：上游 cost.tps 原样带出（UP 主实测的平均速度，不改算、不跨行借用）；
     i  ：该模型在 AA 的最高智能分（同名配置取最高档，与站内默认「每模型仅最高档」同口径）。
-    匹配顺序与 v2.19.1 开源标记一致：全名相同 > AA 侧带厂商前缀时尾词相同且厂商一致 >
-    全名是唯一一条 AA 名前缀且厂商一致；歧义（多条 AA 名都匹配）一律不猜。
+    同厂商内依次检查全名、唯一尾词、唯一前缀、主榜登记的别名。歧义（多条 AA 名都匹配）一律不猜。
     未命中或 AA 行没有智能分 → i 留 None（不补 0、不借用别的模型）；ai_id 供前端点芯片回落 AA 详情。"""
     best, tails = {}, {}
     for d in aa:
@@ -559,24 +551,31 @@ def join_allround_speed(allround, aa):
             continue
         k = open_key(d['n'])
         cand = {'i': i, 'e': d.get('e') or None, 'id': d.get('_id'), 'c': d.get('c'), 'n': d['n'], 'k': k}
-        if k not in best or i > best[k]['i']:
-            best[k] = cand
+        pair = (k, robustness.maker_key(d.get('c')))
+        if pair not in best or i > best[pair]['i']:
+            best[pair] = cand
         toks = k.split()
         for j in range(1, len(toks)):
             tails.setdefault(' '.join(toks[j:]), []).append(cand)
-    st = {'joined': 0, 'by_name': 0, 'by_tail': 0, 'by_prefix': 0, 'unmatched': 0,
+    st = {'joined': 0, 'by_name': 0, 'by_tail': 0, 'by_prefix': 0, 'by_alias': 0, 'unmatched': 0,
           'with_speed': 0, 'plottable': 0}
     for r in allround.get('models') or []:
         k = open_key(r['n'])
-        hit, how = best.get(k), 'name'
+        maker = robustness.maker_key(r.get('c'))
+        hit, how = best.get((k, maker)), 'name'
         if hit is None:
             tl = [t for t in tails.get(k, []) if t['c'] == r.get('c')]
             if len({t['k'] for t in tl}) == 1:
                 hit, how = max(tl, key=lambda t: t['i']), 'tail'
         if hit is None:
-            pf = {kk: v for kk, v in best.items() if kk.startswith(k + ' ') and v['c'] == r.get('c')}
+            pf = {kk: v for (kk, c), v in best.items() if kk.startswith(k + ' ') and c == maker}
             if len(pf) == 1:
                 hit, how = next(iter(pf.values())), 'prefix'
+        if hit is None and maker:
+            alias = [v for (_, c), v in best.items() if c == maker
+                     and robustness.cricket_key(v['n']) == robustness.cricket_key(r['n'])]
+            if len(alias) == 1:
+                hit, how = alias[0], 'alias'
         r['tps'] = (r.get('cost') or {}).get('tps')
         r['i'] = hit['i'] if hit else None
         r['ai_e'] = hit['e'] if hit else None
@@ -601,22 +600,33 @@ def main():
     dirs = sorted(d for d in glob.glob(os.path.join(rawroot, '*')) if os.path.isdir(d))
     # 只选完整快照：抓取中途网络失败会留下半成品目录，绝不能被当成最新快照
     dirs = [d for d in dirs if all(os.path.exists(os.path.join(d, f)) for f in
-            ('aa_api_p1.json.gz', 'aa_board.html.gz', 'aihot.html.gz', 'meta.json',
+            ('aa_api_p1.json.gz', 'aa_board.html.gz', 'meta.json',
              'aa_image_board.html.gz', 'aa_video_board.html.gz'))]
     if not dirs:
         print('ERR: no raw snapshot, run fetch_v2.py first'); sys.exit(1)
     rawdir = os.path.join(rawroot, sys.argv[1]) if len(sys.argv) > 1 else dirs[-1]
-    pages, board_s, aihot_s, meta, cats_html, media_html, models_html, fact_raw = load_raw(rawdir)
+    pages, board_s, meta, media_html, models_html, fact_raw = load_raw(rawdir)
 
     board = parse_board(board_s)
     api = parse_api(pages)
-    aihot = parse_aihot(aihot_s)
-    catmaps = {}
-    for k, cs in cats_html.items():
-        rows = parse_aihot(cs)   # 分类页行结构同综合榜，分数列即该分类子分
-        if len(rows) < 30:
-            print('ERR: AIHOT cat %s parsed %d rows (<30), upstream layout changed?' % (k, len(rows))); sys.exit(1)
-        catmaps[k] = {r['slug']: r['sc'] for r in rows}
+    # v2.21.0：AIHOT 缺失 / 损坏 / 403 错误页 / 行数不足 → 回退到最近一次有效快照，并标注 stale/fallback
+    _rawroot = os.path.dirname(rawdir.rstrip('/\\'))
+    _stamp = os.path.basename(rawdir.rstrip('/\\'))
+    try:
+        batch = robustness.read_aihot_batch(rawdir, parse_aihot)
+    except robustness.GateError as problem:
+        src = robustness.find_last_valid_aihot(_rawroot, _stamp, parse_aihot)
+        if not src:
+            print('ERR: AIHOT 不可用（%s），且没有可回退的历史有效快照，停止构建' % problem)
+            sys.exit(1)
+        batch = robustness.read_aihot_batch(src, parse_aihot)
+        info = robustness.aihot_fallback_info(meta, src, str(problem))
+        meta['sources']['aihot'] = info
+        print('WARN: AIHOT stale/fallback，%s，回退到 %s（快照日期 %s）' %
+              (problem, info['fallback_from'], info['snapshot']))
+    aihot = parse_aihot(batch['aihot.html.gz'])
+    catmaps = {k: {r['slug']: r['sc'] for r in parse_aihot(batch['aihot_cat_%s.html.gz' % k])}
+               for k in CATKEYS}
     attach_cats(aihot, catmaps)
     media = {}
     for k, ms in media_html.items():
@@ -666,7 +676,7 @@ def main():
     omniscience, omni_status, omni_error = resolve_omniscience(fact_raw)
     if omni_status:
         print('WARN: AA-Omniscience 解析不足 50 行 -> %s；不阻断发版，面板显示空态' % omni_status)
-    # v2.18.0：AI 十项全能。源文件缺失 → 空态；解析漂移（类别/题目数、已排名数、分数越界）→ 停止发版。
+    # v2.18.0：AI 十项全能。缺失或解析漂移（类别/题目数、已排名数、分数越界）→ 停止发版。
     allround, ar_status, ar_error = parse_allround(load_allround_raw(rawdir))
     # v2.19.1：十项全能行补国产/开源标记（此前行的 cn/o 缺失、arPasses 也不看这两个开关，面板开关点了没反应）。
     # 国产沿用本榜上游地区标记（与本榜「国家」筛选同一口径）；开源优先取站内 AA 行已定源结果（同名；
@@ -689,14 +699,14 @@ def main():
             r['o'] = aa_open[k] if k in aa_open else (tail[0] if tail else is_open(r['n'], open_map, None, None))
         # v2.20.0：第 5 榜子榜「智能分 × 平均速度」——行上补 tps（上游 cost.tps 原样带出）与 i（AA 同名最高档智能分）。
         sp = join_allround_speed(allround, aa)
-        print('allround speed: 命中智能分 %d（name %d / tail %d / prefix %d）· 未命中 %d · 有速度 %d · 可入图 %d' %
-              (sp['joined'], sp['by_name'], sp['by_tail'], sp['by_prefix'], sp['unmatched'],
+        print('allround speed: 命中智能分 %d（name %d / tail %d / prefix %d / alias %d）· 未命中 %d · 有速度 %d · 可入图 %d' %
+              (sp['joined'], sp['by_name'], sp['by_tail'], sp['by_prefix'], sp['by_alias'], sp['unmatched'],
                sp['with_speed'], sp['plottable']))
         if sp['plottable'] < 10:
-            print('WARN: 平均速度子榜可入图仅 %d 点（<10），面板可能空态；查上游 tps 字段与 AA 名称对齐' % sp['plottable'])
+            print('WARN: 平均速度子榜可入图仅 %d 点（<10），面板可能空态；查上游 tps 字段与 AA 名称匹配' % sp['plottable'])
     if ar_status:
         allround = {**allround, 'status': ar_status, 'error': ar_error}
-        print('WARN: 十项全能 %s：%s；不阻断发版，面板显示空态' % (ar_status, ar_error))
+        print('ERR: 十项全能 %s，%s，主榜无法计算' % (ar_status, ar_error))
     else:
         ac = allround['counts']
         if ac['categories'] != 10 or ac['tasks'] != 13:
@@ -758,7 +768,99 @@ def main():
     if compared >= 20 and len(open_conflicts) > 0.3 * compared:
         print('ERR: open conflicts %d/%d (>30%%), AA model page open-weights parse drift? stop.' %
               (len(open_conflicts), compared)); sys.exit(1)
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.20.2',
+    # v2.21.0 健壮性硬门：任一来源或正式主榜为空、行数异常骤降、锚点缺失、AA 结构异常 → 停止，不覆盖已有产物
+    _gate = []
+    _prev_counts = {}
+    _prev_dirs = sorted(d for d in glob.glob(os.path.join(_rawroot, '*')) if os.path.isdir(d)
+                        and os.path.basename(d) < _stamp)
+    _prev_snap = None
+    _prev_dir = None
+    for _d in reversed(_prev_dirs):
+        _sp = os.path.join(HERE, 'data', 'snapshot_%s.json' % os.path.basename(_d))
+        if os.path.exists(_sp):
+            with open(_sp, encoding='utf-8') as _fh:
+                _prev_snap = json.load(_fh)
+                _prev_dir = _d
+            break
+    if _prev_snap:
+        _pc = (_prev_snap.get('meta') or {}).get('counts') or {}
+        _prev_counts = {'AA 配置': _pc.get('aa_universe'), 'AIHOT': _pc.get('aihot'),
+                        '十项全能': ((_prev_snap.get('allround') or {}).get('counts') or {}).get('models')}
+    _ar_models = (allround or {}).get('models') or []
+    _gate += robustness.drop_problems({'AA 配置': len(aa), 'AIHOT': len(aihot), '十项全能': len(_ar_models)}, _prev_counts)
+    if ar_status:
+        _gate.append('十项全能不可用：%s' % (ar_error or ar_status))
+    _official = robustness.cricket_official(_ar_models, aa, aihot)
+    _prev_ar = ((_prev_snap or {}).get('allround') or {}).get('models') or []
+    if _prev_ar:
+        _prev_counts['正式主榜'] = len(robustness.cricket_official(_prev_ar, _prev_snap['aa'], _prev_snap['aihot']))
+    _prev_official = ((_prev_snap or {}).get('meta', {}).get('robustness') or {}).get('cricket_official', 0)
+    _prev_counts['正式主榜'] = max(_prev_official, _prev_counts.get('正式主榜', 0))
+    _gate += robustness.drop_problems({'正式主榜': len(_official)}, _prev_counts)
+    _gate += robustness.anchor_problems(_official)
+    _aa_meta = meta['sources'].get('aa_board') or {}
+    _exp = _aa_meta.get('index_version')
+    _v511 = os.path.join(rawdir, 'aa_board_v511.html.gz')
+    # 单页快照须直接匹配版本。分开取分数和时间时，另核查所声明的分数页。
+    _split = bool(_aa_meta.get('v511_page'))
+    if not _exp:
+        _gate.append('AA 元数据缺少指数版本号')
+    if _split and not os.path.exists(_v511):
+        _gate.append('AA 智能分存档页缺失')
+    _gate += ['AA 榜单页：' + p for p in robustness.aa_board_structure_problems(board_s, None if _split else _exp)]
+    _aa_audit = {'board_versions': robustness.AA_VERSION_RE.findall(board_s)[:1], 'tpt_drift_used_board': [],
+                 'tpt_drift_v511_page': [], 'warnings': []}
+    _prev_board = None
+    if not _prev_dir:
+        _prev_dir = next((d for d in reversed(_prev_dirs) if os.path.isfile(os.path.join(d, 'aa_board.html.gz'))), None)
+    if _prev_dir:
+        with gzip.open(os.path.join(_prev_dir, 'aa_board.html.gz'), 'rt', encoding='utf-8') as _fh:
+            _prev_board = parse_board(_fh.read())
+        _gate += robustness.drop_problems(
+            {'AA 有每任务时间的配置': sum(r['tpt'] is not None for r in board)},
+            {'AA 有每任务时间的配置': sum(r['tpt'] is not None for r in _prev_board)})
+        _drift = robustness.tpt_drift(_prev_board, board)
+        _aa_audit['tpt_drift_used_board'] = _drift
+        if _drift:
+            _gate.append('AA 每任务时间列剧烈跳变 %d 处（如 %s %s→%s），停止以免污染第 5 榜' % (
+                len(_drift), _drift[0]['name'], _drift[0]['prev'], _drift[0]['cur']))
+    if os.path.exists(_v511):
+        with gzip.open(_v511, 'rt', encoding='utf-8') as _fh:
+            _v511_s = _fh.read()
+        try:
+            _aa_audit['index_sources'] = robustness.index_sources(_v511_s, api, _prev_snap)
+        except robustness.GateError as problem:
+            _gate.append(str(problem))
+        _score_board = parse_board(_v511_s)
+        _scores = {norm(r['name']): (r.get('evaluations') or {}).get('artificial_analysis_intelligence_index')
+                   for r in api}
+        if len(_score_board) < 30 or any(_scores.get(norm(r['name'])) != r['i_page'] for r in _score_board):
+            _gate.append('AA 智能分存档页不足 30 行或与入榜分数不一致')
+        _gate += ['AA v5.1.1 存档页：' + _pb for _pb in robustness.aa_board_structure_problems(_v511_s, _exp)]
+        if _prev_board is not None:
+            _d511 = robustness.tpt_drift(_prev_board, _score_board)
+            _aa_audit['tpt_drift_v511_page'] = _d511
+            if _d511:
+                _w = 'AA v5.1.1 页面每任务时间列剧烈跳变 %d 处（如 %s %s→%s）；该页只用于智能分，时间列未采用' % (
+                    len(_d511), _d511[0]['name'], _d511[0]['prev'], _d511[0]['cur'])
+                _aa_audit['warnings'].append(_w)
+                print('WARN: ' + _w)
+    _aihot_meta = meta['sources'].get('aihot') or {}
+    if _aihot_meta.get('status') == 'stale/fallback' and not _aihot_meta.get('snapshot'):
+        _gate.append('AIHOT 回退数据缺少原始快照日期')
+    if _gate:
+        for _g in _gate:
+            print('ERR: ' + _g)
+        print('ERR: 健壮性硬门触发，未写出 latest.json / snapshot'); sys.exit(1)
+    _robust = {'aihot_status': _aihot_meta.get('status') or 'fresh',
+               'aihot_snapshot': _aihot_meta.get('snapshot') or robustness.stamp_date(_stamp),
+               'cricket_official': len(_official),
+               'cricket_top2': [r['n'] for r in _official[:2]],
+               'aa': _aa_audit}
+    if _robust['aihot_status'] != 'fresh':
+        print('AIHOT 状态：%s（快照日期 %s）' % (_robust['aihot_status'], _robust['aihot_snapshot']))
+
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.21.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),
@@ -772,14 +874,15 @@ def main():
                                 'vectara': len(vectara), 'omniscience': len(omniscience),
                                 'open_src': open_src},
                      'open_conflicts': open_conflicts, 'open_unresolved': open_unresolved,
-                     'fallback': fallback, 'missed': missed},
+                     'fallback': fallback, 'missed': missed, 'robustness': _robust},
             'aa': aa, 'aihot': aihot, 'facts': facts, 'fact_audit': fact_audit,
             'vectara': vectara, 'omniscience': omniscience, 'allround': allround,
             'image': media.get('image', []), 'video': media.get('video', [])}
     dest = os.path.join(HERE, 'data', 'snapshot_%s.json' % stamp)
+    payload = json.dumps(snap, ensure_ascii=False, allow_nan=False)
     for _out in (dest, os.path.join(HERE, 'data', 'latest.json')):
         with open(_out, 'w', encoding='utf-8') as _of:
-            json.dump(snap, _of, ensure_ascii=False)
+            _of.write(payload)
 
     nn = lambda k: sum(1 for d in aa if d.get(k) is None)
     print('== snapshot', stamp)
@@ -793,7 +896,7 @@ def main():
           (len(facts), len({d['n'] for d in facts}), len(vectara), len(omniscience),
            ' (%s)' % omni_status if omni_status else '',
            len(fact_audit) + len(epoch_excluded)))
-    print('DEST:', dest)
+    print('DEST:', os.path.relpath(dest, HERE))
 
 
 if __name__ == '__main__':

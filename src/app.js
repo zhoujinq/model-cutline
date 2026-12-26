@@ -1,12 +1,22 @@
-/* 模型斩杀线 v2.12.0 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
+/* 模型斩杀线 v2 · 渲染层：单屏选项卡视图（与 core.js 同模块拼接，无 import） */
 const D = window.__DATA__;
 const META = D.meta;
 const FACT_META = META.factuality || {};
-const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cost', minI: true, minScore: 30,
+const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cricket', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
                 speed: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
-const AA_I = new Map(D.aa.map(d => [nk(d.n) + '|' + nk(d.c), d.i]));
+const AH = META.sources.aihot || {};
+const AUDIT = META.robustness || {};
+const AA_VERSION = (META.sources.aa_board || {}).index_version || '未标注';
+const AA_INDEX = (AUDIT.aa || {}).index_sources || {};
+const AA_PRIOR = new Set(AA_INDEX.prior_slugs || []);
+const AA_LABEL = 'v' + AA_VERSION + (AA_PRIOR.size ? ' + v' + AA_INDEX.prior_version : '');
+const aaVersion = slug => AA_PRIOR.has(slug) ? AA_INDEX.prior_version : AA_VERSION;
+const AH_STALE = [AH.status, AUDIT.aihot_status].includes('stale/fallback');
+const AH_DATE = AH.snapshot || AUDIT.aihot_snapshot || (AH_STALE ? '日期未知' : ckDate(META.stamp));
+const AH_SOURCE = AH_STALE ? `AIHOT 抓取失败，沿用 ${AH_DATE} 快照（stale/fallback）` : `AIHOT 快照 ${AH_DATE}`;
+const AA_I = new Map(bestPerModel(D.aa, modelKey, d => d.i).map(d => [modelKey(d), d.i]));
 
 /* 厂商品牌分组（v2.4.0 下拉用品牌名：ChatGPT/智谱/Kimi/千问…；同厂别名合并） */
 const MAKER = {
@@ -67,7 +77,7 @@ const CHARTS = [
   { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: () => 'AIHOT Score × Blended Price (per 1M tokens, ' + curCode() + ')', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: () => 'Blended Price (per 1M tokens, ' + curCode() + ')', fmt: v => moneyCur(v, 'cny') },
     y: { f: 'sc', better: 'high', log: false, label: 'AIHOT评分', en: 'AIHOT Score', fmt: fmt.score },
-    sub: 'AIHOT评分来自卡兹克综合榜；价格按工具条所选口径折算，不是实测账单。',
+    sub: () => `${AH_SOURCE}。折算价采用「${RATIOS[state.pm].label}」，按每百万 Token 估算。`,
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 分更高' } },
   { id: 'time', src: 'aa', title: '智能分 × 每任务时间', titleEn: 'AA-Intelligence Index × Time per Task (min)', tier: 'speed',
     x: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
@@ -126,7 +136,7 @@ function passes(d, ch) {
     }
     return true;
   }
-  const i = num(d.i) ? d.i : AA_I.get(nk(d.n) + '|' + nk(d.c));
+  const i = num(d.i) ? d.i : AA_I.get(modelKey(d));
   // 任一收窄筛选开启时起评线让位筛选范围（沿用国产/开源的拍板逻辑）
   const scoped = state.cn || state.open || state.maker !== 'all' || state.country !== 'all' || state.eff !== 'all' || !!state.q;
   if (!gatePass(i, state.minI, scoped, state.minScore)) return false;
@@ -342,17 +352,17 @@ function renderChart(ch, animate) {
 }
 
 /* ---------- 全量榜单（AA 与 AIHOT 按模型名合并） ---------- */
-const AIHOT_BY_NAME = new Map(D.aihot.map(d => [nk(d.n) + '|' + nk(d.c), d]));
+const AIHOT_BY_NAME = new Map(bestPerModel(D.aihot, modelKey, d => d.sc).map(d => [modelKey(d), d]));
 function tableRows() {
   const base = D.aa.filter(d => passes(d, null));
   const rows = (state.topOnly ? bestPerModel(base, d => nk(d.n) + '|' + nk(d.c), d => d.i) : base).map(d => {
-    const a = AIHOT_BY_NAME.get(nk(d.n) + '|' + nk(d.c));
+    const a = AIHOT_BY_NAME.get(modelKey(d));
     return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
   });
-  const seen = new Set(rows.map(r => nk(r.n) + '|' + nk(r.c)));
+  const seen = new Set(rows.map(modelKey));
   D.aihot.filter(d => passes(d, null)).forEach(a => {
-    if (seen.has(nk(a.n) + '|' + nk(a.c))) return;
+    if (seen.has(modelKey(a))) return;
     rows.push({ ...a, i: null, ct: null, tpt: null, ttft: null, ttfat: null, t: null,
                 pr: blendPrice(a, state.pm) });
   });
@@ -377,6 +387,7 @@ function renderTable() {
     if (k === 'tpt') return num(d.tpt) ? fmt.min(d.tpt) : '<span class="null">—</span>';
     if (k === 'ttft' || k === 'ttfat') return num(d[k]) ? fmt.sec(d[k]) : '<span class="null">—</span>';
     if (k === 'e2e') return num(d.t) ? fmt.min(d.t) : '<span class="null">—</span>';
+    if (k === 'i' && num(d.i) && AA_PRIOR.has(d.slug)) return fmt.score(d.i) + ' <small>v' + esc(aaVersion(d.slug)) + '</small>';
     if (k === 'sc' || k === 'i') return num(d[k]) ? fmt.score(d[k]) : '<span class="null">—</span>';
     return esc(d[k]);
   };
@@ -409,14 +420,14 @@ function openModel(id) {
     if (t) { openTmModel(t); return; }
   }
   let a = D.aa.find(x => x._id === id);
-  if (!a && /^r\d+$/.test(String(id || ''))) {   // v2.20.0 第 5 榜子榜：十项全能行（_id 形如 r12）回落到它对齐的那条 AA 行
+  if (!a && /^r\d+$/.test(String(id || ''))) {   // v2.20.0 第 5 榜子榜：十项全能行（_id 形如 r12）回落到它匹配的那条 AA 行
     const r = ((D.allround && D.allround.models) || []).find(x => x._id === id);
     if (r && r.ai_id) a = D.aa.find(x => x._id === r.ai_id);
   }
   let fc = (D.facts || []).find(x => x._id === id || (a && x._id === 'f' + a._id));
   if (!a && fc) a = D.aa.find(x => x._id === fc._id.slice(1));
   if (a && !fc) fc = (D.facts || []).find(x => x._id === 'f' + a._id);
-  const ah = a ? AIHOT_BY_NAME.get(nk(a.n) + '|' + nk(a.c)) : D.aihot.find(x => x._id === id);
+  const ah = a ? AIHOT_BY_NAME.get(modelKey(a)) : D.aihot.find(x => x._id === id);
   const md = (D.image || []).concat(D.video || []).find(x => x._id === id);
   const d = a || ah || md;
   if (!d) return;
@@ -468,11 +479,11 @@ function openModel(id) {
   if (ah) h += cell('缓存输入 ' + sym + en('Cache Input'), plain(cv(ah.cache, 'cny'))) + cell('输入 ' + sym + en('Input'), plain(cv(ah.inp, 'cny'))) + cell('输出 ' + sym + en('Output'), plain(cv(ah.out, 'cny')));
   if (!usd && !ah) h += cell('价格' + en('Price'), '未收录');
   h += `</div>` +
-       (usd && ah ? `<p class="m-note">美元源为 AA 官方 API，人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币统一折算为${curName()}。</p>`
+       (usd && ah ? `<p class="m-note">美元源为 AA 官方 API，人民币源为 AIHOT 收录的官方人民币价（${esc(AH_DATE)}）；按固定汇率 1 美元 = 6.7 人民币统一折算为${curName()}。</p>`
         : usd ? `<p class="m-note">美元源为 AA 官方 API；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>`
-        : ah ? `<p class="m-note">人民币源为 AIHOT 同日收录的官方人民币价；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>` : '') + `</div>`;
+        : ah ? `<p class="m-note">人民币源为 AIHOT 收录的官方人民币价（${esc(AH_DATE)}）；按固定汇率 1 美元 = 6.7 人民币折算为${curName()}。</p>` : '') + `</div>`;
   h += `<div class="m-sec"><h4>权威榜单分数${en('Authoritative Leaderboard Scores')}</h4><div class="m-big">`;
-  if (a) h += cell('AA 智能分 v' + (((META.sources || {}).aa_board || {}).index_version || '') + en(EN.i), fmt.score(a.i));
+  if (a) h += cell('AA 智能分 v' + esc(aaVersion(a.slug)) + en(EN.i), fmt.score(a.i));
   if (ah) h += cell('AIHOT评分' + en(EN.sc), fmt.score(ah.sc)) + (ah.cov != null ? cell('评测覆盖' + en(EN.cov), ah.cov + ' 项') : '');
   if (fc) h += cell('事实准确率' + en(EN.accuracy), fmt.score(fc.accuracy) + '%') +
                 cell('Epoch 档位' + en('Epoch Reasoning Effort'), esc(fc.epoch_effort || '未标档'));
@@ -482,7 +493,7 @@ function openModel(id) {
   if (a && a.ev) {
     const bars = Object.entries(EV_LABEL).filter(([k]) => num(a.ev[k])).map(([k, lab]) =>
       `<div class="m-bar"><span>${lab}</span><span class="track"><span class="fill" style="width:${Math.max(2, Math.min(100, a.ev[k]))}%"></span></span><span class="v">${fmt.score(a.ev[k])}</span></div>`).join('');
-    if (bars) h += bars + `<p class="m-note">子指数为 AA 官方实测子榜，与智能分同快照。</p>`;
+    if (bars) h += bars + `<p class="m-note">子指数取自 AA 接口，更新时间可能早于智能分。</p>`;
   }
   h += `</div>`;
   if (ah && ah.cats) {
@@ -737,7 +748,7 @@ function arDetail(d) {
   if (c.plan) costRows.push(['订阅套餐', c.plan]);
   const dl = rows => `<dl class="ar-kv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   return `<h3>${esc(d.n)}</h3>
-    <p class="rule">${esc(d.c)} · 总分 <b class="num">${arVal(d.total)}</b>${d.rank ? ' · 第 ' + d.rank + ' 名' : ''}${d.status && d.status !== 'ranked' ? ' · ' + esc(d.status) : ''}</p>
+    <p class="rule">${esc(d.c)} · 总分 <b class="num">${arVal(d.total)}</b>${d.rank ? ' · 第 ' + esc(d.rank) + ' 名' : ''}${d.status && d.status !== 'ranked' ? ' · ' + esc(d.status) : ''}</p>
     ${kv.length ? dl(kv) : ''}
     <div class="ar-sec"><h4>十类分项（各占 10%）</h4>${cats}</div>
     <div class="ar-sec"><h4>十三题分项</h4>${tasks}</div>
@@ -760,7 +771,7 @@ function renderAllround() {
   if (!arState.id || !rows.some(d => d.id === arState.id)) arState.id = ranked.length ? ranked[0].id : null;
   const cur = rows.find(d => d.id === arState.id) || null;
   const head = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2>
-    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${(AR.counts || {}).ranked || ranked.length} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种；搜索、厂商、国家、国产、开源筛选有效（国产沿用本榜上游地区标记，开源沿用站内定源口径）。</span></div>`;
+    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${esc((AR.counts || {}).ranked || ranked.length)} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(AR.site || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener">octathlon.wendystars.com</a> · <a href="${esc(AR.repo || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种；搜索、厂商、国家、国产、开源筛选有效（国产沿用本榜上游地区标记，开源沿用站内定源口径）。</span></div>`;
   const rowHtml = d => {
     const sel = d.id === arState.id;
     const logo = d.logo
@@ -769,7 +780,7 @@ function renderAllround() {
     const meta = [d.c, d.agent, d.effort].filter(Boolean).join(' · ');
     const zn = (d.zeros || []).length;
     return `<button type="button" class="ar-row${sel ? ' on' : ''}" data-id="${esc(d.id)}" aria-pressed="${sel}">` +
-      `<span class="ar-rank num">${d.rank || '—'}</span>${logo}` +
+      `<span class="ar-rank num">${esc(d.rank || '—')}</span>${logo}` +
       `<span class="ar-name">${esc(d.n)}` +
       `${zn ? `<span class="ar-zbadge" title="该模型有 ${zn} 道题 0 分，点开看原因">${zn} 个 0 分</span>` : ''}` +
       `<span class="ar-meta">${esc(meta)}</span></span>` +
@@ -828,7 +839,7 @@ function tmToday() {
                 with_cost: rows.filter(r => num(r.ct)).length },
       best: { cn, us, gap: cn && us ? round2(us.i - cn.i) : null },
       cost_shape: 'flat',
-      notes: ['今天是站内最新快照（AA 指数 v' + (iv || '未标注') + '）；历史周的指数版本可能不同，跨周横比仅供参考。']
+      notes: ['今天是站内最新快照（AA 指数 ' + AA_LABEL + '）；历史周的指数版本可能不同，跨周横比仅供参考。']
     },
     aa: rows
   };
@@ -845,7 +856,7 @@ const TMCH = { id: 'tm', src: 'tm', title: '时光机 · 智能分 × 每任务�
   sub: () => {
     const m = TM.meta || {};
     if (TM.week === 'today') {
-      return '今天：站内最新快照（AA 指数 v' + (((META.sources || {}).aa_board || {}).index_version || '未标注') +
+      return '今天：站内最新快照（AA 指数 ' + AA_LABEL +
         '）。横轴即 AA 官方 API 的 cost_per_task.total_cost（美元原值按固定汇率 6.7 折成人民币）；阶梯线右下方的配置被支配。';
     }
     return '历史快照：Wayback 存档 ' + (m.captured || '') + '（' + (m.week || TM.week) + ' 周日' +
@@ -917,16 +928,65 @@ document.getElementById('tm-bar').addEventListener('click', e => {
   if (nav) tmGo(null, nav.dataset.tmNav === 'prev' ? -1 : 1);
 });
 
+
+/* ---------- v2.21.0 《赛博斗蛐蛐主榜》：默认首屏主榜 ---------- */
+const CK_LABEL = { allround: '十项全能', aa: 'AA 智能分', aihot: 'AIHOT' };
+const ckNum = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
+function ckDate(stamp) {
+  const s = String(stamp || '');
+  return s.length >= 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : '—';
+}
+function renderCricket() {
+  const panel = document.getElementById('panel-cricket');
+  if (!panel) return;
+  const board = cricketBoard(AR.models || [], D.aa || [], D.aihot || []);
+  const arDate = AR.updated || '—';
+  const w = CRICKET_WEIGHTS;
+  const logo = d => d.logo
+    ? `<span class="ar-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(d.logo))}" alt=""></span>`
+    : '';
+  const miss = d => d.missing.length
+    ? `<span class="ck-miss" title="缺项不补 0，按已有来源重新归一权重">缺 ${esc(d.missing.map(k => CK_LABEL[k]).join('、'))}</span>`
+    : '';
+  const aaDetail = d => {
+    const prior = AA_PRIOR.has(d.aa_slug);
+    const label = [d.aa_e, prior ? '沿用 v' + aaVersion(d.aa_slug) : ''].filter(Boolean).join(' · ');
+    return label ? `<div class="ck-src${prior ? ' ck-stale' : ''}">${esc(label)}</div>` : '';
+  };
+  const tr = (d, ref) => `<tr class="${!ref && d.rank <= 2 ? 'ck-top' : ''}">` +
+    `<td class="ck-rank num">${ref ? '参考' : d.rank}</td>` +
+    `<td>${logo(d)}<b class="ck-name">${esc(d.n)}</b><div class="ck-src">${esc(d.c || '')}${ref ? miss(d) : ''}</div></td>` +
+    `<td class="num-c ck-score">${d.score.toFixed(2)}</td>` +
+    `<td class="num-c">${ckNum(d.allround)}</td>` +
+    `<td class="num-c">${ckNum(d.aa)}${aaDetail(d)}</td>` +
+    `<td class="num-c">${ckNum(d.aihot)}</td></tr>`;
+  const thead = `<thead><tr><th class="num-h">名次</th><th>模型</th><th class="num-h">综合分</th>` +
+    `<th class="num-h">十项全能<span class="en-sub">${esc(arDate)}</span></th>` +
+    `<th class="num-h">AA 智能分<span class="en-sub">${esc(AA_LABEL)}</span></th>` +
+    `<th class="num-h">AIHOT<span class="en-sub">${esc(AH_DATE)}</span></th></tr></thead>`;
+  panel.innerHTML = `<div class="chart-head"><h2>《赛博斗蛐蛐主榜》</h2>` +
+    `<span class="sub">正式榜 ${board.official.length} 个模型 · 参考区 ${board.reference.length} 个模型 · 同分并列</span></div>` +
+    `<div class="ck-note"><b>综合分</b> = 十项全能 × ${w.allround.toFixed(2)} + AA 智能分 × ${w.aa.toFixed(2)} + AIHOT 评分 × ${w.aihot.toFixed(2)}。三项用原始分，AA 取每个模型的最高分。` +
+    `<br><span class="${AH_STALE ? 'ck-stale' : ''}">${esc(AH_SOURCE)}</span>。缺项模型只进参考区，按已有来源重新归一权重，不补 0。` +
+    `<span class="ck-swipe">向左滑动表格查看三项分数。</span></div>` +
+    `<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src" style="text-align:left;padding:6px 10px">正式主榜（三榜齐全）</caption>${thead}<tbody>` +
+    board.official.map(d => tr(d, false)).join('') + `</tbody></table></div>` +
+    `<details class="ck-ref" id="ck-ref"><summary>参考区（缺项） · ${board.reference.length} 个模型 · 不占正式名次</summary>` +
+    `<div class="tbl-wrap"><table id="ck-reference">${thead}<tbody>` +
+    board.reference.map(d => tr(d, true)).join('') + `</tbody></table></div></details>`;
+}
+
 /* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
-const VIEWS = ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'];
+const VIEWS = ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'];
 /* v2.19.0：时光机支持 #tm-<周日> / #tm-today 深链 */
 function parseHash(h) {
   const m = /^tm-(\d{4}-\d{2}-\d{2}|today)$/.exec(h || '');
-  return m ? { view: 'tm', week: m[1] } : { view: h || 'cost', week: null };
+  return m ? { view: 'tm', week: m[1] } : { view: h || 'cricket', week: null };   // v2.21.0：默认首屏＝《赛博斗蛐蛐主榜》
 }
 function setView(v, replace) {
-  if (!VIEWS.includes(v)) v = 'cost';
+  if (!VIEWS.includes(v)) v = 'cricket';
   state.view = v;
+  document.body.classList.toggle('view-cricket', v === 'cricket');
   VIEWS.forEach(id => { document.getElementById('panel-' + id).hidden = id !== v; });
   const tmc = document.getElementById('panel-tm-chart');   // v2.19.0：内层图表面板跟着视图显隐，避免 .panel 枚举把它当成当前视图
   if (tmc) tmc.hidden = v !== 'tm';
@@ -938,6 +998,7 @@ function setView(v, replace) {
   }
   syncFilters();
   if (v === 'table') renderTable();
+  if (v === 'cricket') renderCricket();
   if (v === 'allround') renderAllround();
   if (v === 'tm') renderTm(false);
 }
@@ -971,6 +1032,7 @@ function renderAll(animate) {
   });
   renderAllround();
   if (state.view === 'table') renderTable();
+  if (state.view === 'cricket') renderCricket();
   if (state.view === 'tm') renderTm(animate);
 }
 /* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */
@@ -992,7 +1054,7 @@ function setCat(cat, replace) {
     }
   } else {
     pm.hidden = true;
-    setView(VIEWS.includes(state.view) ? state.view : 'cost', true);
+    setView(VIEWS.includes(state.view) ? state.view : 'cricket', true);
     renderAll(false);
   }
 }
@@ -1050,6 +1112,6 @@ syncEnLabels();
 const h0 = location.hash.slice(1);
 const p0 = parseHash(h0);
 if (p0.week) tmSet(p0.week);
-setView(p0.view || 'cost', true);
+setView(p0.view || 'cricket', true);
 if (h0 === 'image' || h0 === 'video') setCat(h0, true);
 renderAll(true);

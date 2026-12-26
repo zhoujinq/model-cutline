@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>模型斩杀线__VER__-__STAMPDATE__</title>
-<meta name="description" content="大模型帕累托斩杀线：AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
+<meta name="description" content="赛博斗蛐蛐主榜按十项全能、AA 智能分和 AIHOT 评分综合排名。AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23A14D35'/><path d='M7 23 L13 15 L19 19 L25 9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
 @font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -210,7 +210,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   .toolbar{gap:5px 10px;padding:5px 0}.toolbar input[type=search],.toolbar select{font-size:11.5px;padding:3px 7px}
   .toolbar input[type=search]{width:150px}.switch{font-size:11.5px;padding:2px}.seg button{font-size:11px;padding:3px 8px}
   .ratio-label{font-size:11px}.min-input{font-size:11.5px;padding:3px 5px;width:50px}.cat{font-size:10px;padding:1px 8px}
-  .viewbar{padding:4px 0;gap:2px;flex-wrap:nowrap}.vtab{font-size:12px;padding:4px 10px;white-space:nowrap}
+  .viewbar{padding:4px 12px;gap:2px}.vtab{font-size:12px;padding:4px 6px;white-space:nowrap}
   .panel.chart{grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr);gap:14px;padding:6px 0 8px}
   .chart-head{gap:10px;flex-wrap:nowrap;align-items:flex-start}.chart-head h2{font-size:14px;flex:none}.chart-head .sub{font-size:11px;line-height:1.35;flex:1;min-width:0}
   .seg-mode{align-self:flex-start}
@@ -289,15 +289,69 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   #panel-tm .panel.chart{flex:none}
   .tm-nav{margin-left:0}
 }
+/* v2.21.0 《赛博斗蛐蛐主榜》 */
+.ck-tab{font-weight:700}
+.view-cricket:not(.cat-media) .toolbar > :not(.cats),.view-cricket:not(.cat-media) .lede{display:none}
+#panel-cricket th{cursor:default}
+#panel-cricket .ar-logo{display:inline-flex;vertical-align:middle;margin-right:7px}
+#panel-cricket .ck-stale,#panel-cricket .ck-src.ck-stale{color:var(--danger);font-weight:600}
+#panel-cricket .ck-swipe{display:none}
+#panel-cricket .ck-note{margin:6px 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px;line-height:1.6;color:var(--muted)}
+#panel-cricket .ck-note b{color:var(--ink)}
+#panel-cricket .tbl-wrap{height:auto;max-height:none;overflow:auto}
+#panel-cricket table{min-width:720px}
+@media (min-width:961px){
+  .view-cricket:not(.cat-media) .toolbar{padding-right:18px}
+  #panel-cricket .tbl-wrap{overflow:visible}
+  #panel-cricket th:first-child{width:7%}
+  #panel-cricket th:nth-child(2){width:30%}
+}
+@media (max-width:960px){
+  .view-cricket:not(.cat-media) .masthead{padding:6px 0}
+  .view-cricket:not(.cat-media) .mast-row{gap:5px 12px}
+  .view-cricket:not(.cat-media) .meta{gap:3px 6px}
+  .view-cricket:not(.cat-media) .meta span{font-size:10px;padding:0 4px}
+  .view-cricket:not(.cat-media) .meta span:last-child{display:none}
+  .view-cricket:not(.cat-media) .cat{padding:2px 6px}
+  .view-cricket:not(.cat-media) .viewbar{flex-wrap:nowrap;overflow-x:auto;flex:none}
+  .view-cricket:not(.cat-media) .vtab{white-space:nowrap;padding:5px 8px}
+  .view-cricket:not(.cat-media) .cats{flex-wrap:wrap}
+  #panel-cricket .chart-head{gap:2px 12px}
+  #panel-cricket th,#panel-cricket td{padding:5px 6px}
+  #panel-cricket table{table-layout:fixed}
+  #panel-cricket th:first-child{width:43px}
+  #panel-cricket th:nth-child(2){width:clamp(145px,55vw,220px)}
+  #panel-cricket th:nth-child(3){width:67px}
+  #panel-cricket td:nth-child(2){overflow-wrap:anywhere}
+  #panel-cricket .ck-src.ck-stale{white-space:normal}
+  #panel-cricket .ck-miss{white-space:normal;margin:0 0 0 4px}
+}
+@media (min-width:961px) and (max-width:1439px){
+  .vtab{font-size:11px;padding:4px}
+  .vtab.sep{margin-left:6px}
+}
+@media (max-width:764px){
+  .view-cricket:not(.cat-media) .wrap{padding-left:12px;padding-right:12px}
+  #panel-cricket .ck-note{font-size:12px;padding:6px 8px;line-height:1.5}
+  #panel-cricket .ck-swipe{display:block;color:var(--accent)}
+}
+#panel-cricket tbody td.ck-rank{font-family:var(--mono);font-weight:700;text-align:right}
+#panel-cricket tr.ck-top td{background:var(--accent-soft)}
+#panel-cricket .ck-score{font-weight:700;color:var(--accent)}
+#panel-cricket .ck-miss{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);font-size:10.5px;color:var(--muted);white-space:nowrap}
+#panel-cricket details.ck-ref{margin-top:12px}
+#panel-cricket details.ck-ref summary{cursor:pointer;font-weight:700;padding:6px 0}
+#panel-cricket .ck-src{font-size:11px;color:var(--muted)}
+
 </style>
 </head>
-<body>
+<body class="view-cricket">
 <header class="masthead">
   <div class="wrap">
     <div class="mast-row">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">__VER__</span>
       <div class="meta">
-        <span>AA __AAV__</span><span>AIHOT __AIHOT_DATE__</span><span>快照 __SNAP__</span><span>__NCFG__ 配置 / __NMODEL__ 模型</span>
+        <span>AA __AAV__</span><span>AIHOT __AIHOT_STATUS____AIHOT_DATE____AIHOT_FLAG__</span><span>快照 __SNAP__</span><span>AA __NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
     </div>
     <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT（卡兹克的评分标准）侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
@@ -335,7 +389,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </div>
 <nav class="wrap viewbar" role="tablist" aria-label="视图切换">
-  <button class="vtab" role="tab" data-view="cost" aria-selected="true"><span class="vno">1</span>智能分 × 每任务成本</button>
+  <button class="vtab ck-tab" role="tab" data-view="cricket" aria-selected="true">《赛博斗蛐蛐主榜》</button>
+  <button class="vtab sep" role="tab" data-view="cost" aria-selected="false"><span class="vno">1</span>智能分 × 每任务成本</button>
   <button class="vtab" role="tab" data-view="allround" aria-selected="false"><span class="vno">2</span>AI 十项全能</button>
   <button class="vtab" role="tab" data-view="price" aria-selected="false"><span class="vno">3</span>AIHOT评分 × 折算价</button>
   <button class="vtab" role="tab" data-view="fact" aria-selected="false"><span class="vno">4</span>事实准确率 × 每任务成本</button>
@@ -347,7 +402,8 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
 </nav>
 <main class="wrap" id="panels">
-  <div class="panel chart" id="panel-cost" role="tabpanel"></div>
+  <div class="panel" id="panel-cricket" role="tabpanel"></div>
+  <div class="panel chart" id="panel-cost" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-allround" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-fact" role="tabpanel" hidden></div>
   <div class="panel chart" id="panel-price" role="tabpanel" hidden></div>
@@ -381,13 +437,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <div class="panel" id="panel-method" role="tabpanel" hidden>
     <div class="method-box">
       <h2>口径与数据来源</h2>
-      <p>本页回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
+      <p><b>《赛博斗蛐蛐主榜》</b> 按十项全能 60%、AA 智能分 20%、AIHOT 评分 20% 加权。使用原始分，AA 每模型取最高分。三项齐全才有正式名次，同分并列，下一名跳号。缺项只进参考区，例如缺 AA 时，十项全能和 AIHOT 按 75% 和 25% 计分。主榜不使用起评线和筛选条件，价格不影响排名。</p>
+      <p>分榜回答三个问题：谁在"更聪明且更便宜"的帕累托前沿上（斩杀线）；谁在 AIHOT 综合评分与折算价的前沿上；谁既聪明又快。斩杀线=不存在另一个配置在横轴更优且纵轴不更差（或反之）；线上的点向右、向下都没有被支配者。</p>
       <p><b>七个榜的编号（v2.18.0 起固定，选项卡按此排列）</b>：① 智能分 × 每任务成本（帕累托斩杀线，最泛用） ② AI 十项全能（模型分数展示，不是斩杀线） ③ AIHOT评分 × 折算价 ④ 事实准确率 × 每任务成本 ⑤ 智能分 × 每任务时间 ⑥ 智能分 × TTFT ⑦ 智能分 × TTFAT。①③④⑤⑥⑦ 为双轴帕累托图，② 按排名原样展示总分与十类 / 十三题分项。</p>
       <h3>数据源（全部第三方实测）</h3>
       <ul>
-        <li><b>AA 智能分（Intelligence Index）__AAV__</b>：Artificial Analysis 免费 API（__NAPI__ 个配置中 __NCFG__ 个有智能分）+榜单页公开 __NBOARD__ 行的每任务成本/时间/TTFT/TTFAT/输出速度。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
-        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard 同日快照（__NAIHOT__ 个模型），含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
-        <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。站内<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；上游数据缺失时面板显示空态，不拿旧值补位。</li>
+        <li><b>AA 智能分（Intelligence Index）__AAV__</b>：__AA_NOTE__Artificial Analysis 免费 API 共 __NAPI__ 个配置，__NCFG__ 个有智能分。成本与速度取自 API，每任务时间取自公开榜单页（__NBOARD__ 行）。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
+        <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard __AIHOT_STATUS____AIHOT_DATE__ 快照__AIHOT_FLAG__，共 __NAIHOT__ 个模型，含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
+        <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。第 2 榜<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；缺失时停止构建，保留上次通过检查的版本。</li>
         <li><b>v2.18.2 成本口径统一 + 币种标志统一 + 十项全能换源</b>：① 「智能分 × 每任务成本」横轴<b>就是 AA 官方 API 的 <span class="num">cost_per_task.total_cost</span></b>（美元原值按固定汇率 6.7 折成人民币），因此<b>不设「AA 官方口径」切换按钮</b>——默认即官方口径，只保留本站的每模型仅最高档 / 每榜前 30 / 起评线筛选。② <b>币种标志统一</b>：站内默认人民币，所有带币种的英文单位一律写 <span class="num">RMB</span>（切美元才写 USD），不再出现「人民币数值配 USD 标志」或 CNY 混用；榜单表头「折算价 ¥/M」随币种同步。③ 十项全能改抓<b>已发布站点数据</b>（仓库 gh-pages 分支 <span class="num">decathlon/data/</span>，与 octathlon.wendystars.com 逐字节一致），不再用落后的 main 分支 <span class="num">website/topics/decathlon/data</span>；面板含 Claude Opus 5.6，并新增「上游标注（评分员备注）」与每题限时提示。</li>
         <li><b>v2.19.0 斩杀镜时光机（只做第 1 榜）</b>：选项卡「时光机」按周回放「智能分 × 每任务成本」的历史快照，共 __NTM__ 周（2026-08-23 起每周日一档，另含「今天」站内最新快照）。数据源是 Wayback Machine 上 <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">AA 榜单页</a> 当时存档里内嵌的模型对象，不是今天的 API：每周取该周日 ±3 天内 status=200 的最近一档（同日取时间戳最早的一档），并过解析闸门（配置总数 ≥250、有数值智能分 ≥60、带每任务成本 ≥30）。<b>原样展示，不做修正</b>：历史页面未标注 AA 指数版本号，<b>分数只在本周内可比</b>，跨周横比仅供参考；2026-11-01 起 AA 页面把配置拆成「有智能分」与「只有分项成绩」两拨，有智能分的那拨只有 86~140 行，这是上游当时的状态，不补 0、不回填。厂商国家 / 开源标记 / logo / 官网沿用站内口径（名单外厂商记「其他」），每任务时间按站内口径由秒转分钟；不与 AIHOT、Epoch、十项全能混排，其余六榜不做时光机。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
@@ -396,7 +453,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>v2.7.1 开源定源自动化</b>：每周刷新同抓全量 AA 模型页的开源权重标记（Open weights / Proprietary），定源优先级 override &gt; AA 模型页 &gt; AIHOT 标记 &gt; 家族兜底；新模型上榜当周自动定源，无需人工调表。快照自带定源审计（各来源计数、AIHOT 与 AA 页冲突清单、未定源清单），周更报告自动带出。</li>
         <li><b>v2.8.0 站标恢复</b>：恢复 v1 的锈红圆角折线站标（浏览器标签图标 + 页头徽标），v2 重建时遗失；其余视觉与口径不变。</li>
         <li><b>v2.9.0 指标英文名 + 开源 override</b>：图表标题、坐标轴、榜单表头、详情弹层、悬浮提示与工具条的中文指标名下方各加一行小灰字英文名，英文名与单位直接取 AA 榜单页官方表头，避免歧义：AA-Intelligence Index、Cost per Task（币种随工具条联动，默认 RMB）、Time per Task (min)、Time to First Token (s)、Time to First Answer Token (s)、AIHOT Score、Blended Price (per 1M tokens)、Output Speed (tok/s)。开源定源新增人工确认 override：MiniMax-M4、MiniMax-M3 为开放权重（权重尚未公开下载，AA 模型页暂标 Proprietary），站内按开放权重计入开源集。</li>
-        <li><b>v2.20.1 开源口径（官方亲口承诺即算开源）</b>：开源＝权重已公开可下载<b>或</b>官方已公开承诺开源（官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客）；<b>第三方媒体、榜单或传闻一律不算</b>。据此 MiniMax-M4 重新计入开源集——官方技术报告（arXiv:2612.11484）自述 open-weight、官方 GitHub 仓库 README 写明「We will release the weights soon」、官方发布博客称安全评估完成后数周内放权重（2026-12-03；截至 2026-12-23 可核记录 Hugging Face 仍无 M4 权重仓库，2026-12-25 直抓接口三次失败未能复核）。承诺态须在 <span class="num">OPEN_PROMISED</span> 登记官方一手来源，未登记不得进 override；权重落地、AA 模型页翻成 Open weights 后该条自动由主源接管。v2.19.2 的「权重已公开才算开源」口径由此废止。</li>
+        <li><b>v2.20.1 开源口径（官方亲口承诺即算开源）</b>：开源＝权重已公开可下载<b>或</b>官方已公开承诺开源（官方技术报告 / 官方发布说明 / 官方仓库 README / 官方博客）；<b>第三方媒体、榜单或传闻一律不算</b>。据此 MiniMax-M4 重新计入开源集——官方技术报告（arXiv:2612.11484）自述 open-weight、官方 GitHub 仓库 README 写明「We will release the weights soon」、官方发布博客称安全评估完成后数周内放权重（2026-12-03；截至 2026-12-23 可核记录 Hugging Face 仍无 M4 权重仓库，2026-12-25 直抓接口三次失败未能复核）。承诺态须在 <span class="num">OPEN_PROMISED</span> 登记官方一手来源，未登记不得进 override。权重公开且 AA 模型页更新后，可移除这条人工标记。v2.19.2 的「权重已公开才算开源」口径由此废止。</li>
         <li><b>v2.11.0 成本—事实准确率</b>：事实图横轴改为 AA 每任务成本（对数刻度），纵轴为 Epoch SimpleQA Verified 事实准确率；AA 智能分只用于 ≥30 筛选与每模型选最高档，不再作为坐标轴或支配维度。前沿表示成本更低且事实准确率更高；95% 饱和提示改为横线，仍不是通过线。每任务成本缺失不补 0、不入图。</li>
         <li><b>v2.10.0 事实性数据链</b>：接入 Epoch AI <a href="https://epoch.ai/benchmarks/simple-qa-verified" target="_blank" rel="noopener">SimpleQA Verified</a> 当前 task version，分子为答对题数、分母为 1,000 道事实题（mean_score ×100）；2026-08-27 起使用反弃答提示，旧版本不与当前版本混排。AA 与 Epoch 同推理档才连接；AA 未标档时取 Epoch 最高档并明示，未参评/未收录/无同档均留审计原因，不补 0。95% 仅为饱和提示参考线，高分接近时区分度下降，应看模型间真实差距与档位，不代表通过阈值。</li>
         <li><b>辅助测评（主动展开）</b>：Vectara HHEM-2.3 / 7,700+ 摘要榜同显幻觉率与 Answer Rate；幻觉率 = 100 − 事实一致率，按被评测摘要计算，Answer Rate 为成功产出摘要的文档占比。本站提示线 Answer Rate &lt;90%，只警示、不剔除、不改分；该榜小模型与老模型可能优于旗舰，属正常现象。AA-Omniscience 仅展示 v1.1 Accuracy 与 Net Score：Accuracy = 100×答对数÷N，Net Score = 100×(答对数−答错数)÷N，负值表示答错多于答对；其 Hallucination Rate 不进入本站展示层。厂商自测独立标 [自测]，未收录即空态，不与第三方混排、不用于跨厂商排名；任何指标不换算成综合幻觉指标。</li>
@@ -404,14 +461,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       </ul>
       <h3>折算价</h3>
       <ul>
-        <li>默认 <span class="num">(93×缓存输入 + 6×输入 + 1×输出) ÷ 100</span>，即 93:6:1（v2.20.2 起，基于 30 天约 1.96 万次真实 Agent 调用、19.1 亿 token 实测：缓存输入 93.3% / 未缓存输入 5.7% / 输出 1.0%，替代原先折中假设的 80:13:7）；可切换 7:2:1（复现 AIHOT 原榜口径）、编程 97:2:1、科研 0:1:3、问答 0:3:1。</li>
-        <li>价格取 AIHOT 同日人民币价；汇率与厂商调价会造成 ±几% 偏差。</li>
+        <li>默认 <span class="num">(93×缓存输入价 + 6×未缓存输入价 + 1×输出价) ÷ 100</span>，即 93:6:1（v2.20.2 起，基于 30 天约 1.96 万次真实 Agent 调用、19.1 亿 token 实测：缓存输入 93.3% / 未缓存输入 5.7% / 输出 1.0%）；可切换 7:2:1（复现 AIHOT 原榜口径）、编程 97:2:1、科研 0:1:3、问答 0:3:1。</li>
+        <li>价格取 AIHOT __AIHOT_DATE__ 快照中的人民币价。汇率与厂商调价会造成 ±几% 偏差。</li>
         <li>v2.5.0 计价币种：默认<b>人民币</b>，工具条可切美元；固定汇率 <span class="num">1 美元 = 6.7 人民币</span>（用户拍板，不随市场浮动）。AA 美元源与 AIHOT 人民币源统一折算到所选币种；换算是单调缩放，不改变前沿与每榜前 30 的成员。</li>
       </ul>
       <h3>收录与标签</h3>
       <ul>
         <li>每个模型只留最高思考档（AA 智能最高的一档）；每榜按纵轴取前 30 个模型，斩杀线只在这 30 个内统计。前 30 的排序轴维持各图纵轴（2026-12-03 拍板：不改全局 AA 智能排序；低于起评线的边缘模型由起评线负责筛除）。</li>
-        <li>起评线「AA 智能分 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；全局视图全榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标+虚线框标出。</li>
+        <li>起评线「AA 智能分 ≥ 30」默认开启、阈值可在开关旁输入框手动改（0–100）；仅对使用 AA 起评线的分榜生效；开启国产/开源筛选时让位筛选范围（国产全量 / 开源前 30），低于阈值的配置以锈红「&lt;N」徽标+虚线框标出。</li>
         <li>厂商 logo 方块代替裸点（图标素材来自 AIHOT 公开厂商图标，无素材者用首字母方块），绿环=前沿上的配置。</li>
         <li>标签按分数每 2 分一档只标一个（档内取最高分），密集区不堆字；其余配置看右侧清单与悬浮提示。</li>
         <li>国产/开源为滑动开关筛选；搜索同时匹配模型名与厂商。</li>
@@ -428,14 +485,14 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li>分差不到 3 分时，换一组评测可能换位；斩杀线是"当前快照下的不被支配集合"，不是质量绝对排名。</li>
         <li>每任务成本/时间依赖 AA 的任务组合与 token 用量假设，跨厂商口径一致但与实际账单仍有差距。</li>
         <li>AA 输出速度 / TTFT / TTFAT 取自免费 API 的 <span class="num">performance_v3</span>（跨 workload 均值、滚动 5 日窗口）。2026-12-10 起旧 <span class="num">performance</span> 中位数返回 null，本站不回退旧字段。免费 v3 不再提供端到端耗时（e2e），详情弹层该列记空，也不用速度反推。</li>
-        <li>品类目前仅 LLM；视频生成、图像生成、Agent harness、具身/VLA 为规划中，未混入本榜。</li>
+        <li>主榜只比较 LLM。视频生成和图像生成各有独立榜单。</li>
       </ul>
-      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest test_pipeline_v2</span> + <span class="num">node --test core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
+      <p>复现：<span class="num">src/fetch_v2.py → build_data_v2.py → build_site_v2.py</span>；测试 <span class="num">python -m unittest discover -s src -p "test_*.py"</span> + <span class="num">node --test src/core.test.mjs</span>。仓库 <a href="https://github.com/zhoujinq/model-cutline">zhoujinq/model-cutline</a>。</p>
     </div>
   </div>
 </main>
 <footer class="wrap">
-  <span>数据：AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
+  <span>数据：十项全能 × AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
   <span id="foot-ver">__VER__</span>

@@ -32,7 +32,10 @@ MODULE_ANCHOR = '<script type="module">'
 
 
 def data_uri(rel):
-    path = os.path.join(ROOT, rel.replace('/', os.sep))
+    path = os.path.realpath(os.path.join(ROOT, rel.replace('/', os.sep)))
+    asset_dir = os.path.realpath(os.path.join(ROOT, 'assets'))
+    if os.path.commonpath((asset_dir, path)) != asset_dir:
+        return None
     ext = os.path.splitext(path)[1].lower()
     if ext not in MIME or not os.path.exists(path):
         return None
@@ -103,7 +106,7 @@ def main():
     for dest in outputs:
         with open(dest, 'w', encoding='utf-8') as f:   # 平台默认换行：与各平台 git checkout 一致，保证重建与入库文件逐字节一致
             f.write(html)
-        print('offline: %s' % dest)
+        print('offline: %s' % os.path.relpath(dest, ROOT))
     print('静态内联 %d 处、映射 %d 个数据区资源、%d missing、size %.0f KB' % (
         inlined, len(asset_map), len(missing), os.path.getsize(OUT) / 1024))
     if missing:

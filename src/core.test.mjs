@@ -2,6 +2,35 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, FX_USD_CNY, CUR_SYM } from './core.js';
+import { cricketBoard, cricketScore } from './core.js';
+
+test('主榜同分同名次，按模型名稳定展示，下一名跳号，零分有效', () => {
+  const rows = ['Z', 'A', 'B'].map(n => ({ n, total: n === 'B' ? 0 : 1, i: 1, sc: 2 }));
+  for (const list of [rows, [...rows].reverse()]) {
+    const board = cricketBoard(list, list, list);
+    assert.deepEqual(board.official.map(r => [r.n, r.rank]), [['A', 1], ['Z', 1], ['B', 3]]);
+  }
+  assert.equal(cricketScore({}).score, null);
+  assert.equal(cricketScore({allround: 0, aa: null, aihot: 80}).score, 20);
+});
+
+test('缺项、无效值和未排名模型不会覆盖有效分或占名次', () => {
+  const ar = [{n:'A', total:77}, {n:'A', total:67}, {n:'B', total:90, status:'testing'}, {n:' ', total:8}];
+  const aa = [{n:'A', i:NaN}, {n:'A', i:35, e:'high'}, {n:'A', i:35, e:'xhigh'}, {n:'B', i:0}, {n:'-', i:6}];
+  const ah = [{n:'A', sc:Infinity}, {n:'A', sc:40}, {n:'B', sc:'4'}, {n:'_', sc:9}];
+  const b = cricketBoard(ar, aa, ah);
+  assert.deepEqual(b.official.map(r => [r.n, r.allround, r.aa_e, r.aihot]), [['A',77,'xhigh',40]]);
+  assert.deepEqual(b.reference.map(r => [r.n, r.score, r.rank, r.missing]), [['B',0,null,['allround','aihot']]]);
+});
+
+test('主榜厂商别名可合并，同名异厂与相近版本不能拼成完整模型', () => {
+  const ar = [{n:'M-1', c:'A', total:30}, {n:'Kimi K3.1 Pro', c:'Moonshot AI', total:55}];
+  const aa = [{n:'M 1', c:'B', i:50}, {n:'Kimi K3.1 Pro', c:'Kimi', i:43}];
+  const ah = [{n:'M 1', c:'A', sc:40}, {n:'Kimi K3.1 Pro', c:'Moonshot AI', sc:67}, {n:'M 1 Preview', c:'A', sc:41}];
+  const b = cricketBoard(ar, aa, ah);
+  assert.deepEqual(b.official.map(r => r.n), ['Kimi K3.1 Pro']);
+  assert.equal(b.reference.length, 3);
+});
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
@@ -166,7 +195,7 @@ test('v2.11.0 事实图契约：横轴每任务成本、纵轴事实准确率，
 test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2；v2.19.0 时光机排在第 7 榜之后', () => {
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(views, ['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method']);
+  assert.deepEqual(views, ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method']);
   const nos = [...html.matchAll(/<span class="vno">(\d)<\/span>/g)].map(m => m[1]);
   assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7'], '时光机不占榜号，七个榜编号不变');
   assert.match(html, /<span class="ver num">__VER__<\/span>/);
@@ -177,9 +206,9 @@ test('v2.18.0 十项全能面板：模板有面板位、渲染层有渲染函数
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.match(html, /<div class="panel chart" id="panel-allround" role="tabpanel" hidden><\/div>/);
   assert.match(app, /function renderAllround\(\)/);
-  assert.match(app, /const VIEWS = \['cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'\];/);
+  assert.match(app, /const VIEWS = \['cricket', \'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'\];/);
   // 用 \s* 而不是 \n：仓库 core.autocrlf=true，签出后可能是 CRLF，断言不能被换行符绑死
-  assert.match(app, /renderAllround\(\);\s*if \(state\.view === 'table'\) renderTable\(\);\s*if \(state\.view === 'tm'\) renderTm\(animate\);/);
+  assert.match(app, /renderAllround\(\);\s*if \(state\.view === 'table'\) renderTable\(\);\s*if \(state\.view === 'cricket'\) renderCricket\(\);\s*if \(state\.view === 'tm'\) renderTm\(animate\);/);
   assert.doesNotMatch(app, /id: 'allround'/, '十项全能不是斩杀线，不得进 CHARTS/MEDIA');
 });
 
@@ -275,7 +304,7 @@ test('v2.19.0 时光机：历史行不污染主视图 D.aa，且走时光机专�
   assert.match(app, /历史页面未标注 AA 指数版本号，分数只在本期可比/);
   assert.match(app, /const assetSrc = p => \(p && window\.__ASSETS__ && window\.__ASSETS__\[p\]\) \|\| p;/);
   const uses = (app.match(/assetSrc\(/g) || []).length;
-  assert.equal(uses, 5, '5 处 logo 引用（image href / md.logo / 3× d.logo）都要走 assetSrc');
+  assert.equal(uses, 6, '6 处 logo 引用（image href / md.logo / 4× d.logo）都要走 assetSrc');
 });
 
 test('v2.19.0 时光机：站点注入每周 JSON，离线版按路径去重内联（不再逐处内联）', () => {
@@ -307,7 +336,7 @@ test('v2.19.1 十项全能：国产/开源开关在面板生效（arPasses 读 s
   assert.match(block[0], /if \(state\.open && !d\.o\) return false;/, '开源开关必须过滤十项全能行');
   assert.doesNotMatch(app, /国产开源开关/, '面板头不再写「国产开源开关不适用」');
   assert.match(build, /r\['cn'\] = 1 if r\.get\('country'\) == 'cn' else 0/, '管线按上游 region 给行补国产标记');
-  assert.match(build, /aa_open\[k\] if k in aa_open else \(tail\[0\] if tail else is_open\(r\['n'\], open_map, None, None\)\)/, '开源标记沿用站内定源：AA 同名或尾词+厂商对齐，未命中走 is_open');
+  assert.match(build, /aa_open\[k\] if k in aa_open else \(tail\[0\] if tail else is_open\(r\['n'\], open_map, None, None\)\)/, '开源标记沿用站内定源：AA 同名或尾词+厂商匹配，未命中走 is_open');
 });
 test('v2.20.1 开源口径＝权重已公开 或 官方亲口承诺开源：MiniMax M4 记开源，承诺来源只认官方一手', () => {
   const build = readFileSync(new URL('./build_data_v2.py', import.meta.url), 'utf8');
@@ -344,7 +373,7 @@ test('v2.20.0 第 5 榜子榜：十项全能「平均速度」接进智能分 ×
   assert.match(app, /state\.speed \? SPEED : c/, 'renderAll 按子榜状态换图');
   assert.match(app, /node\.dataset\.ch === 'speed' \? SPEED/, '悬浮提示要认得子榜');
   assert.match(app, /ai_id/, '点子榜芯片要能回落到对应 AA 行详情');
-  assert.match(build, /def join_allround_speed\(/, '管线要有速度/智能分对齐函数');
-  assert.match(build, /'plottable'/, '对齐统计要落 counts');
+  assert.match(build, /def join_allround_speed\(/, '管线要有速度/智能分匹配函数');
+  assert.match(build, /'plottable'/, '匹配统计写入 counts');
   assert.match(html, /\.seg-mode/, '模板要有切换按钮样式');
 });

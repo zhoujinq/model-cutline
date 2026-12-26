@@ -1,8 +1,9 @@
 /* 模型斩杀线 v2 · 核心算法（纯函数，node --test 可测） */
 
+// p80 是原有选项键，默认价格仅由 w 决定。
 export const RATIOS = {
   p80:  { label: '本站 93:6:1', w: [93, 6, 1],
-          hint: '本站实测：缓存 : 输入 : 输出 = 93 : 6 : 1。基于 30 天约 1.96 万次真实 Agent 调用、19.1 亿 token 实测：缓存输入 93.3% / 未缓存输入 5.7% / 输出 1.0%；v2.20.2 起替代原先折中假设的 80:13:7；不是 AIHOT 官方比例。' },
+          hint: '缓存输入、未缓存输入、输出按 93:6:1 折算。依据 30 天约 1.96 万次 Agent 调用、19.1 亿 token 实测，三项分别占 93.3%、5.7%、1.0%。' },
   gen:  { label: '综合 7:2:1', w: [7, 2, 1],
           hint: '缓存 : 输入 : 输出 = 7 : 2 : 1（日常用量，AIHOT 综合/专业办公口径）' },
   code: { label: '编程 97:2:1', w: [97, 2, 1],
@@ -139,3 +140,78 @@ export const fmt = {
   min: v => v >= 100 ? v.toFixed(0) : v.toFixed(1),
   score: v => v.toFixed(1)
 };
+/* v2.21.0 《赛博斗蛐蛐主榜》：原始分加权综合 = 十项全能 0.60 + AA 智能分 0.20 + AIHOT 0.20。
+   缺项不补 0：只按已有来源重新归一权重，并返回缺项清单供展示层标注。
+   正式名次只给三榜齐全的模型；缺项模型进「参考区（缺项）」，不占正式名次——
+   十项全能原始分尺度偏高，只靠它一项的模型若混排会挤进前列，破坏锚点（第 1 GPT 6.3 Astra、第 2 Claude Opus 5.6）。 */
+export const CRICKET_WEIGHTS = { allround: 0.6, aa: 0.2, aihot: 0.2 };
+export const CRICKET_SOURCES = [['allround', '十项全能'], ['aa', 'AA 智能分'], ['aihot', 'AIHOT']];
+/* 三源模型名写法不同的同一模型（显式登记，不做模糊匹配）：
+   十项全能「Gemini 4 Helium」＝ AA/AIHOT「Gemini Helium」；十项全能/AIHOT「Hy4」＝ AA「Tencent Hy4」；
+   十项全能「ERNIE 5.5 Flash」＝ AA「ERNIE 5.5 Flash Preview」。 */
+export const CRICKET_ALIAS = {
+  gemini4helium: 'geminihelium',
+  tencenthy4: 'hy4',
+  ernie55flashpreview: 'ernie55flash'
+};
+export const cricketKey = s => { const k = nk(s); return Object.hasOwn(CRICKET_ALIAS, k) ? CRICKET_ALIAS[k] : k; };
+// 来自三份快照的厂商异名。与 robustness.py 共用同一组明确的等价关系。
+const MAKER_ALIAS = new Map([['kimi', 'moonshotai'], ['zhipu', 'zai'], ['spacexai', 'xai'],
+  ['mistralai', 'mistral'], ['thinkingmachineslab', 'thinkingmachines']]);
+export function modelKey(d) {
+  const name = cricketKey(d.n), maker = nk(d.c);
+  return name ? JSON.stringify([name, MAKER_ALIAS.get(maker) || maker]) : '';
+}
+
+export function cricketScore(parts, weights = CRICKET_WEIGHTS) {
+  let sum = 0, wsum = 0;
+  const missing = [], used = [];
+  for (const [k] of CRICKET_SOURCES) {
+    const v = parts ? parts[k] : null;
+    if (typeof v === 'number' && isFinite(v)) { sum += weights[k] * v; wsum += weights[k]; used.push(k); }
+    else missing.push(k);
+  }
+  return { score: wsum > 0 ? +(sum / wsum).toFixed(10) : null, missing, used, complete: missing.length === 0 && used.length === 3 };
+}
+
+export function cricketBoard(allroundModels, aaRows, aihotRows) {
+  const rows = new Map();
+  const row = (k, n, c) => {
+    if (!rows.has(k)) rows.set(k, { key: k, n, c: c || '', allround: null, aa: null, aihot: null, aa_e: null, logo: null, logoDark: 0, cn: 0, o: 0, country: null });
+    return rows.get(k);
+  };
+  for (const d of allroundModels || []) {
+    if (d.status && d.status !== 'ranked') continue;
+    const k = modelKey(d);
+    if (!k || !num(d.total)) continue;
+    const r = row(k, d.n, d.c);
+    if (r.allround != null && r.allround >= d.total) continue;
+    r.allround = d.total; r.ar_rank = d.rank; r.n = d.n;
+    r.logo = d.logo || r.logo; r.logoDark = d.logoDark || 0; r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || r.country;
+  }
+  const effort = ['', 'non-reasoning', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  for (const d of aaRows || []) {
+    const k = modelKey(d);
+    if (!k || !num(d.i)) continue;
+    const r = row(k, d.n, d.c);
+    if (r.aa == null || d.i > r.aa || (d.i === r.aa && effort.indexOf(d.e) > effort.indexOf(r.aa_e))) {
+      r.aa = d.i; r.aa_e = d.e || null; r.aa_n = d.n; r.aa_slug = d.slug;
+    }
+    if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
+    if (r.country == null) { r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || null; }
+  }
+  for (const d of aihotRows || []) {
+    const k = modelKey(d);
+    if (!k || !num(d.sc)) continue;
+    const r = row(k, d.n, d.c);
+    if (r.aihot == null || d.sc > r.aihot) r.aihot = d.sc;
+    if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
+  }
+  const all = [...rows.values()].map(r => ({ ...r, ...cricketScore(r) })).filter(r => r.score != null);
+  const byScore = (a, b) => (b.score - a.score) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  const official = all.filter(r => r.complete).sort(byScore);
+  official.forEach((r, i) => { r.rank = (i > 0 && official[i - 1].score === r.score) ? official[i - 1].rank : i + 1; });
+  const reference = all.filter(r => !r.complete).sort(byScore);
+  reference.forEach(r => { r.rank = null; });
+  return { official, reference };
+}

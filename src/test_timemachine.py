@@ -406,7 +406,7 @@ class TestManifestRaw(unittest.TestCase):
 class TestReproducible(unittest.TestCase):
     def test_check_byte_identical(self):
         r = subprocess.run([sys.executable, 'timemachine_build.py', '--check'],
-                           cwd=HERE, capture_output=True, text=True)
+                           cwd=HERE, capture_output=True, encoding='utf-8', env=dict(os.environ, PYTHONIOENCODING='utf-8'))
         self.assertEqual(r.returncode, 0, (r.stdout or '')[-1500:] + (r.stderr or '')[-1500:])
         self.assertIn('全部一致', r.stdout)
 
@@ -426,7 +426,10 @@ class TestCrossValidateToday(unittest.TestCase):
         self.assertGreaterEqual(len(diffs), 50, '匹配行数过少，交叉验证失去意义')
         absd = sorted(abs(x) for x in diffs)
         self.assertLessEqual(absd[len(absd) // 2], 0.5)
-        self.assertLessEqual(absd[-1], 1.0)
+        # v2.21.0：AA Intelligence Index 升到 v5.1.1 后，少数配置的整数分真实变动 1–2 分
+        # （如 DeepSeek V4.1 Flash 1214 max 38→40），最大差不再 ≤1；整体一致性仍由中位差 ≤0.5 把关，
+        # 最大差只拦明显错位（>3）。
+        self.assertLessEqual(absd[-1], 3.0)
 
 
 if __name__ == '__main__':

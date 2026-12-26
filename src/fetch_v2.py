@@ -2,11 +2,12 @@
 原始响应 gzip 落盘到 src/data/raw/<UTC时间戳>/，保证快照可复现（v1 的 TEMP 清理事故不再重演）。
 用法：AA_API_KEY=xxx python fetch_v2.py
 """
-import os, sys, json, gzip, urllib.request, urllib.parse, datetime, re, subprocess
+import os, sys, json, gzip, urllib.request, urllib.parse, urllib.error, datetime, re, subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from build_data_v2 import model_evidence  # noqa: E402  v2.8.0 模型页证据片段抽取
+from build_data_v2 import model_evidence, parse_aihot  # noqa: E402  v2.8.0 模型页证据片段抽取
+import robustness  # noqa: E402  v2.21.0 AIHOT 降级
 # key 永不入库：优先环境变量，其次用户_home 下的本地 key 文件（每周定时任务走这条路）
 KEY = os.environ.get('AA_API_KEY', '')
 if not KEY:
@@ -98,22 +99,49 @@ def main():
                                    'index_version': mv.group(1).decode() if mv else None}
     print('board: %d bytes, index version %s' % (len(board), meta['sources']['aa_board']['index_version']))
 
-    aihot = fetch('https://aihot.news/leaderboard')
-    with gzip.open(os.path.join(out, 'aihot.html.gz'), 'wb') as f:
-        f.write(aihot)
-    meta['sources']['aihot'] = {'url': 'https://aihot.news/leaderboard', 'bytes': len(aihot)}
-    print('aihot: %d bytes' % len(aihot))
-
-    # v2.5.0：四个分类榜（编程/科研/专业办公/知识问答），弹层分类子分用；周更自动带上
-    cats = {}
-    for key in ('coding', 'reasoning', 'professional', 'knowledge'):
-        url = 'https://aihot.news/leaderboard/category/' + key
-        rawc = fetch(url)
-        with gzip.open(os.path.join(out, 'aihot_cat_%s.html.gz' % key), 'wb') as f:
-            f.write(rawc)
-        cats[key] = {'url': url, 'bytes': len(rawc)}
-        print('aihot cat %s: %d bytes' % (key, len(rawc)))
-    meta['sources']['aihot_cats'] = cats
+    # v2.21.0：AIHOT 403 / 非 200 / 空响应 / 行数不足 → 回退最近一次有效快照，meta 标注 stale/fallback 与快照日期；
+    # 没有可回退快照则报错退出，不留下会被当成新数据的半成品。
+    def _try(url):
+        try:
+            return 200, fetch(url), None
+        except urllib.error.HTTPError as e:
+            return e.code, None, 'HTTP %s' % e.code
+        except Exception as e:
+            return None, None, '网络异常：%s' % type(e).__name__
+    status, aihot, err = _try('https://aihot.news/leaderboard')
+    problem = err or robustness.aihot_response_problem(status, aihot, parse_aihot)
+    cats_raw = {}
+    if not problem:
+        for key in ('coding', 'reasoning', 'professional', 'knowledge'):
+            st, rawc, e2 = _try('https://aihot.news/leaderboard/category/' + key)
+            p2 = e2 or robustness.aihot_response_problem(st, rawc, parse_aihot)
+            if p2:
+                problem = '分类榜 %s %s' % (key, p2)
+                break
+            cats_raw[key] = rawc
+    if problem:
+        with open(os.path.join(out, 'meta.json'), 'w', encoding='utf-8') as f:
+            json.dump(meta, f, ensure_ascii=False, indent=1)
+        try:
+            info = robustness.apply_aihot_fallback(out, os.path.join(HERE, 'data', 'raw'), problem, parse_aihot)
+        except robustness.GateError as e:
+            print('ERR: %s' % e); sys.exit(1)
+        with open(os.path.join(out, 'meta.json'), encoding='utf-8') as f:
+            meta = json.load(f)
+        print('WARN: AIHOT stale/fallback：%s；回退到 %s（快照日期 %s）' % (problem, info['fallback_from'], info['snapshot']))
+    else:
+        with gzip.open(os.path.join(out, 'aihot.html.gz'), 'wb') as f:
+            f.write(aihot)
+        meta['sources']['aihot'] = {'url': 'https://aihot.news/leaderboard', 'bytes': len(aihot),
+                                    'status': 'fresh', 'snapshot': stamp[:4] + '-' + stamp[4:6] + '-' + stamp[6:8]}
+        print('aihot: %d bytes' % len(aihot))
+        cats = {}
+        for key, rawc in cats_raw.items():
+            with gzip.open(os.path.join(out, 'aihot_cat_%s.html.gz' % key), 'wb') as f:
+                f.write(rawc)
+            cats[key] = {'url': 'https://aihot.news/leaderboard/category/' + key, 'bytes': len(rawc)}
+            print('aihot cat %s: %d bytes' % (key, len(rawc)))
+        meta['sources']['aihot_cats'] = cats
 
     # v2.6.0：图像/视频 Arena 榜单（Elo + 官方价），类别管道 MVP
     media = {}
@@ -130,7 +158,7 @@ def main():
     # 数据源改为「已发布站点数据」= 仓库 gh-pages 分支 decathlon/data/（与 octathlon.wendystars.com 逐字节一致）。
     # 仓库 main 的 website/topics/decathlon/data 与 meta/tasks_meta.json 落后于线上（缺 Claude Opus 5.6 等），不再作为主源。
     # 4 个源文件：分数 / 模型元数据 / 题目与分类元数据 / 零分原因。单源失败写入 meta，
-    # build 侧降级为空态（与 AA-Omniscience 同策略），不拿旧值或其他榜单补位。
+    # v2.21.0 构建主榜需要十项全能，缺失时停止构建。
     allround = {}
     for key, path in (
         ('scores', 'decathlon/data/scores.json'),

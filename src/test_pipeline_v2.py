@@ -743,10 +743,10 @@ class TestBuildReproducibleAndNoLeaks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work = os.path.join(tmp, 'repo')
             shutil.copytree(self.ROOT, work, ignore=shutil.ignore_patterns('.git', '__pycache__'))
-            env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8')
             for script in ('build_data_v2.py', 'build_site_v2.py', 'build_offline.py'):
                 p = subprocess.run([sys.executable, '-W', 'always::ResourceWarning', script],
-                                   cwd=os.path.join(work, 'src'), env=env, capture_output=True, text=True, timeout=300)
+                                   cwd=os.path.join(work, 'src'), env=env, capture_output=True, encoding='utf-8', timeout=300)
                 self.assertEqual(p.returncode, 0, script + ' 失败：' + p.stderr[-800:])
                 self.assertNotIn('ResourceWarning', p.stderr, script + ' 有未关闭的文件：\n' + p.stderr[-800:])
             for rel in ('src/data/latest.json', 'index.html', 'offline/model-cutline-offline.html'):
@@ -777,7 +777,7 @@ class TestAllroundCnOpenFlags(unittest.TestCase):
         self.assertEqual(by['GLM-5.4']['o'], 1, 'v2.19.2：2026-12-23 已开放权重')
         self.assertEqual(by['Qwen4 Max']['o'], 0, 'Qwen Max 系闭源')
         self.assertEqual(by['GPT 6.3 Astra']['o'], 0)
-        self.assertEqual(by['Hy4']['o'], 1, 'AA 侧 Tencent Hy4 页判开放权重，尾词+厂商对齐后应一致')
+        self.assertEqual(by['Hy4']['o'], 1, 'AA 侧 Tencent Hy4 页判开放权重，尾词和厂商匹配后应一致')
         cn = sum(r['cn'] for r in rows)
         op = sum(r['o'] for r in rows)
         self.assertTrue(0 < cn < len(rows), cn)
@@ -864,10 +864,18 @@ class TestAllroundSpeedJoin(unittest.TestCase):
         self.assertEqual(st['plottable'], 3)
         self.assertEqual(ar['counts']['speed'], st, '统计写回 counts')
 
+    def test_speed_alias_needs_same_maker_and_uses_highest_score(self):
+        aa = [{'_id': 'a0', 'n': 'Gemini Helium', 'c': 'Google', 'i': 50},
+              {'_id': 'a1', 'n': 'Gemini Helium', 'c': 'Google', 'i': 55}]
+        ar = {'models': [{'n': n, 'c': c} for n, c in [('Gemini 4 Helium', 'Google'),
+                            ('Gemini 4 Helium', 'Other'), ('Gemini Helium', 'Other')]]}
+        b.join_allround_speed(ar, aa)
+        self.assertEqual([r['ai_id'] for r in ar['models']], ['a1', None, None])
+
     def test_vendor_mismatch_does_not_join(self):
         ar = {'models': [{'n': 'Hy4', 'c': 'Baidu', 'cost': {'tps': 5.0}}]}
         st = b.join_allround_speed(ar, self.AA)
-        self.assertIsNone(ar['models'][0]['i'], '厂商不同不得对齐')
+        self.assertIsNone(ar['models'][0]['i'], '厂商不同不得合并')
         self.assertEqual(st['unmatched'], 1)
 
     def test_ambiguous_prefix_or_tail_stays_unmatched(self):
