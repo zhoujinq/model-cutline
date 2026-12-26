@@ -56,6 +56,11 @@ class TestParseContract(unittest.TestCase):
     def test_val_zero_is_not_missing(self):
         self.assertEqual(L.val(0), 0)
         self.assertEqual(L.val(0.0), 0.0)
+
+    def test_val_non_finite_floats_are_missing(self):
+        self.assertIsNone(L.val(float('nan')))
+        self.assertIsNone(L.val(float('inf')))
+        self.assertIsNone(L.val(float('-inf')))
         self.assertEqual(L.val(3.5), 3.5)
         self.assertEqual(L.val('x'), 'x')
 

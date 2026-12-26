@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, FX_USD_CNY, CUR_SYM } from './core.js';
+import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, safeUrl, safeColor, fmt, FX_USD_CNY, CUR_SYM } from './core.js';
 
 test('折算价 7:2:1 复现 AIHOT 原价（DeepSeek V4.1 Flash 1017）', () => {
   const d = { cache: 0.02, inp: 1, out: 4 };
@@ -347,4 +347,85 @@ test('v2.20.0 第 5 榜子榜：十项全能「平均速度」接进智能分 ×
   assert.match(build, /def join_allround_speed\(/, '管线要有速度/智能分对齐函数');
   assert.match(build, /'plottable'/, '对齐统计要落 counts');
   assert.match(html, /\.seg-mode/, '模板要有切换按钮样式');
+});
+
+test('边界加固：blendPrice 空对象、未知口径、非有限数均返回 null', () => {
+  assert.equal(blendPrice(null), null);
+  assert.equal(blendPrice({ cache: 1, inp: 2, out: 3 }, 'unknown_ratio'), null);
+  assert.equal(blendPrice({ cache: Infinity, inp: 2, out: 3 }), null);
+  assert.equal(blendPrice({ cache: NaN, inp: 2, out: 3 }), null);
+});
+
+test('边界加固：logTicks 对 Infinity / NaN / 非正区间立即返回空数组不死循环', () => {
+  assert.deepEqual(logTicks(1, Infinity), []);
+  assert.deepEqual(logTicks(Infinity, Infinity), []);
+  assert.deepEqual(logTicks(NaN, 10), []);
+  assert.deepEqual(logTicks(10, 1), []);
+});
+
+test('边界加固：linTicks 非法区间与非正刻度数返回空，且不产出 -0', () => {
+  assert.deepEqual(linTicks(10, 5), []);
+  assert.deepEqual(linTicks(0, 10, 0), []);
+  assert.deepEqual(linTicks(0, 10, -3), []);
+  assert.deepEqual(linTicks(NaN, 10), []);
+  assert.deepEqual(linTicks(0, Infinity), []);
+  const ticks = linTicks(-2, 2, 4);
+  assert.ok(ticks.includes(0));
+  for (const t of ticks) assert.ok(!Object.is(t, -0), '不应产出 -0');
+});
+
+test('边界加固：convPrice 拒绝 Infinity / 布尔值 / 非数字字符串', () => {
+  assert.equal(convPrice(Infinity, 'usd', 'cny'), null);
+  assert.equal(convPrice(-Infinity, 'usd', 'cny'), null);
+  assert.equal(convPrice(true, 'usd', 'cny'), null);
+  assert.equal(convPrice('10', 'cny', 'cny'), null);
+});
+
+test('边界加固：topN 与 labelBins 防非正参数与空分数', () => {
+  assert.deepEqual(topN([{ v: 1 }], d => d.v, 'desc', 0), []);
+  assert.deepEqual(topN([{ v: 1 }], d => d.v, 'desc', -1), []);
+  assert.deepEqual(topN(null, d => d.v), []);
+  assert.deepEqual(labelBins([{ s: 10 }], d => d.s, 0), []);
+  assert.deepEqual(labelBins([{ s: 10 }], d => d.s, -2), []);
+  const binned = labelBins([{ id: 'a', s: null }, { id: 'b', s: NaN }, { id: 'c', s: 41.2 }], d => d.s, 2);
+  assert.deepEqual(binned.map(x => x.id), ['c']);
+});
+
+test('边界加固：fmt 遇 null / undefined / NaN / Infinity 返回 — 不抛错', () => {
+  for (const fn of [fmt.sec, fmt.money, fmt.min, fmt.score]) {
+    assert.equal(fn(null), '—');
+    assert.equal(fn(undefined), '—');
+    assert.equal(fn(NaN), '—');
+    assert.equal(fn(Infinity), '—');
+  }
+});
+
+test('安全加固：safeUrl 仅放行 http/https，拦截 javascript:/data:/控制字符', () => {
+  assert.equal(safeUrl('https://artificialanalysis.ai/models'), 'https://artificialanalysis.ai/models');
+  assert.equal(safeUrl('  http://example.com/a  '), 'http://example.com/a');
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('JAVASCRIPT:alert(1)'), '');
+  assert.equal(safeUrl('data:text/html,<script>alert(1)</script>'), '');
+  assert.equal(safeUrl('vbscript:msgbox(1)'), '');
+  assert.equal(safeUrl('https://example.com/\nfoo'), '');
+  assert.equal(safeUrl(''), '');
+  assert.equal(safeUrl(null), '');
+});
+
+test('安全加固：safeColor 仅放行安全 hex/命名色/rgb/hsl，拦截 style 注入', () => {
+  assert.equal(safeColor('#1a2b3c'), '#1a2b3c');
+  assert.equal(safeColor('#fff'), '#fff');
+  assert.equal(safeColor('rgb(10, 20, 30)'), 'rgb(10, 20, 30)');
+  assert.equal(safeColor('red; background:url(javascript:alert(1))'), '#697068');
+  assert.equal(safeColor('expression(alert(1))'), '#697068');
+  assert.equal(safeColor(null), '#697068');
+});
+
+test('交互回归：榜单输出速度列按 d.t 排序、媒体分类同步厂商筛选、弹层保留原焦点、键盘可操作', () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("st.k === 'e2e' ? d.t : d[st.k]"), 'e2e 表头必须按实际展示的 d.t（输出速度）排序');
+  assert.ok(app.includes("state.cat !== 'llm' ? (D[state.cat] || [])"), '图像/视频分类必须把对应厂商同步进厂商下拉');
+  assert.ok(app.includes('if (modal.hidden) lastFocus = document.activeElement;'), '弹层重绘时不得覆盖原始焦点元素');
+  assert.ok(app.includes('document.contains(lastFocus)'), '关弹层恢复焦点前需确认元素仍在文档中');
+  assert.ok(app.includes("e.key === 'ArrowRight' || e.key === 'ArrowLeft'"), '选项卡需支持键盘左右方向键切换');
 });

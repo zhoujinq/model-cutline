@@ -915,5 +915,47 @@ class TestAllroundSpeedSnapshot(unittest.TestCase):
         self.assertGreaterEqual(st['plottable'], 15, '可入图的点太少，上游可能改版')
 
 
+class TestHardening(unittest.TestCase):
+    """构建层防脚本注入/占位符碰撞、离线路径穿越防护、事实性解析非有限数防护。"""
+
+    def test_safe_json_for_script_escapes_script_and_html_comments(self):
+        import build_site_v2 as bs
+        payload = {'name': '</script><!--<script>alert(1)</script>', 'sep': 'a\u2028b\u2029c'}
+        out = bs.safe_json_for_script(payload)
+        self.assertNotIn('</script>', out)
+        self.assertNotIn('<!--', out)
+        self.assertNotIn('\u2028', out)
+        self.assertNotIn('\u2029', out)
+        # 转义后仍是严格合法 JSON
+        parsed = json.loads(out)
+        self.assertEqual(parsed, payload)
+
+    def test_render_template_single_pass_prevents_placeholder_collision(self):
+        import build_site_v2 as bs
+        tpl = 'DATA=__DATA_JSON__;VER=__VER__'
+        out = bs.render_template(tpl, {'__DATA_JSON__': '{"note":"contains __VER__"}', '__VER__': 'v2.20.2'})
+        self.assertEqual(out, 'DATA={"note":"contains __VER__"};VER=v2.20.2')
+
+    def test_build_offline_data_uri_blocks_path_traversal(self):
+        import build_offline as bo
+        self.assertIsNone(bo.data_uri('assets/../../README.md'))
+        self.assertIsNone(bo.data_uri('assets/../src/core.js'))
+        self.assertIsNone(bo.data_uri('assets/does-not-exist.svg'))
+
+    def test_factuality_pct_and_omniscience_reject_non_finite_and_bool(self):
+        import factuality as f
+        self.assertIsNone(f._pct('NaN'))
+        self.assertIsNone(f._pct('inf'))
+        self.assertIsNone(f._pct('N/A'))
+        self.assertEqual(f._pct('12.5%'), 12.5)
+        manifest = json.dumps({'models': [
+            {'name': 'BadBool', 'omniscience': True, 'omniscienceBreakdown': {'accuracy': 0.5}},
+            {'name': 'BadNaN', 'omniscience': float('nan'), 'omniscienceBreakdown': {'accuracy': 0.5}},
+            {'name': 'Good', 'omniscience': 12.3, 'omniscienceBreakdown': {'accuracy': 0.6}},
+        ]}, allow_nan=True)
+        rows = f.parse_omniscience(manifest)
+        self.assertEqual([r['n'] for r in rows], ['Good'])
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -18,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+ASSETS_ROOT = os.path.realpath(os.path.join(ROOT, 'assets'))
 SRC = os.path.join(ROOT, 'index.html')
 OUT_DIR = os.path.join(ROOT, 'offline')
 OUT = os.path.join(OUT_DIR, 'model-cutline-offline.html')  # 稳定文件名，供固定链接引用
@@ -32,9 +33,14 @@ MODULE_ANCHOR = '<script type="module">'
 
 
 def data_uri(rel):
-    path = os.path.join(ROOT, rel.replace('/', os.sep))
+    path = os.path.realpath(os.path.join(ROOT, rel.replace('/', os.sep)))
+    try:
+        if os.path.commonpath([ASSETS_ROOT, path]) != ASSETS_ROOT:
+            return None
+    except ValueError:
+        return None
     ext = os.path.splitext(path)[1].lower()
-    if ext not in MIME or not os.path.exists(path):
+    if ext not in MIME or not os.path.isfile(path):
         return None
     with open(path, 'rb') as f:
         raw = f.read()
@@ -50,7 +56,7 @@ def main():
     with open(SRC, encoding='utf-8', newline='') as f:
         html = f.read().replace('\r\n', '\n')
 
-    # 1) 摘出数据区（不逐处内联），静态区照旧逐处内联
+    # 1) 摘出数据区（不逐处内联），静态区照旧逐处内联；按路径从长到短替换，防前缀串改
     blobs = []
 
     def mask(m):
@@ -58,7 +64,7 @@ def main():
         return '\x00TM%d\x00' % (len(blobs) - 1)
 
     masked = DATA_LINE_RE.sub(mask, html)
-    static_refs = sorted(set(ASSET_RE.findall(masked)))
+    static_refs = sorted(set(ASSET_RE.findall(masked)), key=lambda r: (-len(r), r))
     inlined, missing = 0, []
     for rel in static_refs:
         uri = data_uri(rel)
@@ -87,7 +93,10 @@ def main():
         if MODULE_ANCHOR not in html:
             print('ERR: 找不到 %s，无法注入资源映射' % MODULE_ANCHOR)
             sys.exit(1)
-        shim = '<script>window.__ASSETS__ = %s;</script>\n' % json.dumps(asset_map, ensure_ascii=False)
+        assets_json = (json.dumps(asset_map, ensure_ascii=False)
+                       .replace('</', '<\\/')
+                       .replace('<!--', '\\u003c!--'))
+        shim = '<script>window.__ASSETS__ = %s;</script>\n' % assets_json
         html = html.replace(MODULE_ANCHOR, shim + MODULE_ANCHOR, 1)
 
     left = sorted(set(ASSET_RE.findall(html)))
