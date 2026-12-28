@@ -923,5 +923,42 @@ class TestAllroundSpeedSnapshot(unittest.TestCase):
         self.assertGreaterEqual(st['plottable'], 15, '可入图的点太少，上游可能改版')
 
 
+
+class TestHardening(unittest.TestCase):
+    """离线资源路径约束，以及事实性解析对非有限数和布尔值的拒绝。"""
+
+    def test_build_offline_data_uri_blocks_path_traversal(self):
+        import build_offline as bo
+        self.assertIsNone(bo.data_uri('assets/../../README.md'))
+        self.assertIsNone(bo.data_uri('assets/../src/core.js'))
+        self.assertIsNone(bo.data_uri('assets/does-not-exist.svg'))
+        self.assertIsNotNone(bo.data_uri('assets/logos/openai.svg'))
+
+    def test_script_json_escapes_markup_and_line_separators(self):
+        import build_site_v2 as bs
+        payload = {'name': '</script><!--<script>alert(1)</script>', 'sep': 'a\u2028b\u2029c'}
+        out = bs.script_json(payload)
+        self.assertNotIn('</script>', out)
+        self.assertNotIn('<!--', out)
+        self.assertNotIn('\u2028', out)
+        self.assertNotIn('\u2029', out)
+        self.assertNotIn('<', out)
+        self.assertEqual(json.loads(out), payload)
+
+    def test_factuality_pct_and_omniscience_reject_non_finite_and_bool(self):
+        import factuality as f
+        self.assertIsNone(f._pct('NaN'))
+        self.assertIsNone(f._pct('inf'))
+        self.assertIsNone(f._pct('N/A'))
+        self.assertEqual(f._pct('12.5%'), 12.5)
+        manifest = json.dumps({'models': [
+            {'name': 'BadBool', 'omniscience': True, 'omniscienceBreakdown': {'accuracy': 0.5}},
+            {'name': 'BadNaN', 'omniscience': float('nan'), 'omniscienceBreakdown': {'accuracy': 0.5}},
+            {'name': 'Good', 'omniscience': 12.3, 'omniscienceBreakdown': {'accuracy': 0.6}},
+        ]}, allow_nan=True)
+        rows = f.parse_omniscience(manifest)
+        self.assertEqual([r['n'] for r in rows], ['Good'])
+
+
 if __name__ == '__main__':
     unittest.main()

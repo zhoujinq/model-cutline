@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, FX_USD_CNY, CUR_SYM } from './core.js';
+import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, safeUrl, safeColor, fmt, FX_USD_CNY, CUR_SYM } from './core.js';
 import { cricketBoard, cricketScore } from './core.js';
 
 test('主榜同分同名次，按模型名稳定展示，下一名跳号，零分有效', () => {
@@ -376,4 +376,171 @@ test('v2.20.0 第 5 榜子榜：十项全能「平均速度」接进智能分 ×
   assert.match(build, /def join_allround_speed\(/, '管线要有速度/智能分匹配函数');
   assert.match(build, /'plottable'/, '匹配统计写入 counts');
   assert.match(html, /\.seg-mode/, '模板要有切换按钮样式');
+});
+
+
+test('边界加固：blendPrice 空对象、未知口径、非有限数均返回 null', () => {
+  assert.equal(blendPrice(null), null);
+  assert.equal(blendPrice({ cache: 1, inp: 2, out: 3 }, 'unknown_ratio'), null);
+  assert.equal(blendPrice({ cache: Infinity, inp: 2, out: 3 }), null);
+  assert.equal(blendPrice({ cache: NaN, inp: 2, out: 3 }), null);
+  assert.deepEqual(RATIOS.p80.w, [93, 6, 1]);
+  assert.equal(FX_USD_CNY, 6.7);
+});
+
+test('边界加固：logTicks 对 Infinity / NaN / 非正区间立即返回空数组不死循环', () => {
+  assert.deepEqual(logTicks(1, Infinity), []);
+  assert.deepEqual(logTicks(Infinity, Infinity), []);
+  assert.deepEqual(logTicks(NaN, 10), []);
+  assert.deepEqual(logTicks(10, 1), []);
+});
+
+test('边界加固：linTicks 非法区间与非正刻度数返回空，且不产出 -0', () => {
+  assert.deepEqual(linTicks(10, 5), []);
+  assert.deepEqual(linTicks(0, 10, 0), []);
+  assert.deepEqual(linTicks(0, 10, -3), []);
+  assert.deepEqual(linTicks(NaN, 10), []);
+  assert.deepEqual(linTicks(0, Infinity), []);
+  const ticks = linTicks(-2, 2, 4);
+  assert.ok(ticks.includes(0));
+  for (const t of ticks) assert.ok(!Object.is(t, -0), '不应产出 -0');
+});
+
+test('边界加固：convPrice 拒绝 Infinity / 布尔值 / 非数字字符串', () => {
+  assert.equal(convPrice(Infinity, 'usd', 'cny'), null);
+  assert.equal(convPrice(-Infinity, 'usd', 'cny'), null);
+  assert.equal(convPrice(true, 'usd', 'cny'), null);
+  assert.equal(convPrice('10', 'cny', 'cny'), null);
+  assert.equal(convPrice(1, 'usd', 'cny'), 6.7);
+});
+
+test('边界加固：topN 与 labelBins 防非正参数与空分数', () => {
+  assert.deepEqual(topN([{ v: 1 }], d => d.v, 'desc', 0), []);
+  assert.deepEqual(topN([{ v: 1 }], d => d.v, 'desc', -1), []);
+  assert.deepEqual(topN(null, d => d.v), []);
+  assert.deepEqual(labelBins([{ s: 10 }], d => d.s, 0), []);
+  assert.deepEqual(labelBins([{ s: 10 }], d => d.s, -2), []);
+  const binned = labelBins([{ id: 'a', s: null }, { id: 'b', s: NaN }, { id: 'c', s: 41.2 }], d => d.s, 2);
+  assert.deepEqual(binned.map(x => x.id), ['c']);
+});
+
+test('边界加固：fmt 遇 null / undefined / NaN / Infinity 返回 — 不抛错', () => {
+  for (const fn of [fmt.sec, fmt.money, fmt.min, fmt.score]) {
+    assert.equal(fn(null), '—');
+    assert.equal(fn(undefined), '—');
+    assert.equal(fn(NaN), '—');
+    assert.equal(fn(Infinity), '—');
+  }
+});
+
+test('安全加固：safeUrl 仅放行 http/https，拦截 javascript:/data:/控制字符', () => {
+  assert.equal(safeUrl('https://artificialanalysis.ai/models'), 'https://artificialanalysis.ai/models');
+  assert.equal(safeUrl('  http://example.com/a  '), 'http://example.com/a');
+  assert.equal(safeUrl('javascript:alert(1)'), '');
+  assert.equal(safeUrl('JAVASCRIPT:alert(1)'), '');
+  assert.equal(safeUrl('data:text/html,<script>alert(1)</script>'), '');
+  assert.equal(safeUrl('vbscript:msgbox(1)'), '');
+  assert.equal(safeUrl('https://example.com/\nfoo'), '');
+  assert.equal(safeUrl(''), '');
+  assert.equal(safeUrl(null), '');
+});
+
+test('安全加固：safeColor 仅放行安全 hex/命名色/rgb/hsl，拦截 style 注入', () => {
+  assert.equal(safeColor('#1a2b3c'), '#1a2b3c');
+  assert.equal(safeColor('#fff'), '#fff');
+  assert.equal(safeColor('black'), 'black');
+  assert.equal(safeColor('rgb(10, 20, 30)'), 'rgb(10, 20, 30)');
+  assert.equal(safeColor('red; background:url(javascript:alert(1))'), '#697068');
+  assert.equal(safeColor('expression(alert(1))'), '#697068');
+  assert.equal(safeColor(null), '#697068');
+});
+
+test('回归：榜单「输出速度」列按展示值 d.t 排序，图像厂商筛选随类别刷新', async () => {
+  const { createRequire } = await import('node:module');
+  const { spawn } = await import('node:child_process');
+  const { pathToFileURL } = await import('node:url');
+  const require = createRequire(import.meta.url);
+  const candidates = [
+    process.env.PLAYWRIGHT_PATH,
+    'playwright',
+    '/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright',
+  ].filter(Boolean);
+  let chromium = null;
+  for (const c of candidates) {
+    try { chromium = require(c).chromium; break; } catch {}
+  }
+  assert.ok(chromium, '需要 Playwright 才能做榜单排序的浏览器回归');
+  const root = new URL('..', import.meta.url);
+  const port = 18765;
+  const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], {
+    cwd: root, stdio: 'ignore',
+  });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.EDGE_PATH || '/usr/bin/google-chrome',
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    let ready = false;
+    for (let i = 0; i < 40 && !ready; i++) {
+      try {
+        const res = await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'domcontentloaded', timeout: 5000 });
+        ready = !!(res && res.ok());
+      } catch {
+        await new Promise(r => setTimeout(r, 150));
+      }
+    }
+    assert.ok(ready, '本地页面未能打开');
+    await page.waitForSelector('#ck-official tbody tr');
+    const cricketRows = await page.locator('#ck-official tbody tr').count();
+    assert.ok(cricketRows >= 2, 'v2.21 主榜正式区应仍有数据');
+
+    await page.click('.vtab[data-view="table"]');
+    await page.waitForSelector('#tbody tr');
+    await page.click('#tbl thead th[data-k="e2e"]');
+    const desc = await page.$$eval('#tbody tr', rows => rows.map(tr => {
+      const id = tr.dataset.id;
+      const d = (window.__DATA__.aa || []).concat(window.__DATA__.aihot || []).find(x => x._id === id);
+      const cell = tr.children[8] ? tr.children[8].textContent.trim() : '';
+      return { id, t: d && typeof d.t === 'number' && isFinite(d.t) ? d.t : null, cell };
+    }));
+    assert.ok(desc.length > 5, '榜单行太少');
+    const speeds = desc.map(r => r.t);
+    const present = speeds.filter(v => v != null);
+    assert.ok(present.length > 5, '输出速度有效值太少');
+    assert.ok(new Set(present).size > 1, '输出速度没有区分度，无法判断排序');
+    for (let i = 1; i < speeds.length; i++) {
+      const a = speeds[i - 1], b = speeds[i];
+      if (a == null) assert.equal(b, null, '空的输出速度应排在最后');
+      else if (b != null) assert.ok(a >= b, `输出速度降序被破坏: ${a} 之后是 ${b}`);
+    }
+    const shown = desc.find(r => r.t != null);
+    assert.ok(shown && shown.cell !== '—' && shown.cell !== '', '输出速度列应展示 d.t');
+
+    await page.click('#tbl thead th[data-k="e2e"]');
+    const asc = await page.$$eval('#tbody tr', rows => rows.map(tr => {
+      const id = tr.dataset.id;
+      const d = (window.__DATA__.aa || []).concat(window.__DATA__.aihot || []).find(x => x._id === id);
+      return d && typeof d.t === 'number' && isFinite(d.t) ? d.t : null;
+    }));
+    for (let i = 1; i < asc.length; i++) {
+      const a = asc[i - 1], b = asc[i];
+      if (a == null) assert.equal(b, null, '升序时空值仍应在最后');
+      else if (b != null) assert.ok(a <= b, `输出速度升序被破坏: ${a} 之后是 ${b}`);
+    }
+
+    await page.click('.cats [data-cat="image"]');
+    await page.waitForSelector('.cats [data-cat="image"].on');
+    const imageLabels = await page.$$eval('#f-maker option', opts => opts.map(o => o.textContent.trim()));
+    assert.ok(imageLabels.includes('Ideogram'), '切到图像竞技场后厂商下拉应包含图像专属厂商 Ideogram，实际: ' + imageLabels.join(','));
+    await page.click('.cats [data-cat="video"]');
+    const videoLabels = await page.$$eval('#f-maker option', opts => opts.map(o => o.textContent.trim()));
+    assert.ok(videoLabels.includes('Pika Art'), '切到视频竞技场后厂商下拉应包含视频专属厂商 Pika Art，实际: ' + videoLabels.join(','));
+    assert.equal(errors.length, 0, errors.join('\n'));
+  } finally {
+    await browser.close();
+    server.kill();
+  }
 });
