@@ -6,6 +6,7 @@ import csv
 import datetime as dt
 import io
 import json
+import math
 import re
 
 EPOCH_TASK = 'SimpleQA Verified'
@@ -138,7 +139,10 @@ def join_factuality(aa_rows, epoch_rows):
 
 def _pct(value):
     value = (value or '').strip().replace('%', '')
-    return float(value) if value not in ('', '—', '-') else None
+    if value in ('', '—', '-', 'N/A', 'n/a', 'null', 'None'):
+        return None
+    num = float(value)
+    return num if math.isfinite(num) else None
 
 
 def _iso_date(value):
@@ -196,7 +200,9 @@ def parse_omniscience(text):
         for model in manifest['models']:
             net = model.get('omniscience')
             accuracy = (model.get('omniscienceBreakdown') or {}).get('accuracy')
-            if not isinstance(net, (int, float)) or not isinstance(accuracy, (int, float)):
+            if (isinstance(net, bool) or isinstance(accuracy, bool) or
+                    not isinstance(net, (int, float)) or not isinstance(accuracy, (int, float)) or
+                    not math.isfinite(net) or not math.isfinite(accuracy)):
                 continue
             name = model.get('name') or (model.get('release') or {}).get('name')
             if not name:

@@ -5,6 +5,7 @@
 """
 import gzip
 import json
+import math
 import os
 import re
 
@@ -53,7 +54,7 @@ def val(v):
     if isinstance(v, str):
         return None if v.strip() in ('', '$undefined', 'undefined', 'null') else v
     if isinstance(v, (int, float)):
-        return v
+        return v if math.isfinite(v) else None
     return None
 
 

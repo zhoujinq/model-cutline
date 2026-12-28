@@ -19,7 +19,10 @@ with open(os.path.join(HERE, 'data', 'latest.json'), encoding='utf-8') as f:
 
 
 def script_json(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
+    return (json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+            .replace('<', r'\u003c')
+            .replace('\u2028', r'\u2028')
+            .replace('\u2029', r'\u2029'))
 
 
 blob = script_json(data)

@@ -34,10 +34,13 @@ MODULE_ANCHOR = '<script type="module">'
 def data_uri(rel):
     path = os.path.realpath(os.path.join(ROOT, rel.replace('/', os.sep)))
     asset_dir = os.path.realpath(os.path.join(ROOT, 'assets'))
-    if os.path.commonpath((asset_dir, path)) != asset_dir:
+    try:
+        if os.path.commonpath((asset_dir, path)) != asset_dir:
+            return None
+    except ValueError:
         return None
     ext = os.path.splitext(path)[1].lower()
-    if ext not in MIME or not os.path.exists(path):
+    if ext not in MIME or not os.path.isfile(path):
         return None
     with open(path, 'rb') as f:
         raw = f.read()
@@ -61,7 +64,7 @@ def main():
         return '\x00TM%d\x00' % (len(blobs) - 1)
 
     masked = DATA_LINE_RE.sub(mask, html)
-    static_refs = sorted(set(ASSET_RE.findall(masked)))
+    static_refs = sorted(set(ASSET_RE.findall(masked)), key=lambda r: (-len(r), r))
     inlined, missing = 0, []
     for rel in static_refs:
         uri = data_uri(rel)
