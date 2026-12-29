@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RATIOS, blendPrice, pareto, stepPath, topN, unionBy, logTicks, linTicks, labelBins, nk, bestPerModel, gatePass, convPrice, safeUrl, safeColor, fmt, FX_USD_CNY, CUR_SYM } from './core.js';
-import { cricketBoard, cricketScore } from './core.js';
+import { cricketBoard, cricketScore, cricketScore100, formatScore100, CRICKET_BREAKS } from './core.js';
 
 test('主榜同分同名次，按模型名稳定展示，下一名跳号，零分有效', () => {
   const rows = ['Z', 'A', 'B'].map(n => ({ n, total: n === 'B' ? 0 : 1, i: 1, sc: 2 }));
@@ -11,7 +11,7 @@ test('主榜同分同名次，按模型名稳定展示，下一名跳号，零�
     assert.deepEqual(board.official.map(r => [r.n, r.rank]), [['A', 1], ['Z', 1], ['B', 3]]);
   }
   assert.equal(cricketScore({}).score, null);
-  assert.equal(cricketScore({allround: 0, aa: null, aihot: 80}).score, 20);
+  assert.equal(cricketScore({allround: 0, aa: null, aihot: 80}).score, 20.12);
 });
 
 test('缺项、无效值和未排名模型不会覆盖有效分或占名次', () => {
@@ -208,7 +208,7 @@ test('v2.18.0 十项全能面板：模板有面板位、渲染层有渲染函数
   assert.match(app, /function renderAllround\(\)/);
   assert.match(app, /const VIEWS = \['cricket', \'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'\];/);
   // 用 \s* 而不是 \n：仓库 core.autocrlf=true，签出后可能是 CRLF，断言不能被换行符绑死
-  assert.match(app, /renderAllround\(\);\s*if \(state\.view === 'table'\) renderTable\(\);\s*if \(state\.view === 'cricket'\) renderCricket\(\);\s*if \(state\.view === 'tm'\) renderTm\(animate\);/);
+  assert.match(app, /if \(v === 'allround'\) \{ renderAllround\(\); return; \}/);
   assert.doesNotMatch(app, /id: 'allround'/, '十项全能不是斩杀线，不得进 CHARTS/MEDIA');
 });
 
@@ -289,7 +289,7 @@ test('v2.19.0 时光机：模板有选项卡与面板位，渲染层有周选择
   }
   assert.match(app, /const TMCH = \{ id: 'tm', src: 'tm'/, '时光机图源是 tm，不是 aa');
   assert.doesNotMatch(app, /\{ id: 'tm', src: 'aa'/, '时光机不得混进主视图的 aa 源');
-  assert.match(app, /if \(state\.view === 'tm'\) renderTm\(animate\);/);
+  assert.match(app, /if \(v === 'tm'\) \{ renderTm\(animate\); return; \}/);
   assert.match(app, /const hash = v === 'tm' \? '#tm-' \+ TM\.week : '#' \+ v;/);
   assert.match(app, /\/\^tm-\(\\d\{4\}-\\d\{2\}-\\d\{2\}\|today\)\$\//, '支持 #tm-<周日> / #tm-today 深链');
 });
@@ -543,4 +543,41 @@ test('回归：榜单「输出速度」列按展示值 d.t 排序，图像厂商
     await browser.close();
     server.kill();
   }
+});
+
+test('v2.22.0 固定四分位换算：节点精确值、边界、舍入中点与单调性', () => {
+  for (let j = 0; j < 5; j++) {
+    assert.equal(cricketScore100([CRICKET_BREAKS[0][j], CRICKET_BREAKS[1][j], CRICKET_BREAKS[2][j]]), j * 2500);
+  }
+  assert.equal(cricketScore({ allround: 95, aa: 70, aihot: 82 }).score100, 9081);
+  assert.equal(cricketScore({ allround: 0, aa: 100, aihot: 100 }).score100, 4000);
+  assert.equal(cricketScore({ allround: 0, aa: null, aihot: 80 }).score100, 2012);
+  assert.equal(cricketScore({ allround: null, aa: null, aihot: null }).score100, null);
+  assert.equal(cricketScore({ allround: 68.8, aa: null, aihot: null }).score100, 7563);
+  assert.equal(cricketScore({ allround: null, aa: 37.01, aihot: null }).score100, 2503);
+  assert.equal(formatScore100(8761), '87.61');
+  assert.equal(formatScore100(5), '0.05');
+  for (const bad of [true, '50', NaN, Infinity, -0.01, 100.01, 48.321]) {
+    assert.throws(() => cricketScore({ allround: bad, aa: null, aihot: null }), RangeError);
+  }
+  for (let idx = 0; idx < 3; idx++) {
+    let prev = -1;
+    for (let x = 0; x <= 10000; x += 25) {
+      const xs = [null, null, null];
+      xs[idx] = x;
+      const sc = cricketScore100(xs);
+      assert.ok(sc >= prev, '单调性破坏 idx=' + idx + ' x=' + x);
+      prev = sc;
+    }
+  }
+});
+
+test('v2.22.0 AA 多档优先取最高思考档（即使低档分略高）', () => {
+  const b = cricketBoard(
+    [{ n: 'M', c: 'OpenAI', total: 50 }],
+    [{ n: 'M', c: 'OpenAI', i: 60, e: 'high', slug: 'm-high' }, { n: 'M', c: 'OpenAI', i: 59, e: 'max', slug: 'm-max' }],
+    [{ n: 'M', c: 'OpenAI', sc: 70 }]
+  );
+  assert.equal(b.official[0].aa, 59);
+  assert.equal(b.official[0].aa_e, 'max');
 });

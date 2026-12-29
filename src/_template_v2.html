@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>模型斩杀线__VER__-__STAMPDATE__</title>
-<meta name="description" content="赛博斗蛐蛐主榜按十项全能、AA 智能分和 AIHOT 评分综合排名。AA Intelligence Index __AAV__ 实测智能 × 每任务成本/时间，AIHOT 评分 × 折算价。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元。单屏选项卡视图，含厂商 logo 前沿与口径说明。">
+<meta name="description" content="模型斩杀线：赛博斗蛐蛐主榜与多维能力/成本/速度前沿视图。价格默认人民币（固定汇率 1 美元 = 6.7 人民币）可切美元，支持桌面与移动端浏览。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23A14D35'/><path d='M7 23 L13 15 L19 19 L25 9' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
 @font-face{font-family:"Maple Mono";src:url("assets/maple-regular.woff2") format("woff2");font-weight:400;font-display:swap}
@@ -289,58 +289,84 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   #panel-tm .panel.chart{flex:none}
   .tm-nav{margin-left:0}
 }
-/* v2.21.0 《赛博斗蛐蛐主榜》 */
+/* v2.22.0 《赛博斗蛐蛐主榜》与移动端全量适配 */
 .ck-tab{font-weight:700}
 .view-cricket:not(.cat-media) .toolbar > :not(.cats),.view-cricket:not(.cat-media) .lede{display:none}
+/* 主榜默认收起态：顶栏与页脚不直接摊开三榜来源，点击展开按钮或切其他榜后展示 */
+.view-cricket:not(.ck-expanded):not(.cat-media) .meta-src,
+.view-cricket:not(.ck-expanded):not(.cat-media) .foot-src{display:none}
 #panel-cricket th{cursor:default}
 #panel-cricket .ar-logo{display:inline-flex;vertical-align:middle;margin-right:7px}
 #panel-cricket .ck-stale,#panel-cricket .ck-src.ck-stale{color:var(--danger);font-weight:600}
 #panel-cricket .ck-swipe{display:none}
-#panel-cricket .ck-note{margin:6px 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px;line-height:1.6;color:var(--muted)}
-#panel-cricket .ck-note b{color:var(--ink)}
-#panel-cricket .tbl-wrap{height:auto;max-height:none;overflow:auto}
-#panel-cricket table{min-width:720px}
+#panel-cricket .ck-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#panel-cricket .ck-lead{font-size:13px;color:var(--muted)}
+#panel-cricket .ck-lead b{color:var(--ink)}
+#panel-cricket .ck-toggle{font:inherit;font-size:12.5px;font-weight:600;padding:7px 14px;min-height:36px;border:1px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--accent);cursor:pointer;transition:background .15s ease,color .15s ease;flex:none}
+#panel-cricket .ck-toggle:hover{background:var(--accent-soft)}
+#panel-cricket .ck-toggle[aria-expanded="true"]{background:var(--accent);color:#fff}
+#panel-cricket .ck-note{margin:0 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:12.5px;line-height:1.65;color:var(--ink)}
+#panel-cricket .ck-note[hidden]{display:none}
+#panel-cricket .ck-note .ck-meta-line{margin-top:6px;font-size:11.5px;color:var(--muted)}
+#panel-cricket .tbl-wrap{height:auto;max-height:none;overflow-x:auto;-webkit-overflow-scrolling:touch}
+#panel-cricket:not(.ck-expanded) table{min-width:0;width:100%}
+#panel-cricket.ck-expanded table{min-width:680px;width:100%}
+#panel-cricket .ck-oob{display:inline-block;margin-left:3px;font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 3px;vertical-align:1px}
 @media (min-width:961px){
   .view-cricket:not(.cat-media) .toolbar{padding-right:18px}
   #panel-cricket .tbl-wrap{overflow:visible}
-  #panel-cricket th:first-child{width:7%}
-  #panel-cricket th:nth-child(2){width:30%}
+  #panel-cricket th:first-child{width:72px}
+  #panel-cricket:not(.ck-expanded) th:nth-child(3){width:160px}
+  #panel-cricket.ck-expanded th:nth-child(2){width:30%}
 }
 @media (max-width:960px){
-  .view-cricket:not(.cat-media) .masthead{padding:6px 0}
-  .view-cricket:not(.cat-media) .mast-row{gap:5px 12px}
-  .view-cricket:not(.cat-media) .meta{gap:3px 6px}
-  .view-cricket:not(.cat-media) .meta span{font-size:10px;padding:0 4px}
-  .view-cricket:not(.cat-media) .meta span:last-child{display:none}
-  .view-cricket:not(.cat-media) .cat{padding:2px 6px}
-  .view-cricket:not(.cat-media) .viewbar{flex-wrap:nowrap;overflow-x:auto;flex:none}
-  .view-cricket:not(.cat-media) .vtab{white-space:nowrap;padding:5px 8px}
-  .view-cricket:not(.cat-media) .cats{flex-wrap:wrap}
-  #panel-cricket .chart-head{gap:2px 12px}
-  #panel-cricket th,#panel-cricket td{padding:5px 6px}
-  #panel-cricket table{table-layout:fixed}
-  #panel-cricket th:first-child{width:43px}
-  #panel-cricket th:nth-child(2){width:clamp(145px,55vw,220px)}
-  #panel-cricket th:nth-child(3){width:67px}
+  html,body{overflow-x:hidden;height:auto;min-height:100%}
+  .wrap{padding:0 12px}
+  .masthead{padding:8px 0 6px}
+  .mast-row{gap:6px 10px}
+  .brand{font-size:17px}
+  .meta{gap:4px 6px}
+  .meta span{font-size:10.5px;padding:1px 7px}
+  .toolbar{gap:8px 10px;padding:8px 0}
+  .toolbar input[type=search]{width:100%;max-width:none;min-height:36px}
+  .toolbar select{min-height:36px}
+  .seg button{min-height:34px;padding:4px 10px}
+  .viewbar{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:6px 12px;gap:4px;flex:none}
+  .viewbar::-webkit-scrollbar{display:none}
+  .vtab{white-space:nowrap;padding:7px 11px;min-height:36px;font-size:12.5px;flex:none}
+  .vtab.sep{margin-left:6px;padding-left:10px}
+  .cats{flex-wrap:wrap;gap:6px}
+  .cat{min-height:30px;padding:3px 10px}
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #panel-table table{min-width:640px}
+  #panel-cricket .chart-head{gap:4px 10px}
+  #panel-cricket .ck-bar{padding:8px 10px;gap:8px}
+  #panel-cricket .ck-toggle{width:100%;text-align:center}
+  #panel-cricket th,#panel-cricket td{padding:7px 8px}
+  #panel-cricket:not(.ck-expanded) th:first-child{width:46px}
+  #panel-cricket:not(.ck-expanded) th:nth-child(3){width:108px}
+  #panel-cricket.ck-expanded table{table-layout:fixed;min-width:620px}
+  #panel-cricket.ck-expanded th:first-child{width:44px}
+  #panel-cricket.ck-expanded th:nth-child(2){width:175px}
+  #panel-cricket.ck-expanded th:nth-child(3){width:88px}
   #panel-cricket td:nth-child(2){overflow-wrap:anywhere}
   #panel-cricket .ck-src.ck-stale{white-space:normal}
   #panel-cricket .ck-miss{white-space:normal;margin:0 0 0 4px}
+  #panel-cricket.ck-expanded .ck-swipe{display:block;color:var(--accent);margin-top:4px}
+  .ar-row{grid-template-columns:22px 20px minmax(110px,1fr) 72px 42px;gap:6px;padding:5px 4px}
+  .method-box{padding:14px 14px}
+  footer{padding:8px 12px;font-size:11px;gap:6px 10px}
 }
 @media (min-width:961px) and (max-width:1439px){
   .vtab{font-size:11px;padding:4px}
   .vtab.sep{margin-left:6px}
-}
-@media (max-width:764px){
-  .view-cricket:not(.cat-media) .wrap{padding-left:12px;padding-right:12px}
-  #panel-cricket .ck-note{font-size:12px;padding:6px 8px;line-height:1.5}
-  #panel-cricket .ck-swipe{display:block;color:var(--accent)}
 }
 #panel-cricket tbody td.ck-rank{font-family:var(--mono);font-weight:700;text-align:right}
 #panel-cricket tr.ck-top td{background:var(--accent-soft)}
 #panel-cricket .ck-score{font-weight:700;color:var(--accent)}
 #panel-cricket .ck-miss{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);font-size:10.5px;color:var(--muted);white-space:nowrap}
 #panel-cricket details.ck-ref{margin-top:12px}
-#panel-cricket details.ck-ref summary{cursor:pointer;font-weight:700;padding:6px 0}
+#panel-cricket details.ck-ref summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:36px}
 #panel-cricket .ck-src{font-size:11px;color:var(--muted)}
 
 </style>
@@ -351,7 +377,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
     <div class="mast-row">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">__VER__</span>
       <div class="meta">
-        <span>AA __AAV__</span><span>AIHOT __AIHOT_STATUS____AIHOT_DATE____AIHOT_FLAG__</span><span>快照 __SNAP__</span><span>AA __NCFG__ 配置 / __NMODEL__ 模型</span>
+        <span class="meta-src">AA __AAV__</span><span class="meta-src">AIHOT __AIHOT_STATUS____AIHOT_DATE____AIHOT_FLAG__</span><span>快照 __SNAP__</span><span class="meta-src">AA __NCFG__ 配置 / __NMODEL__ 模型</span>
       </div>
     </div>
     <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT（卡兹克的评分标准）侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
@@ -444,6 +470,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
       <ul>
         <li><b>AA 智能分（Intelligence Index）__AAV__</b>：__AA_NOTE__Artificial Analysis 免费 API 共 __NAPI__ 个配置，__NCFG__ 个有智能分。成本与速度取自 API，每任务时间取自公开榜单页（__NBOARD__ 行）。厂商自报分数不计。API 另含官方美元三段价与编程/智能体等子指数，供详情弹层使用。</li>
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard __AIHOT_STATUS____AIHOT_DATE__ 快照__AIHOT_FLAG__，共 __NAIHOT__ 个模型，含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
+        <li><b>v2.22.0 《赛博斗蛐蛐主榜》固定四分位换算、折叠交互与移动端提速</b>：以 2026-12-29 快照 23 个正式模型为固定基准，将十项全能、AA 智能分、AIHOT 各自的 [0, Q1, Q2, Q3, 100] 分段线性换算到 [0, 25, 50, 75, 100]，再按 60% / 20% / 20% 整数精确合成（最终仅舍入一次），消除三榜离散度悬殊造成的排名失真与参考区错位。主榜默认仅展示「作者主观评分」，点击按钮后展开规则说明与三榜原始分；全部厂商 logo 内联进首页且时光机历史周按需懒加载，显著降低移动端首屏体积与请求数。</li>
         <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。第 2 榜<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；缺失时停止构建，保留上次通过检查的版本。</li>
         <li><b>v2.18.2 成本口径统一 + 币种标志统一 + 十项全能换源</b>：① 「智能分 × 每任务成本」横轴<b>就是 AA 官方 API 的 <span class="num">cost_per_task.total_cost</span></b>（美元原值按固定汇率 6.7 折成人民币），因此<b>不设「AA 官方口径」切换按钮</b>——默认即官方口径，只保留本站的每模型仅最高档 / 每榜前 30 / 起评线筛选。② <b>币种标志统一</b>：站内默认人民币，所有带币种的英文单位一律写 <span class="num">RMB</span>（切美元才写 USD），不再出现「人民币数值配 USD 标志」或 CNY 混用；榜单表头「折算价 ¥/M」随币种同步。③ 十项全能改抓<b>已发布站点数据</b>（仓库 gh-pages 分支 <span class="num">decathlon/data/</span>，与 octathlon.wendystars.com 逐字节一致），不再用落后的 main 分支 <span class="num">website/topics/decathlon/data</span>；面板含 Claude Opus 5.6，并新增「上游标注（评分员备注）」与每题限时提示。</li>
         <li><b>v2.19.0 斩杀镜时光机（只做第 1 榜）</b>：选项卡「时光机」按周回放「智能分 × 每任务成本」的历史快照，共 __NTM__ 周（2026-08-23 起每周日一档，另含「今天」站内最新快照）。数据源是 Wayback Machine 上 <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">AA 榜单页</a> 当时存档里内嵌的模型对象，不是今天的 API：每周取该周日 ±3 天内 status=200 的最近一档（同日取时间戳最早的一档），并过解析闸门（配置总数 ≥250、有数值智能分 ≥60、带每任务成本 ≥30）。<b>原样展示，不做修正</b>：历史页面未标注 AA 指数版本号，<b>分数只在本周内可比</b>，跨周横比仅供参考；2026-11-01 起 AA 页面把配置拆成「有智能分」与「只有分项成绩」两拨，有智能分的那拨只有 86~140 行，这是上游当时的状态，不补 0、不回填。厂商国家 / 开源标记 / logo / 官网沿用站内口径（名单外厂商记「其他」），每任务时间按站内口径由秒转分钟；不与 AIHOT、Epoch、十项全能混排，其余六榜不做时光机。</li>
@@ -492,7 +519,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   </div>
 </main>
 <footer class="wrap">
-  <span>数据：十项全能 × AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
+  <span class="foot-src">数据：十项全能 × AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
   <span>快照 __SNAP__</span>
   <span>每周日 12:00 自动刷新快照</span>
   <span id="foot-ver">__VER__</span>
@@ -504,6 +531,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <div class="modal-card" id="modal-card"></div>
 </div>
 <div id="tip" hidden></div>
+<script>window.__ASSETS__ = __ASSETS_JSON__;</script>
 <script type="module">
 window.__DATA__ = __DATA_JSON__;
 window.__TM__ = __TM_JSON__;

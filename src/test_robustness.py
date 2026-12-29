@@ -172,7 +172,21 @@ class TestEmptyBoardGates(unittest.TestCase):
         self.assertTrue(any('缺少锚点' in p for p in R.anchor_problems([{'n': 'GPT 6.3 Astra'}])))
         swapped = [{'n': 'Claude Opus 5.6'}, {'n': 'GPT 6.3 Astra'}]
         self.assertTrue(any('第 1 名' in p for p in R.anchor_problems(swapped)))
-        self.assertEqual(R.anchor_problems([{'n': 'GPT 6.3 Astra'}, {'n': 'Claude Opus 5.6'}]), [])
+        ok_rows = [
+            {'n': 'GPT 6.3 Astra', 'c': 'OpenAI', 'score100': 8761, 'rank': 1},
+            {'n': 'Claude Opus 5.6', 'c': 'Anthropic', 'score100': 8724, 'rank': 2},
+            {'n': 'Gemini 4 Neon', 'c': 'Google', 'score100': 7690, 'rank': 3},
+            {'n': 'GPT 6.2 Sol', 'c': 'OpenAI', 'score100': 7443, 'rank': 4},
+        ]
+        self.assertEqual(R.anchor_problems(ok_rows), [])
+        # 相对锚点反例：Neon 与 Sol 同分或逆序均应阻断
+        tied_pair = [dict(r) for r in ok_rows]
+        tied_pair[3]['score100'] = 7690
+        self.assertTrue(any('相对锚点' in p for p in R.anchor_problems(tied_pair)))
+        # 第 2 名并列应阻断
+        tied_top2 = [dict(r) for r in ok_rows]
+        tied_top2[2]['rank'] = 2
+        self.assertTrue(any('并列' in p for p in R.anchor_problems(tied_top2)))
 
     def test_build_stops_before_writing_when_allround_missing(self):
         def mutate(d):
@@ -245,11 +259,11 @@ class TestAAStructure(unittest.TestCase):
     def test_committed_snapshot_records_audit(self):
         d = json.loads(Path(HERE, 'data', 'latest.json').read_text(encoding='utf-8'))
         rb = d['meta']['robustness']
-        self.assertEqual(rb['aihot_status'], 'stale/fallback')
-        self.assertEqual(rb['aihot_snapshot'], '2026-12-23')
+        self.assertEqual(rb['aihot_status'], 'fresh')
+        self.assertEqual(rb['aihot_snapshot'], '2026-12-29')
         self.assertEqual(rb['cricket_top2'], ['GPT 6.3 Astra', 'Claude Opus 5.6'])
-        self.assertEqual(rb['aa']['tpt_drift_used_board'], [])
-        self.assertEqual(len(rb['aa']['tpt_drift_v511_page']), 1)
+        self.assertEqual(len(rb['aa']['tpt_drift_used_board']), 2)
+        self.assertTrue(any('已人工核实放行' in w for w in rb['aa']['warnings']))
 
 
 if __name__ == '__main__':

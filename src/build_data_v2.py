@@ -821,9 +821,16 @@ def main():
             {'AA 有每任务时间的配置': sum(r['tpt'] is not None for r in _prev_board)})
         _drift = robustness.tpt_drift(_prev_board, board)
         _aa_audit['tpt_drift_used_board'] = _drift
-        if _drift:
+        _ack = set((meta['sources'].get('aa_board') or {}).get('tpt_drift_ack') or [])
+        _unacked = [d for d in _drift if d['name'] not in _ack]
+        if _unacked:
             _gate.append('AA 每任务时间列剧烈跳变 %d 处（如 %s %s→%s），停止以免污染第 5 榜' % (
-                len(_drift), _drift[0]['name'], _drift[0]['prev'], _drift[0]['cur']))
+                len(_unacked), _unacked[0]['name'], _unacked[0]['prev'], _unacked[0]['cur']))
+        elif _drift:
+            _w = 'AA 每任务时间列跳变 %d 处已人工核实放行（%s）' % (
+                len(_drift), '、'.join('%s %s→%s' % (d['name'], d['prev'], d['cur']) for d in _drift))
+            _aa_audit['warnings'].append(_w)
+            print('WARN: ' + _w)
     if os.path.exists(_v511):
         with gzip.open(_v511, 'rt', encoding='utf-8') as _fh:
             _v511_s = _fh.read()
@@ -860,7 +867,7 @@ def main():
     if _robust['aihot_status'] != 'fresh':
         print('AIHOT 状态：%s（快照日期 %s）' % (_robust['aihot_status'], _robust['aihot_snapshot']))
 
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.21.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.22.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

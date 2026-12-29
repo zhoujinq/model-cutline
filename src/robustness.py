@@ -223,48 +223,170 @@ def cricket_key(name):
     return CRICKET_ALIAS.get(k, k)
 
 
-def cricket_official(allround_models, aa_rows, aihot_rows):
-    """与 core.js cricketBoard 同口径：三榜齐全模型按 0.6/0.2/0.2 原始分加权排序。"""
+CRICKET_BREAKS_VERSION = '2026-12-29'
+CRICKET_BREAKS = (
+    (0, 3580, 4650, 6800, 10000),
+    (0, 3700, 4700, 5500, 10000),
+    (0, 6665, 6940, 7440, 10000),
+)
+CRICKET_AA_EFFORT = ('', 'non-reasoning', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')
+
+
+def cricket_to_cent(v):
+    if v is None:
+        return None
+    if type(v) not in (int, float) or not math.isfinite(v) or v < 0 or v > 100:
+        raise ValueError('无效原始分: %r' % (v,))
+    c = int(math.floor(v * 100 + 0.5))
+    if c < 0 or c > 10000 or c / 100 != v:
+        raise ValueError('原始分超过两位小数或越界: %r' % (v,))
+    return c
+
+
+def _valid_cricket_val(v):
+    if type(v) not in (int, float) or not math.isfinite(v) or v < 0 or v > 100:
+        return False
+    c = int(math.floor(v * 100 + 0.5))
+    return 0 <= c <= 10000 and c / 100 == v
+
+
+def cricket_score100(xs):
+    if len(xs) != 3:
+        raise ValueError('cricket_score100 需要 3 元组')
+    N, L, W = 0, 1, 0
+    for x, b, w0 in zip(xs, CRICKET_BREAKS, (3, 1, 1), strict=True):
+        if x is None:
+            continue
+        if type(x) is not int or not 0 <= x <= 10000:
+            raise ValueError('无效 cent 值: %r' % (x,))
+        j = sum(x >= v for v in b[1:4])
+        d = b[j + 1] - b[j]
+        n = 2500 * (j * d + x - b[j])
+        N, L, W = N * d + w0 * n * L, L * d, W + w0
+    M = L * W
+    return (2 * N + M) // (2 * M) if W else None
+
+
+def cricket_board(allround_models, aa_rows, aihot_rows):
+    """与 core.js cricketBoard 逐字节同口径：固定四分位换算 + 整数加权合成。"""
     rows = {}
-    for source, field, data in (('allround', 'total', allround_models), ('aa', 'i', aa_rows),
-                                ('aihot', 'sc', aihot_rows)):
-        for d in data or []:
-            if source == 'allround' and d.get('status') and d['status'] != 'ranked':
-                continue
-            score = d.get(field)
-            name, maker = cricket_key(d.get('n')), maker_key(d.get('c'))
-            if not name or type(score) not in (int, float) or not math.isfinite(score):
-                continue
-            key = (name, maker)
-            r = rows.setdefault(key, {'n': d['n']})
-            if source not in r or score > r[source]:
-                r[source] = score
-                if source == 'allround':
-                    r['n'] = d['n']
-    official = []
-    for key in sorted(rows):
-        r = rows[key]
-        if all(k in r for k in ('allround', 'aa', 'aihot')):
-            r['score'] = round(0.6 * r['allround'] + 0.2 * r['aa'] + 0.2 * r['aihot'], 10)
-            official.append(r)
-    official.sort(key=lambda r: -r['score'])
+    for d in allround_models or []:
+        if d.get('status') and d['status'] != 'ranked':
+            continue
+        score = d.get('total')
+        name, maker = cricket_key(d.get('n')), maker_key(d.get('c'))
+        if not name or not _valid_cricket_val(score):
+            continue
+        key = (name, maker)
+        r = rows.setdefault(key, {'n': d['n'], 'c': d.get('c') or '', 'model_key': name, 'maker_key': maker})
+        if 'allround' not in r or score > r['allround']:
+            r['allround'] = score
+            r['n'] = d['n']
+    eff_rank = {e: i for i, e in enumerate(CRICKET_AA_EFFORT)}
+    for d in aa_rows or []:
+        score = d.get('i')
+        name, maker = cricket_key(d.get('n')), maker_key(d.get('c'))
+        if not name or not _valid_cricket_val(score):
+            continue
+        key = (name, maker)
+        r = rows.setdefault(key, {'n': d['n'], 'c': d.get('c') or '', 'model_key': name, 'maker_key': maker})
+        cur_e = eff_rank.get(d.get('e') or '', 0)
+        prev_e = eff_rank.get(r.get('aa_e') or '', 0)
+        slug = str(d.get('slug') or '')
+        prev_slug = str(r.get('aa_slug') or '')
+        better = ('aa' not in r or cur_e > prev_e or
+                  (cur_e == prev_e and (score > r['aa'] or (score == r['aa'] and slug < prev_slug))))
+        if better:
+            r['aa'] = score
+            r['aa_e'] = d.get('e') or None
+            r['aa_slug'] = slug or None
+    for d in aihot_rows or []:
+        score = d.get('sc')
+        name, maker = cricket_key(d.get('n')), maker_key(d.get('c'))
+        if not name or not _valid_cricket_val(score):
+            continue
+        key = (name, maker)
+        r = rows.setdefault(key, {'n': d['n'], 'c': d.get('c') or '', 'model_key': name, 'maker_key': maker})
+        if 'aihot' not in r or score > r['aihot']:
+            r['aihot'] = score
+
+    official, reference = [], []
+    for r in rows.values():
+        xs = [cricket_to_cent(r.get(k)) for k in ('allround', 'aa', 'aihot')]
+        s100 = cricket_score100(xs)
+        if s100 is None:
+            continue
+        r['score100'] = s100
+        r['score'] = s100 / 100
+        r['missing'] = [k for k in ('allround', 'aa', 'aihot') if k not in r]
+        r['complete'] = not r['missing']
+        (official if r['complete'] else reference).append(r)
+
+    key_fn = lambda r: (-r['score100'], r['model_key'].encode('utf-8'), r['maker_key'].encode('utf-8'))
+    official.sort(key=key_fn)
     for i, r in enumerate(official):
         prev = official[i - 1] if i else None
-        r['rank'] = prev['rank'] if prev and prev['score'] == r['score'] else i + 1
-    return official
+        r['rank'] = prev['rank'] if prev and prev['score100'] == r['score100'] else i + 1
+    reference.sort(key=key_fn)
+    for r in reference:
+        r['rank'] = None
+    return official, reference
 
 
-def anchor_problems(official, anchors=CRICKET_ANCHORS):
+def cricket_official(allround_models, aa_rows, aihot_rows):
+    return cricket_board(allround_models, aa_rows, aihot_rows)[0]
+
+
+CRICKET_PAIR_ANCHORS = (
+    (('Gemini 4 Neon', 'Google'), ('GPT 6.2 Sol', 'OpenAI')),
+)
+
+
+def _match_anchor(row, anchor):
+    if isinstance(anchor, tuple):
+        an, am = anchor
+        return cricket_key(row.get('n')) == cricket_key(an) and (
+            not row.get('c') or maker_key(row.get('c')) == maker_key(am)
+        )
+    return cricket_key(row.get('n')) == cricket_key(anchor)
+
+
+def anchor_problems(official, anchors=CRICKET_ANCHORS, pair_anchors=CRICKET_PAIR_ANCHORS):
     problems = []
     if not official:
         return ['《赛博斗蛐蛐主榜》正式榜为空']
-    names = {cricket_key(r['n']) for r in official}
-    for a in anchors:
-        if cricket_key(a) not in names:
-            problems.append('正式主榜缺少锚点模型 %s' % a)
     for i, a in enumerate(anchors):
-        if i < len(official) and cricket_key(official[i]['n']) != cricket_key(a) and cricket_key(a) in names:
-            problems.append('正式主榜第 %d 名应为 %s，实际为 %s' % (i + 1, a, official[i]['n']))
-        elif i < len(official) and official[i].get('rank', i + 1) != i + 1:
-            problems.append('正式主榜锚点 %s 应为第 %d 名，实际为第 %d 名' % (a, i + 1, official[i]['rank']))
+        name = a[0] if isinstance(a, tuple) else a
+        hits = [r for r in official if _match_anchor(r, a)]
+        if not hits:
+            problems.append('正式主榜缺少锚点模型 %s' % name)
+            continue
+        if len(hits) > 1:
+            problems.append('正式主榜锚点 %s 出现重复条目' % name)
+            continue
+        r = hits[0]
+        rank = r.get('rank')
+        if rank is None:
+            rank = official.index(r) + 1
+        same_rank = [x for x in official if (x.get('rank') or (official.index(x) + 1)) == i + 1]
+        if rank != i + 1:
+            problems.append('正式主榜第 %d 名应为 %s，实际为 %s（%s 为第 %d 名）' % (
+                i + 1, name, official[i]['n'] if i < len(official) else '无', name, rank))
+        elif len(same_rank) > 1:
+            problems.append('正式主榜第 %d 名锚点 %s 与其他模型并列' % (i + 1, name))
+    for hi, lo in pair_anchors or ():
+        hi_name = hi[0] if isinstance(hi, tuple) else hi
+        lo_name = lo[0] if isinstance(lo, tuple) else lo
+        hi_hits = [r for r in official if _match_anchor(r, hi)]
+        lo_hits = [r for r in official if _match_anchor(r, lo)]
+        if not hi_hits:
+            problems.append('正式主榜缺少相对锚点模型 %s' % hi_name)
+        if not lo_hits:
+            problems.append('正式主榜缺少相对锚点模型 %s' % lo_name)
+        if len(hi_hits) == 1 and len(lo_hits) == 1:
+            hs = hi_hits[0].get('score100', round((hi_hits[0].get('score') or 0) * 100))
+            ls = lo_hits[0].get('score100', round((lo_hits[0].get('score') or 0) * 100))
+            if hs <= ls:
+                problems.append('正式主榜相对锚点失序：%s（%.2f）应严格高于 %s（%.2f）' % (
+                    hi_name, hs / 100, lo_name, ls / 100))
     return problems

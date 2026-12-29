@@ -165,12 +165,25 @@ export const fmt = {
   min: v => !num(v) ? '—' : v >= 100 ? v.toFixed(0) : v.toFixed(1),
   score: v => !num(v) ? '—' : v.toFixed(1)
 };
-/* v2.21.0 《赛博斗蛐蛐主榜》：原始分加权综合 = 十项全能 0.60 + AA 智能分 0.20 + AIHOT 0.20。
-   缺项不补 0：只按已有来源重新归一权重，并返回缺项清单供展示层标注。
-   正式名次只给三榜齐全的模型；缺项模型进「参考区（缺项）」，不占正式名次——
-   十项全能原始分尺度偏高，只靠它一项的模型若混排会挤进前列，破坏锚点（第 1 GPT 6.3 Astra、第 2 Claude Opus 5.6）。 */
+/* v2.22.0 《赛博斗蛐蛐主榜》：固定四分位分段线性换算 + 整数加权合成（十项全能 60%、AA 20%、AIHOT 20%）。
+   以 2026-12-29 快照 23 个正式模型为固定基准，把各榜 [0, Q1, Q2, Q3, 100] 映射到 [0, 25, 50, 75, 100]，
+   消除三榜量纲与离散度悬殊造成的失真；全程用 BigInt 精确计算并在最终只舍入一次，与 Python 端逐字节一致。 */
 export const CRICKET_WEIGHTS = { allround: 0.6, aa: 0.2, aihot: 0.2 };
+export const CRICKET_INT_WEIGHTS = [3n, 1n, 1n];
 export const CRICKET_SOURCES = [['allround', '十项全能'], ['aa', 'AA 智能分'], ['aihot', 'AIHOT']];
+export const CRICKET_BREAKS_VERSION = '2026-12-29';
+export const CRICKET_BREAKS = [
+  [0, 3580, 4650, 6800, 10000],
+  [0, 3700, 4700, 5500, 10000],
+  [0, 6665, 6940, 7440, 10000]
+];
+export const CRICKET_BASE_RANGE = [
+  [21.7, 92.1],
+  [31.0, 65.0],
+  [64.6, 78.8]
+];
+export const CRICKET_RULE_TEXT = '用2026年12月29日的23个正式模型作固定基准。各榜从低到高排列，四分之一处计25分，中间计50分，四分之三处计75分。0和100分不变，区间内按比例换算。十项全能占60%，AA和AIHOT各占20%。三榜齐全才排名，同分并列。缺项不补零，按已有榜单的相对权重计算参考分。';
+
 /* 三源模型名写法不同的同一模型（显式登记，不做模糊匹配）：
    十项全能「Gemini 4 Helium」＝ AA/AIHOT「Gemini Helium」；十项全能/AIHOT「Hy4」＝ AA「Tencent Hy4」；
    十项全能「ERNIE 5.5 Flash」＝ AA「ERNIE 5.5 Flash Preview」。 */
@@ -183,59 +196,125 @@ export const cricketKey = s => { const k = nk(s); return Object.hasOwn(CRICKET_A
 // 来自三份快照的厂商异名。与 robustness.py 共用同一组明确的等价关系。
 const MAKER_ALIAS = new Map([['kimi', 'moonshotai'], ['zhipu', 'zai'], ['spacexai', 'xai'],
   ['mistralai', 'mistral'], ['thinkingmachineslab', 'thinkingmachines']]);
+export const makerKey = c => { const m = nk(c); return MAKER_ALIAS.get(m) || m; };
 export function modelKey(d) {
-  const name = cricketKey(d.n), maker = nk(d.c);
-  return name ? JSON.stringify([name, MAKER_ALIAS.get(maker) || maker]) : '';
+  const name = cricketKey(d.n), maker = makerKey(d.c);
+  return name ? JSON.stringify([name, maker]) : '';
 }
 
-export function cricketScore(parts, weights = CRICKET_WEIGHTS) {
-  let sum = 0, wsum = 0;
-  const missing = [], used = [];
+export function cricketToCent(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) {
+    throw new RangeError('无效的原始分: ' + String(v));
+  }
+  const c = Math.floor(v * 100 + 0.5);
+  if (c < 0 || c > 10000 || c / 100 !== v) {
+    throw new RangeError('原始分超过两位小数或越界: ' + String(v));
+  }
+  return c;
+}
+
+export function isValidCricketVal(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) return false;
+  const c = Math.floor(v * 100 + 0.5);
+  return c >= 0 && c <= 10000 && c / 100 === v;
+}
+
+export function cricketScore100(xs) {
+  if (!Array.isArray(xs) || xs.length !== 3) throw new RangeError('cricketScore100 需要 3 元组');
+  let N = 0n, L = 1n, W = 0n;
+  for (let i = 0; i < 3; i++) {
+    const x = xs[i], b = CRICKET_BREAKS[i], w = CRICKET_INT_WEIGHTS[i];
+    if (x == null) continue;
+    if (!Number.isInteger(x) || x < 0 || x > 10000) throw new RangeError('无效 cent 值: ' + String(x));
+    let j = 0;
+    while (j < 3 && x >= b[j + 1]) j++;
+    const d = BigInt(b[j + 1] - b[j]), n = 2500n * (BigInt(j) * d + BigInt(x - b[j]));
+    N = N * d + w * n * L; L *= d; W += w;
+  }
+  const M = L * W;
+  return W ? Number((2n * N + M) / (2n * M)) : null;
+}
+
+export function formatScore100(c) {
+  if (!Number.isInteger(c)) return '—';
+  const sign = c < 0 ? '-' : '';
+  const a = Math.abs(c);
+  return sign + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
+}
+
+export function cricketScore(parts) {
+  const missing = [], used = [], xs = [];
   for (const [k] of CRICKET_SOURCES) {
     const v = parts ? parts[k] : null;
-    if (typeof v === 'number' && isFinite(v)) { sum += weights[k] * v; wsum += weights[k]; used.push(k); }
-    else missing.push(k);
+    if (v === null || v === undefined) {
+      missing.push(k);
+      xs.push(null);
+    } else {
+      xs.push(cricketToCent(v));
+      used.push(k);
+    }
   }
-  return { score: wsum > 0 ? +(sum / wsum).toFixed(10) : null, missing, used, complete: missing.length === 0 && used.length === 3 };
+  const score100 = cricketScore100(xs);
+  return {
+    score100,
+    score: score100 == null ? null : score100 / 100,
+    missing,
+    used,
+    complete: missing.length === 0 && used.length === 3
+  };
 }
+
+const utf8Cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function cricketBoard(allroundModels, aaRows, aihotRows) {
   const rows = new Map();
-  const row = (k, n, c) => {
-    if (!rows.has(k)) rows.set(k, { key: k, n, c: c || '', allround: null, aa: null, aihot: null, aa_e: null, logo: null, logoDark: 0, cn: 0, o: 0, country: null });
+  const row = (k, mk, ck, n, c) => {
+    if (!rows.has(k)) {
+      rows.set(k, {
+        key: k, model_key: mk, maker_key: ck, n, c: c || '',
+        allround: null, aa: null, aihot: null, aa_e: null, aa_slug: null,
+        logo: null, logoDark: 0, cn: 0, o: 0, country: null
+      });
+    }
     return rows.get(k);
   };
   for (const d of allroundModels || []) {
     if (d.status && d.status !== 'ranked') continue;
-    const k = modelKey(d);
-    if (!k || !num(d.total)) continue;
-    const r = row(k, d.n, d.c);
+    const mk = cricketKey(d.n), ck = makerKey(d.c), k = mk ? JSON.stringify([mk, ck]) : '';
+    if (!k || !isValidCricketVal(d.total)) continue;
+    const r = row(k, mk, ck, d.n, d.c);
     if (r.allround != null && r.allround >= d.total) continue;
     r.allround = d.total; r.ar_rank = d.rank; r.n = d.n;
     r.logo = d.logo || r.logo; r.logoDark = d.logoDark || 0; r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || r.country;
   }
   const effort = ['', 'non-reasoning', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const effRank = e => { const idx = effort.indexOf(e || ''); return idx >= 0 ? idx : 0; };
   for (const d of aaRows || []) {
-    const k = modelKey(d);
-    if (!k || !num(d.i)) continue;
-    const r = row(k, d.n, d.c);
-    if (r.aa == null || d.i > r.aa || (d.i === r.aa && effort.indexOf(d.e) > effort.indexOf(r.aa_e))) {
-      r.aa = d.i; r.aa_e = d.e || null; r.aa_n = d.n; r.aa_slug = d.slug;
+    const mk = cricketKey(d.n), ck = makerKey(d.c), k = mk ? JSON.stringify([mk, ck]) : '';
+    if (!k || !isValidCricketVal(d.i)) continue;
+    const r = row(k, mk, ck, d.n, d.c);
+    const curE = effRank(d.e), prevE = effRank(r.aa_e);
+    const better = r.aa == null ||
+      curE > prevE ||
+      (curE === prevE && (d.i > r.aa || (d.i === r.aa && utf8Cmp(String(d.slug || ''), String(r.aa_slug || '')) < 0)));
+    if (better) {
+      r.aa = d.i; r.aa_e = d.e || null; r.aa_n = d.n; r.aa_slug = d.slug || null;
     }
     if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
     if (r.country == null) { r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || null; }
   }
   for (const d of aihotRows || []) {
-    const k = modelKey(d);
-    if (!k || !num(d.sc)) continue;
-    const r = row(k, d.n, d.c);
+    const mk = cricketKey(d.n), ck = makerKey(d.c), k = mk ? JSON.stringify([mk, ck]) : '';
+    if (!k || !isValidCricketVal(d.sc)) continue;
+    const r = row(k, mk, ck, d.n, d.c);
     if (r.aihot == null || d.sc > r.aihot) r.aihot = d.sc;
     if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
   }
-  const all = [...rows.values()].map(r => ({ ...r, ...cricketScore(r) })).filter(r => r.score != null);
-  const byScore = (a, b) => (b.score - a.score) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  const all = [...rows.values()].map(r => ({ ...r, ...cricketScore(r) })).filter(r => r.score100 != null);
+  const byScore = (a, b) => (b.score100 - a.score100) || utf8Cmp(a.model_key, b.model_key) || utf8Cmp(a.maker_key, b.maker_key);
   const official = all.filter(r => r.complete).sort(byScore);
-  official.forEach((r, i) => { r.rank = (i > 0 && official[i - 1].score === r.score) ? official[i - 1].rank : i + 1; });
+  official.forEach((r, i) => { r.rank = (i > 0 && official[i - 1].score100 === r.score100) ? official[i - 1].rank : i + 1; });
   const reference = all.filter(r => !r.complete).sort(byScore);
   reference.forEach(r => { r.rank = null; });
   return { official, reference };

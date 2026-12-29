@@ -4,7 +4,8 @@ const META = D.meta;
 const FACT_META = META.factuality || {};
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cricket', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
-                speed: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
+                speed: false,
+                ckDetails: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
 const AH = META.sources.aihot || {};
 const AUDIT = META.robustness || {};
@@ -837,7 +838,7 @@ document.getElementById('panel-allround').addEventListener('click', e => {
 /* ---------- v2.19.0 斩杀镜时光机：每周一档历史快照（只做第 1 榜「智能分 × 每任务成本」） ---------- */
 const TMX = window.__TM__ || { index: [], weeks: {} };
 const TM = { week: 'today', rows: [], meta: {}, list: [] };
-TM.list = (TMX.index || []).map(w => ({ week: w.week, captured: w.captured, diff_days: w.diff_days }))
+TM.list = (TMX.index || []).map(w => ({ week: w.week, captured: w.captured, diff_days: w.diff_days, file: w.file }))
   .concat([{ week: 'today', captured: '', diff_days: 0 }]);
 TM.week = TM.list.length > 1 ? TM.list[TM.list.length - 2].week : (TM.list[0] ? TM.list[0].week : 'today');   // 默认打开最近一个历史周
 const round2 = v => Math.round(v * 100) / 100;
@@ -868,6 +869,30 @@ function tmToday() {
     },
     aa: rows
   };
+}
+const TM_PENDING = new Map();
+function tmWeekMeta(week) { return TM.list.find(w => w.week === week) || null; }
+function tmLoadWeek(week) {
+  if (week === 'today') return Promise.resolve(tmToday());
+  const cached = (TMX.weeks || {})[week];
+  if (cached && Array.isArray(cached.aa)) return Promise.resolve(cached);
+  const entry = tmWeekMeta(week);
+  if (!entry || !entry.file) return Promise.resolve(null);
+  if (TM_PENDING.has(week)) return TM_PENDING.get(week);
+  const p = fetch(entry.file).then(r => {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(data => {
+    if (!TMX.weeks) TMX.weeks = {};
+    TMX.weeks[week] = data;
+    TM_PENDING.delete(week);
+    return data;
+  }).catch(() => {
+    TM_PENDING.delete(week);
+    return null;
+  });
+  TM_PENDING.set(week, p);
+  return p;
 }
 function tmSet(week) {
   const src = week === 'today' ? tmToday() : (TMX.weeks || {})[week];
@@ -924,12 +949,16 @@ function tmGo(week, step) {
     if (i < 0 || j < 0 || j >= TM.list.length) return;
     week = TM.list[j].week;
   }
-  if (!tmSet(week)) return;
-  syncFilters();
-  const hash = '#tm-' + TM.week;
-  if (location.hash !== hash) history.replaceState(null, '', hash);
-  tip.hidden = true;
-  renderTm(false);
+  const apply = () => {
+    if (!tmSet(week)) return;
+    syncFilters();
+    const hash = '#tm-' + TM.week;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+    tip.hidden = true;
+    renderTm(false);
+  };
+  if (tmSet(week)) { apply(); return; }
+  tmLoadWeek(week).then(data => { if (data && state.view === 'tm') apply(); });
 }
 /* 切视图 / 换周时按当前数据源重建厂商与思考档下拉（历史周的厂商集合与今天不同） */
 function syncFilters() {
@@ -954,54 +983,77 @@ document.getElementById('tm-bar').addEventListener('click', e => {
 });
 
 
-/* ---------- v2.21.0 《赛博斗蛐蛐主榜》：默认首屏主榜 ---------- */
+/* ---------- v2.22.0 《赛博斗蛐蛐主榜》：默认只展示作者主观评分，点按钮展开规则与三榜来源 ---------- */
 const CK_LABEL = { allround: '十项全能', aa: 'AA 智能分', aihot: 'AIHOT' };
 const ckNum = v => (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : '—';
 function ckDate(stamp) {
   const s = String(stamp || '');
-  return s.length >= 8 ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}` : '—';
+  return s.length >= 8 ? (s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8)) : '—';
+}
+function ckOob(val, idx) {
+  if (typeof val !== 'number' || !isFinite(val)) return '';
+  const [lo, hi] = CRICKET_BASE_RANGE[idx];
+  return (val < lo || val > hi) ? '<span class="ck-oob" title="超出基准样本范围">外</span>' : '';
 }
 function renderCricket() {
   const panel = document.getElementById('panel-cricket');
   if (!panel) return;
   const board = cricketBoard(AR.models || [], D.aa || [], D.aihot || []);
+  const expanded = !!state.ckDetails;
+  panel.classList.toggle('ck-expanded', expanded);
+  document.body.classList.toggle('ck-expanded', expanded);
   const arDate = AR.updated || '—';
-  const w = CRICKET_WEIGHTS;
   const logo = d => d.logo
-    ? `<span class="ar-logo${d.logoDark ? ' dark' : ''}"><img src="${esc(assetSrc(d.logo))}" alt=""></span>`
+    ? ('<span class="ar-logo' + (d.logoDark ? ' dark' : '') + '"><img src="' + esc(assetSrc(d.logo)) + '" alt="" decoding="async"></span>')
     : '';
-  const miss = d => d.missing.length
-    ? `<span class="ck-miss" title="缺项不补 0，按已有来源重新归一权重">缺 ${esc(d.missing.map(k => CK_LABEL[k]).join('、'))}</span>`
+  const miss = d => (expanded && d.missing.length)
+    ? ('<span class="ck-miss" title="缺项不补 0，按已有来源相对权重计算参考分">缺 ' + esc(d.missing.map(k => CK_LABEL[k]).join('、')) + '</span>')
     : '';
   const aaDetail = d => {
     const prior = AA_PRIOR.has(d.aa_slug);
     const label = [d.aa_e, prior ? '沿用 v' + aaVersion(d.aa_slug) : ''].filter(Boolean).join(' · ');
-    return label ? `<div class="ck-src${prior ? ' ck-stale' : ''}">${esc(label)}</div>` : '';
+    return label ? ('<div class="ck-src' + (prior ? ' ck-stale' : '') + '">' + esc(label) + '</div>') : '';
   };
-  const tr = (d, ref) => `<tr class="${!ref && d.rank <= 2 ? 'ck-top' : ''}">` +
-    `<td class="ck-rank num">${ref ? '参考' : d.rank}</td>` +
-    `<td>${logo(d)}<b class="ck-name">${esc(d.n)}</b><div class="ck-src">${esc(d.c || '')}${ref ? miss(d) : ''}</div></td>` +
-    `<td class="num-c ck-score">${d.score.toFixed(2)}</td>` +
-    `<td class="num-c">${ckNum(d.allround)}</td>` +
-    `<td class="num-c">${ckNum(d.aa)}${aaDetail(d)}</td>` +
-    `<td class="num-c">${ckNum(d.aihot)}</td></tr>`;
-  const thead = `<thead><tr><th class="num-h">名次</th><th>模型</th><th class="num-h">综合分</th>` +
-    `<th class="num-h">十项全能<span class="en-sub">${esc(arDate)}</span></th>` +
-    `<th class="num-h">AA 智能分<span class="en-sub">${esc(AA_LABEL)}</span></th>` +
-    `<th class="num-h">AIHOT<span class="en-sub">${esc(AH_DATE)}</span></th></tr></thead>`;
-  panel.innerHTML = `<div class="chart-head"><h2>《赛博斗蛐蛐主榜》</h2>` +
-    `<span class="sub">正式榜 ${board.official.length} 个模型 · 参考区 ${board.reference.length} 个模型 · 同分并列</span></div>` +
-    `<div class="ck-note"><b>综合分</b> = 十项全能 × ${w.allround.toFixed(2)} + AA 智能分 × ${w.aa.toFixed(2)} + AIHOT 评分 × ${w.aihot.toFixed(2)}。三项用原始分，AA 取每个模型的最高分。` +
-    `<br><span class="${AH_STALE ? 'ck-stale' : ''}">${esc(AH_SOURCE)}</span>。缺项模型只进参考区，按已有来源重新归一权重，不补 0。` +
-    `<span class="ck-swipe">向左滑动表格查看三项分数。</span></div>` +
-    `<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src" style="text-align:left;padding:6px 10px">正式主榜（三榜齐全）</caption>${thead}<tbody>` +
-    board.official.map(d => tr(d, false)).join('') + `</tbody></table></div>` +
-    `<details class="ck-ref" id="ck-ref"><summary>参考区（缺项） · ${board.reference.length} 个模型 · 不占正式名次</summary>` +
-    `<div class="tbl-wrap"><table id="ck-reference">${thead}<tbody>` +
-    board.reference.map(d => tr(d, true)).join('') + `</tbody></table></div></details>`;
+  const tr = (d, ref) => '<tr class="' + (!ref && d.rank <= 2 ? 'ck-top' : '') + '">' +
+    '<td class="ck-rank num">' + (ref ? '参考' : d.rank) + '</td>' +
+    '<td>' + logo(d) + '<b class="ck-name">' + esc(d.n) + '</b><div class="ck-src">' + esc(d.c || '') + (ref ? miss(d) : '') + '</div></td>' +
+    '<td class="num-c ck-score">' + esc(formatScore100(d.score100)) + '</td>' +
+    (expanded
+      ? ('<td class="num-c">' + ckNum(d.allround) + (ref ? ckOob(d.allround, 0) : '') + '</td>' +
+         '<td class="num-c">' + ckNum(d.aa) + (ref ? ckOob(d.aa, 1) : '') + aaDetail(d) + '</td>' +
+         '<td class="num-c">' + ckNum(d.aihot) + (ref ? ckOob(d.aihot, 2) : '') + '</td>')
+      : '') +
+    '</tr>';
+  const thead = '<thead><tr><th class="num-h">名次</th><th>模型</th><th class="num-h">作者主观评分</th>' +
+    (expanded
+      ? ('<th class="num-h">十项全能<span class="en-sub">' + esc(arDate) + '</span></th>' +
+         '<th class="num-h">AA 智能分<span class="en-sub">' + esc(AA_LABEL) + '</span></th>' +
+         '<th class="num-h">AIHOT<span class="en-sub">' + esc(AH_DATE) + '</span></th>')
+      : '') +
+    '</tr></thead>';
+  const refOpen = (panel.querySelector('#ck-ref') && panel.querySelector('#ck-ref').open) ? ' open' : '';
+  const subText = expanded
+    ? ('正式榜 ' + board.official.length + ' 个模型 · 参考区 ' + board.reference.length + ' 个模型 · 同分并列')
+    : ('正式榜 ' + board.official.length + ' 个模型 · 同分并列');
+  panel.innerHTML = '<div class="chart-head"><h2>《赛博斗蛐蛐主榜》</h2>' +
+    '<span class="sub">' + esc(subText) + '</span></div>' +
+    '<div class="ck-bar"><span class="ck-lead">以下为<b>作者主观评分</b>，仅供参考。</span>' +
+    '<button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
+    (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button></div>' +
+    '<div class="ck-note" id="ck-rule-box"' + (expanded ? '' : ' hidden') + '>' +
+    '<div><b>评分规则（固定四分位换算）：</b>' + esc(CRICKET_RULE_TEXT) + '</div>' +
+    '<div class="ck-meta-line">参考榜单：十项全能（' + esc(arDate) + '）· AA 智能分（' + esc(AA_LABEL) + '）· ' +
+    '<span class="' + (AH_STALE ? 'ck-stale' : '') + '">' + esc(AH_SOURCE) + '</span>。参考区标「外」表示该项原始分超出基准样本范围。</div>' +
+    '<span class="ck-swipe">向左滑动表格查看三项参考分。</span></div>' +
+    '<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src" style="text-align:left;padding:6px 10px">' + (expanded ? '正式主榜（三榜齐全）' : '正式主榜') + '</caption>' + thead + '<tbody>' +
+    board.official.map(d => tr(d, false)).join('') + '</tbody></table></div>' +
+    '<details class="ck-ref" id="ck-ref"' + refOpen + '><summary>参考区 · ' + board.reference.length + ' 个模型 · 不占正式名次</summary>' +
+    '<div class="tbl-wrap"><table id="ck-reference">' + thead + '<tbody>' +
+    board.reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>';
+  const btn = panel.querySelector('#ck-toggle');
+  if (btn) btn.addEventListener('click', () => { state.ckDetails = !state.ckDetails; renderCricket(); });
 }
 
-/* ---------- 视图切换（单屏选项卡，hash 路由） ---------- */
 const VIEWS = ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'];
 /* v2.19.0：时光机支持 #tm-<周日> / #tm-today 深链 */
 function parseHash(h) {
@@ -1016,16 +1068,30 @@ function setView(v, replace) {
   const tmc = document.getElementById('panel-tm-chart');   // v2.19.0：内层图表面板跟着视图显隐，避免 .panel 枚举把它当成当前视图
   if (tmc) tmc.hidden = v !== 'tm';
   document.querySelectorAll('.vtab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === v)));
-  if (v === 'tm' && !tmSet(TM.week)) tmSet('today');
+  if (v === 'tm' && !tmSet(TM.week)) {
+    const want = TM.week;
+    tmSet('today');
+    if (want && want !== 'today') tmLoadWeek(want).then(d => { if (d && state.view === 'tm') tmGo(want); });
+  }
   const hash = v === 'tm' ? '#tm-' + TM.week : '#' + v;
   if (location.hash !== hash) {
     if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
   }
   syncFilters();
-  if (v === 'table') renderTable();
-  if (v === 'cricket') renderCricket();
-  if (v === 'allround') renderAllround();
-  if (v === 'tm') renderTm(false);
+  renderActiveView(false);
+}
+function renderActiveView(animate) {
+  if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
+  const v = state.view;
+  if (v === 'cricket') { renderCricket(); return; }
+  if (v === 'allround') { renderAllround(); return; }
+  if (v === 'table') { renderTable(); return; }
+  if (v === 'tm') { renderTm(animate); return; }
+  const c = CHARTS.find(x => x.id === v);
+  if (c) {
+    const ch = c.id === 'time' && state.speed ? SPEED : c;
+    renderChart(ch, animate);
+  }
 }
 document.querySelectorAll('.vtab').forEach(b => b.addEventListener('click', () => {
   if (state.cat !== 'llm') setCat('llm', true);
@@ -1050,15 +1116,7 @@ addEventListener('popstate', () => {
 
 /* ---------- 装配 ---------- */
 function renderAll(animate) {
-  if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
-  CHARTS.forEach(c => {
-    const ch = c.id === 'time' && state.speed ? SPEED : c;   // v2.20.0：第 5 榜按子榜状态换图，面板与切换按钮不变
-    renderChart(ch, animate && c.id === state.view);
-  });
-  renderAllround();
-  if (state.view === 'table') renderTable();
-  if (state.view === 'cricket') renderCricket();
-  if (state.view === 'tm') renderTm(animate);
+  renderActiveView(animate);
 }
 /* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */
 function setCat(cat, replace) {
@@ -1137,7 +1195,7 @@ function syncEnLabels() {
 syncEnLabels();
 const h0 = location.hash.slice(1);
 const p0 = parseHash(h0);
-if (p0.week) tmSet(p0.week);
+if (p0.week) { if (!tmSet(p0.week)) TM.week = p0.week; }
 setView(p0.view || 'cricket', true);
 if (h0 === 'image' || h0 === 'video') setCat(h0, true);
 renderAll(true);

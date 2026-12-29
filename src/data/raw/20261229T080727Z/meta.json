@@ -1,0 +1,92 @@
+{
+ "fetched_at": "20261229T080727Z",
+ "sources": {
+  "aa_api": {
+   "url": "https://artificialanalysis.ai/api/v2/language/models/free",
+   "configs": 834
+  },
+  "aa_board": {
+   "url": "https://artificialanalysis.ai/leaderboards/models",
+   "index_version": "5.1.1",
+   "tpt_drift_ack": [
+    "Muse Wonder Max",
+    "Muse Glimmer 1.5 Xhigh"
+   ],
+   "tpt_drift_ack_note": "2026-12-23→2026-12-29 跨周 5 日滚动窗口刷新：Muse Glimmer 1.5 Xhigh 由异常高值 308.1m 回归正常 6.2m，Muse Wonder Max 17.5m→7.6m，已核实非列错位"
+  },
+  "aihot": {
+   "url": "https://aihot.news/leaderboard",
+   "bytes": 428919,
+   "status": "fresh",
+   "snapshot": "2026-12-29"
+  },
+  "aihot_cats": {
+   "coding": {
+    "url": "https://aihot.news/leaderboard/category/coding",
+    "bytes": 418805
+   },
+   "reasoning": {
+    "url": "https://aihot.news/leaderboard/category/reasoning",
+    "bytes": 419179
+   },
+   "professional": {
+    "url": "https://aihot.news/leaderboard/category/professional",
+    "bytes": 420313
+   },
+   "knowledge": {
+    "url": "https://aihot.news/leaderboard/category/knowledge",
+    "bytes": 418295
+   }
+  },
+  "aa_media": {
+   "image": {
+    "url": "https://artificialanalysis.ai/image/leaderboard/text-to-image",
+    "bytes": 2138067
+   },
+   "video": {
+    "url": "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+    "bytes": 2038378
+   }
+  },
+  "allround": {
+   "repo": "https://github.com/Wendystar0628/AI-All-Round-Bench",
+   "site": "https://octathlon.wendystars.com/decathlon/",
+   "branch": "gh-pages",
+   "files": {
+    "scores": {
+     "url": "https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/gh-pages/decathlon/data/scores.json",
+     "bytes": 89646
+    },
+    "models": {
+     "url": "https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/gh-pages/decathlon/data/models.json",
+     "bytes": 13705
+    },
+    "tasks": {
+     "url": "https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/gh-pages/decathlon/data/tasks.json",
+     "bytes": 22005
+    },
+    "zeros": {
+     "url": "https://raw.githubusercontent.com/Wendystar0628/AI-All-Round-Bench/gh-pages/decathlon/data/zeros.json",
+     "bytes": 19812
+    }
+   }
+  },
+  "epoch": {
+   "url": "https://epoch.ai/data/benchmarks.csv",
+   "bytes": 4625390
+  },
+  "vectara": {
+   "url": "https://raw.githubusercontent.com/vectara/hallucination-leaderboard/main/README.md",
+   "bytes": 24672
+  },
+  "aa_omniscience": {
+   "url": "https://artificialanalysis.ai/evaluations/omniscience",
+   "error": "Omniscience 页面缺少全量 manifest，停止发版而不是只取前 30 条"
+  },
+  "aa_models": {
+   "url_pattern": "https://artificialanalysis.ai/models/<slug>",
+   "ok": 118,
+   "missing": []
+  }
+ }
+}
