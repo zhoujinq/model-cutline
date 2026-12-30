@@ -1076,30 +1076,56 @@ function renderCricket() {
          '<th class="num-h ck-refsrc">AIHOT<span class="en-sub">' + esc(AH_DATE) + '</span></th>')
       : '') +
     '</tr></thead>';
-  const official = cricketSort(board.official, sort.key, sort.dir);
-  const reference = cricketSort(board.reference, sort.key, sort.dir);
+  // v2.25.0：国产/开源开关与其他榜共用 state.cn / state.open 和同一套 cn / o 标记；名次与方向排名仍是正式主榜 23 个模型内的原名次。
+  const ckPass = d => (!state.cn || !!d.cn) && (!state.open || !!d.o);
+  const filtered = !!(state.cn || state.open);
+  const official = cricketSort(board.official.filter(ckPass), sort.key, sort.dir);
+  const reference = cricketSort(board.reference.filter(ckPass), sort.key, sort.dir);
   const refOpen = (panel.querySelector('#ck-ref') && panel.querySelector('#ck-ref').open) ? ' open' : '';
-  const subText = expanded
-    ? ('正式榜 ' + board.official.length + ' 个模型 · 参考区 ' + board.reference.length + ' 个模型 · 同分并列')
-    : ('正式榜 ' + board.official.length + ' 个模型 · 同分并列');
-  panel.innerHTML = '<div class="chart-head"><h2>《赛博斗蛐蛐主榜》</h2>' +
-    '<span class="sub">' + esc(subText) + '</span></div>' +
-    '<div class="ck-bar"><span class="ck-lead">以下为<b>作者主观评分</b>，仅供参考。<span class="ck-hint">点击表头可按该列排序；「—」表示暂无数据。</span></span>' +
-    '<button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
-    (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button></div>' +
+  const sw = (id, cls, on, label) => '<button type="button" id="' + id + '" class="switch' + cls + '" role="switch" aria-checked="' + (!!on) + '">' +
+    '<span class="sw-track"><span class="knob"></span></span><span class="sw-label">' + label + '</span></button>';
+  const filterLabel = [state.cn ? '国产模型' : '', state.open ? '开源模型' : ''].filter(Boolean).join(' · ');
+  const countBadge = filtered
+    ? ('<span class="ck-count" id="ck-count">' + esc(filterLabel) + ' ' + official.length + ' / ' + board.official.length + '</span>')
+    : '';
+  const body = official.length
+    ? official.map(d => tr(d, false)).join('')
+    : '<tr class="ck-empty"><td colspan="' + (expanded ? 12 : 9) + '">当前筛选下没有模型</td></tr>';
+  panel.innerHTML = '<div class="ck-head">' +
+    '<div class="ck-head-left">' + sw('ck-f-cn', '', state.cn, '国产模型') + sw('ck-f-open', ' sw-open', state.open, '开源模型') + countBadge + '</div>' +
+    '<div class="ck-head-mid"><h2>赛博斗蛐蛐主榜</h2><p class="ck-sub">作者主观评分，仅供参考</p></div>' +
+    '<div class="ck-head-right"><button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
+    (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button></div></div>' +
     '<div class="ck-note" id="ck-rule-box"' + (expanded ? '' : ' hidden') + '>' +
     '<div><b>评分规则（固定四分位换算）：</b>' + esc(CRICKET_RULE_TEXT) + '</div>' +
     '<div class="ck-domain-rule"><b>四个方向的主观评分与排名：</b>编程、科研、专业办公、知识问答分别取 AIHOT 对应分类榜的原始分（科研对应 AIHOT 的「科研」分类，字段 reasoning），不做换算，保留一位小数。方向排名只在正式主榜的 ' + board.official.length + ' 个模型内计算，分数高者靠前，同分并列、下一名跳号；参考区模型显示方向分但不参与方向排名。AIHOT 未给出的方向显示「—」。</div>' +
     '<div class="ck-domain-rule"><b>上线日期与平均速度：</b>上线日期取 AA 所选档的发布日期，缺失时取 AIHOT 发布日期。平均速度取 AI 十项全能 UP 主实测的平均输出速度（tok/s），未实测的显示「—」。</div>' +
+    '<div class="ck-domain-rule"><b>名次与筛选：</b>正式主榜共 ' + board.official.length + ' 个模型，同分并列、下一名跳号。点击任一表头可按该列排序；「—」表示暂无数据。打开「国产模型」「开源模型」只筛选显示的行，名次和方向排名仍是全部 ' + board.official.length + ' 个模型中的原名次，两个开关同时打开时只显示既是国产又是开源的模型。</div>' +
     '<div class="ck-meta-line">参考榜单：十项全能（' + esc(arDate) + '）· AA 智能分（' + esc(AA_LABEL) + '）· ' +
     '<span class="' + (AH_STALE ? 'ck-stale' : '') + '">' + esc(AH_SOURCE) + '</span>。参考区标「外」表示该项原始分超出基准样本范围。</div>' +
     '<span class="ck-swipe">向左滑动表格查看其余各列与三项参考分。</span></div>' +
     '<div class="ck-swipe-hint">← 左右滑动表格查看其余各列 →</div>' +
-    '<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src ck-caption">' + (expanded ? '正式主榜（三榜齐全）' : '正式主榜') + '</caption>' + thead + '<tbody>' +
-    official.map(d => tr(d, false)).join('') + '</tbody></table></div>' +
-    '<details class="ck-ref" id="ck-ref"' + refOpen + '><summary>参考区 · ' + board.reference.length + ' 个模型 · 不占正式名次</summary>' +
-    '<div class="tbl-wrap"><table id="ck-reference">' + thead + '<tbody>' +
-    reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>';
+    '<div class="tbl-wrap"><table id="ck-official">' + thead + '<tbody>' +
+    body + '</tbody></table></div>' +
+    (reference.length || !filtered
+      ? ('<details class="ck-ref" id="ck-ref"' + refOpen + '><summary>参考区 · ' + reference.length + ' 个模型 · 不占正式名次</summary>' +
+         '<div class="tbl-wrap"><table id="ck-reference">' + thead + '<tbody>' +
+         reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>')
+      : '');
+  const syncSwitch = (id, on) => { const el = document.getElementById(id); if (el) el.setAttribute('aria-checked', String(!!on)); };
+  const bindSwitch = (id, key, other) => {
+    const el = panel.querySelector('#' + id);
+    if (!el) return;
+    el.addEventListener('click', () => {
+      state[key] = !state[key];
+      syncSwitch(other, state[key]);
+      renderCricket();
+      const again = panel.querySelector('#' + id);
+      if (again) again.focus({ preventScroll: true });
+    });
+  };
+  bindSwitch('ck-f-cn', 'cn', 'f-cn');
+  bindSwitch('ck-f-open', 'open', 'f-open');
   const btn = panel.querySelector('#ck-toggle');
   if (btn) btn.addEventListener('click', () => { state.ckDetails = !state.ckDetails; renderCricket(); });
   const doSort = el => {
@@ -1141,6 +1167,7 @@ function setView(v, replace) {
     if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
   }
   syncFilters();
+  syncScopeSwitches();
   syncBillBar();
   renderActiveView(false);
 }
@@ -1216,6 +1243,11 @@ document.getElementById('q').addEventListener('input', e => { state.q = e.target
 document.getElementById('f-cn').addEventListener('click', e => {
   state.cn = !state.cn; e.currentTarget.setAttribute('aria-checked', String(state.cn)); renderAll(false);
 });
+// v2.25.0：主榜开关与工具条开关共用状态，切回其他榜时工具条开关显示同一状态。
+function syncScopeSwitches() {
+  document.getElementById('f-cn').setAttribute('aria-checked', String(!!state.cn));
+  document.getElementById('f-open').setAttribute('aria-checked', String(!!state.open));
+}
 document.getElementById('f-open').addEventListener('click', e => {
   state.open = !state.open; e.currentTarget.setAttribute('aria-checked', String(state.open)); renderAll(false);
 });

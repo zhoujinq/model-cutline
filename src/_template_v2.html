@@ -475,6 +475,39 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
 }
 #panel-cricket .ck-swipe-hint{display:none}
 @media (max-width:1180px){#panel-cricket .ck-swipe-hint{display:block;font-size:12px;color:var(--accent);margin:0 0 6px 2px}}
+
+/* v2.25.0 《赛博斗蛐蛐主榜》标题居中、左上角国产/开源开关、精简说明，并防止顶栏右侧被裁切 */
+.masthead,.toolbar,.viewbar,main,footer{max-width:100%}
+.mast-row{min-width:0}
+.meta{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.cats{min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.viewbar{min-width:0}
+#panel-cricket .ck-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 16px;margin:2px 0 14px;min-height:44px}
+#panel-cricket .ck-head-left{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;justify-self:start;min-width:0}
+#panel-cricket .ck-head-mid{justify-self:center;text-align:center;min-width:0}
+#panel-cricket .ck-head-right{justify-self:end;min-width:0}
+#panel-cricket .ck-head h2{margin:0;font-family:var(--cjk);font-size:26px;font-weight:700;letter-spacing:.08em;line-height:1.25;color:var(--ink)}
+#panel-cricket .ck-sub{margin:2px 0 0;font-family:var(--cjk);font-size:12.5px;letter-spacing:.04em;color:var(--muted);line-height:1.4}
+#panel-cricket .ck-head .switch{font-size:13.5px}
+#panel-cricket .ck-count{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:1px 9px;background:var(--surface);white-space:nowrap}
+#panel-cricket .ck-toggle{font-size:12.5px;padding:6px 13px;min-height:34px;border-radius:999px}
+#panel-cricket .ck-note{margin:0 0 12px}
+#panel-cricket tr.ck-empty td{padding:28px 12px;text-align:center;color:var(--muted)}
+#panel-cricket .tbl-wrap{margin-top:0}
+@media (max-width:960px){
+  #panel-cricket .ck-head{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;margin-bottom:10px}
+  #panel-cricket .ck-head-mid{grid-column:1/-1;grid-row:1}
+  #panel-cricket .ck-head-left{grid-column:1;grid-row:2}
+  #panel-cricket .ck-head-right{grid-column:2;grid-row:2}
+  #panel-cricket .ck-head h2{font-size:21px}
+  #panel-cricket .ck-toggle{width:auto;white-space:nowrap;padding:6px 10px;font-size:12px;min-height:36px}
+  #panel-cricket .ck-head-left{gap:4px 12px}
+}
+/* v2.25.0：展开参考榜单后共 12 列，1280–1535px 下放不下时表格内部横向滑动，不再被裁掉右侧列 */
+@media (min-width:1181px) and (max-width:1535px){
+  #panel-cricket.ck-expanded .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #panel-cricket.ck-expanded table{min-width:1380px}
+}
 </style>
 </head>
 <body class="view-cricket">

@@ -316,6 +316,8 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
       r.cats = d.cats && typeof d.cats === 'object' ? d.cats : null;
     }
     if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
+    // v2.25.0：只出现在 AIHOT 的参考区模型此前拿不到国产/开源标记，补用 AIHOT 行自带的同一套标记。
+    if (r.country == null && d.country) { r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country; }
   }
   const all = [...rows.values()].map(r => ({ ...r, ...cricketScore(r) })).filter(r => r.score100 != null);
   const byScore = (a, b) => (b.score100 - a.score100) || utf8Cmp(a.model_key, b.model_key) || utf8Cmp(a.maker_key, b.maker_key);

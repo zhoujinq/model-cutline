@@ -1,3 +1,4 @@
+// v2.25.0 起说明文字改为标题下的 .ck-sub；其余九列检查不变。
 // v2.24.0 《赛博斗蛐蛐主榜》九列改版浏览器验收：列顺序、排序、规则折叠、宽屏铺满、移动端可用、三档计价保留。
 // 运行：node src/validate_cricket_v224.mjs --url http://127.0.0.1:PORT/index.html [--offline offline/model-cutline-offline.html]
 import { createRequire } from 'node:module';
@@ -43,7 +44,7 @@ try {
     const neon = t.names.indexOf('Gemini 4 Neon'), sol = t.names.indexOf('GPT 6.2 Sol');
     check(`${w} Gemini 4 Neon 排在 GPT 6.2 Sol 之前`, neon >= 0 && sol >= 0 && neon < sol, [neon, sol]);
     const ui = await p.evaluate(() => {
-      const lead = document.querySelector('.ck-lead').innerText;
+      const lead = document.querySelector('.ck-sub').innerText;
       const note = document.querySelector('#ck-rule-box');
       const bar = document.querySelector('.viewbar').getBoundingClientRect();
       const tb = document.querySelector('#ck-official').getBoundingClientRect();

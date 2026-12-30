@@ -1,4 +1,4 @@
-"""v2.24.0 《赛博斗蛐蛐主榜》九列改版验收：新增 6 列的真实数据来源、覆盖率、方向排名与排序。"""
+"""v2.25.0 《赛博斗蛐蛐主榜》九列改版验收：新增 6 列的真实数据来源、覆盖率、方向排名与排序。"""
 import json
 import os
 import subprocess
@@ -44,8 +44,8 @@ class TestCricketColumns(unittest.TestCase):
         return (self.rb.cricket_key(n), self.rb.maker_key(c))
 
     def test_version(self):
-        self.assertEqual(self.d['meta']['version'], 'v2.24.0')
-        self.assertIn('<title>模型斩杀线v2.24.0-20261229</title>', read('index.html'))
+        self.assertEqual(self.d['meta']['version'], 'v2.25.0')
+        self.assertIn('<title>模型斩杀线v2.25.0-20261229</title>', read('index.html'))
 
     def test_release_dates_match_sources(self):
         aa = {a['slug']: a for a in self.d['aa']}
