@@ -581,3 +581,147 @@ test('v2.22.0 AA 多档优先取最高思考档（即使低档分略高）', () 
   assert.equal(b.official[0].aa, 59);
   assert.equal(b.official[0].aa_e, 'max');
 });
+
+/* ---------- v2.23.0 订阅计价三按钮 ---------- */
+import { subscriptionDivisor, subscriptionCost, subscriptionAxisLead, subscriptionModeLabel, SUB_BILL } from './core.js';
+
+const subLatest = JSON.parse(readFileSync(new URL('./data/latest.json', import.meta.url), 'utf8'));
+function subRow(name, effort) {
+  const row = subLatest.aa.find(d => d.n === name && (effort === undefined || (d.e || '') === effort));
+  if (!row) throw new Error('missing ' + name + ' ' + effort);
+  return row;
+}
+
+test('v2.23.0 订阅计价：三个按钮文案与默认 API 计价', () => {
+  assert.equal(SUB_BILL.api.label, 'API 计价');
+  assert.equal(SUB_BILL.m20.label, '$20/月订阅折算价');
+  assert.equal(SUB_BILL.m200.label, '$200/月订阅折算价');
+  const tpl = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  assert.match(tpl, /data-bill="api" aria-pressed="true">API 计价</);
+  assert.match(tpl, /data-bill="m20" aria-pressed="false">\$20\/月订阅折算价</);
+  assert.match(tpl, /data-bill="m200" aria-pressed="false">\$200\/月订阅折算价</);
+  assert.match(tpl, /id="billbar" hidden/);
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /bill: 'api'/);
+  for (const row of subLatest.aa) {
+    if (row.ct == null) continue;
+    assert.equal(subscriptionCost(row.ct, row.c, 'api'), row.ct, row.n);
+    assert.equal(subscriptionCost(row.ct, row.c, undefined), row.ct, row.n);
+  }
+});
+
+test('v2.23.0 订阅计价：海外旗舰 $20/月 ÷25、$200/月 ÷50', () => {
+  for (const c of ['Anthropic', 'OpenAI', 'Google']) {
+    assert.equal(subscriptionDivisor(c, 'm20'), 25);
+    assert.equal(subscriptionDivisor(c, 'm200'), 50);
+  }
+  for (const [n, e] of [['Claude Opus 5.6', 'max'], ['GPT-6.3 Astra', 'max'], ['Gemini 4 Neon', 'xhigh'], ['GPT-6.2 Sol', undefined]]) {
+    const row = subRow(n, e);
+    assert.ok(['Anthropic', 'OpenAI', 'Google'].includes(row.c), n);
+    assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm20') - row.ct / 25) < 1e-12, n);
+    assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm200') - row.ct / 50) < 1e-12, n);
+  }
+});
+
+test('v2.23.0 订阅计价：Kimi 两档统一 2.5（K3.2 Flash 口径），含 K3.1 Pro 与 K3.2 Flash', () => {
+  assert.equal(subscriptionDivisor('Kimi', 'm20'), 2.5);
+  assert.equal(subscriptionDivisor('Kimi', 'm200'), 2.5);
+  assert.equal(subscriptionDivisor('Moonshot AI', 'm20'), 2.5);
+  for (const n of ['Kimi K3.1 Pro', 'Kimi K3.2 Flash']) {
+    const rows = subLatest.aa.filter(d => d.n === n);
+    assert.ok(rows.length > 0, n);
+    for (const row of rows) {
+      assert.equal(row.c, 'Kimi');
+      if (row.ct == null) continue;
+      assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm20') - row.ct / 2.5) < 1e-12, n);
+      assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm200') - row.ct / 2.5) < 1e-12, n);
+    }
+  }
+});
+
+test('v2.23.0 订阅计价：DeepSeek 无订阅套餐，三档都按 API 原价', () => {
+  for (const mode of ['api', 'm20', 'm200']) assert.equal(subscriptionDivisor('DeepSeek', mode), 1);
+  for (const row of subLatest.aa.filter(d => d.c === 'DeepSeek' && d.ct != null)) {
+    assert.equal(subscriptionCost(row.ct, row.c, 'm20'), row.ct, row.n);
+    assert.equal(subscriptionCost(row.ct, row.c, 'm200'), row.ct, row.n);
+  }
+});
+
+test('v2.23.0 订阅计价：智谱、千问、MiniMax 各用各的倍率', () => {
+  const want = { 'Z.ai': [6.1, 9.3], Alibaba: [5.8, 6.4], MiniMax: [2.3, 2.3] };
+  for (const [c, [a, b]] of Object.entries(want)) {
+    assert.equal(subscriptionDivisor(c, 'm20'), a, c);
+    assert.equal(subscriptionDivisor(c, 'm200'), b, c);
+  }
+  assert.equal(subscriptionDivisor('Z AI', 'm200'), 9.3);
+  for (const [n, c] of [['GLM-5.4', 'Z.ai'], ['GLM-5.3-Flash', 'Z.ai'], ['Qwen4 Max', 'Alibaba'], ['Qwen4 35B A3B', 'Alibaba'], ['MiniMax-M4', 'MiniMax']]) {
+    const rows = subLatest.aa.filter(d => d.n === n && d.ct != null);
+    assert.ok(rows.length > 0, n);
+    for (const row of rows) {
+      assert.equal(row.c, c);
+      assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm20') - row.ct / want[c][0]) < 1e-12, n);
+      assert.ok(Math.abs(subscriptionCost(row.ct, row.c, 'm200') - row.ct / want[c][1]) < 1e-12, n);
+    }
+  }
+});
+
+test('v2.23.0 订阅计价：v2.22.0 新增 Ling 3.3 Flash 等未测算倍率的厂商保持 API 价', () => {
+  const ling = subLatest.aa.filter(d => d.n === 'Ling 3.3 Flash');
+  assert.equal(ling.length, 1);
+  assert.equal(ling[0].c, 'InclusionAI');
+  const untouched = ['InclusionAI', 'Tencent', 'Baidu', 'StepFun', 'Xiaomi', 'Meta', 'Mistral', 'SpaceXAI', 'Cohere', 'NVIDIA', 'Amazon', 'Reflection', 'Subquadratic', 'Upstage', 'Thinking Machines'];
+  for (const c of untouched) {
+    assert.equal(subscriptionDivisor(c, 'm20'), 1, c);
+    assert.equal(subscriptionDivisor(c, 'm200'), 1, c);
+  }
+  // 榜上每个有分厂商都有明确归类：海外旗舰 / 国内已测算 / DeepSeek / 未测算保持 1 倍
+  const known = new Set(['Anthropic', 'OpenAI', 'Google', 'DeepSeek', 'Z.ai', 'Alibaba', 'Kimi', 'MiniMax', ...untouched]);
+  for (const row of subLatest.aa.filter(d => d.i != null)) assert.ok(known.has(row.c), '未归类厂商 ' + row.c);
+  for (const row of subLatest.facts || []) assert.ok(known.has(row.c), '事实榜未归类厂商 ' + row.c);
+  for (const row of ling) {
+    assert.equal(subscriptionCost(row.ct, row.c, 'm20'), row.ct);
+    assert.equal(subscriptionCost(row.ct, row.c, 'm200'), row.ct);
+  }
+  assert.equal(subscriptionDivisor('Unknown Vendor', 'm20'), 1);
+  assert.equal(subscriptionDivisor('Anthropic', 'weird'), 1);
+  assert.equal(subscriptionCost(null, 'Anthropic', 'm20'), null);
+});
+
+test('v2.23.0 订阅计价：横轴说明与模式标签随档位切换', () => {
+  assert.equal(subscriptionAxisLead('cost', 'api'), '横轴即 AA 官方 API 的 cost_per_task.total_cost（美元原值按固定汇率 6.7 折成人民币）');
+  assert.equal(subscriptionAxisLead('fact', 'api'), '横轴为 AA 每任务成本');
+  assert.equal(subscriptionAxisLead('cost', 'm20'), '当前计价：$20/月订阅折算价；横轴是按该档折算后的每任务成本，算法见上方说明');
+  assert.equal(subscriptionAxisLead('fact', 'm200'), '当前计价：$200/月订阅折算价；横轴是按该档折算后的每任务成本，算法见上方说明');
+  assert.equal(subscriptionModeLabel('api'), 'API 计价');
+  assert.equal(subscriptionModeLabel('m200'), '$200/月订阅折算价');
+  assert.equal(subscriptionModeLabel(undefined), 'API 计价');
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /sub: \(\) => subscriptionAxisLead\('cost', state\.bill\)/);
+  assert.match(app, /subscriptionAxisLead\('fact', state\.bill\)/);
+  assert.match(app, /billModeTag\(ch\)/);
+  assert.match(app, /ch\.src === 'tm'\) return v/);
+});
+
+test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与禁用词', () => {
+  const tpl = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
+  const all = tpl + readFileSync(new URL('./core.js', import.meta.url), 'utf8') + readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.equal(all.includes('这是实测数据如此'), false);
+  assert.equal(all.includes('Kimi 除以 5.0'), false);
+  assert.equal(all.includes('Kimi 除以 4.5'), false);
+  const start = tpl.indexOf('id="bill-note"');
+  const note = tpl.slice(start, tpl.indexOf('</details>', start));
+  for (const s of ['除以 25', '除以 50', '统一除以 2.5', 'K3.2 Flash', 'DeepSeek 没有订阅套餐，始终按 API 原价', 'Ling 3.3 Flash', '93 : 6 : 1']) assert.equal(note.includes(s), true, s);
+  const method = tpl.slice(tpl.indexOf('<b>v2.23.0 每任务成本的订阅计价</b>'), tpl.indexOf('<b>v2.23.0 每任务成本的订阅计价</b>') + 700);
+  assert.equal(method.includes('2.5 倍'), true);
+  assert.equal(tpl.includes('（美元原值按固定汇率 6.7 折成人民币；订阅档除外）'), true);
+  for (const w of ['对齐', '落地', '痛点', '盘活', '闭环', '赋能', '抓手', 'Panny']) {
+    assert.equal(note.includes(w), false, w);
+    assert.equal(method.includes(w), false, w);
+  }
+});
+
+test('v2.23.0 版本号统一', () => {
+  assert.equal(subLatest.meta.version, 'v2.23.0');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<title>模型斩杀线v2\.23\.0-20261229<\/title>/);
+});

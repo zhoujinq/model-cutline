@@ -5,6 +5,7 @@ const FACT_META = META.factuality || {};
 const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cricket', minI: true, minScore: 30,
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
                 speed: false,
+                bill: 'api',    // v2.23.0 订阅计价：api 默认；m20 = $20/月订阅折算价；m200 = $200/月订阅折算价
                 ckDetails: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
 const AH = META.sources.aihot || {};
@@ -68,12 +69,12 @@ const CHARTS = [
   { id: 'cost', src: 'aa', title: '智能分 × 每任务成本', titleEn: () => 'AA-Intelligence Index × Cost per Task (' + curCode() + ')', tier: 'budget',
     x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: () => 'Cost per Task (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'i', better: 'high', log: false, label: 'AA 智能分', en: 'AA-Intelligence Index', fmt: fmt.score },
-    sub: '横轴即 AA 官方 API 的 cost_per_task.total_cost（美元原值按固定汇率 6.7 折成人民币）。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
+    sub: () => subscriptionAxisLead('cost', state.bill) + '。阶梯线右下方的配置被支配：同样的钱买不到更高的分。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } },
   { id: 'fact', src: 'fact', title: '事实准确率 × 每任务成本', titleEn: () => 'SimpleQA Verified Accuracy × Cost per Task (' + curCode() + ')', tier: 'budget',
     x: { f: 'ct', better: 'low', log: true, label: () => `每任务成本（${curName()} · 对数刻度）`, en: () => 'Cost per Task (' + curCode() + ')', fmt: v => moneyCur(v, 'usd') },
     y: { f: 'accuracy', better: 'high', log: false, label: '事实准确率（%）', en: 'SimpleQA Verified Accuracy (%)', fmt: v => fmt.score(v) + '%' },
-    sub: 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；横轴为 AA 每任务成本，AA 智能分仅用于筛选与选最高档。同档连接，未参评不补 0；95% 为饱和提示。',
+    sub: () => 'Epoch SimpleQA Verified v' + ((FACT_META.epoch || {}).version || '未收录') + ' · 答对题数 ÷ 1,000；' + subscriptionAxisLead('fact', state.bill) + '，AA 智能分仅用于筛选与选最高档。同档连接，未参评不补 0；95% 为饱和提示。',
     good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更准确' } },
   { id: 'price', src: 'aihot', title: 'AIHOT评分 × 折算价', titleEn: () => 'AIHOT Score × Blended Price (per 1M tokens, ' + curCode() + ')', tier: 'budget',
     x: { f: 'price', better: 'low', log: true, label: () => `折算价（${curSym()}/百万 Token · 对数刻度）`, en: () => 'Blended Price (per 1M tokens, ' + curCode() + ')', fmt: v => moneyCur(v, 'cny') },
@@ -110,7 +111,17 @@ const SPEED = { id: 'speed', panelId: 'panel-time', src: 'allround', title: '智
     : '纵轴＝十项全能 UP 主实测的平均速度（上游 cost.tps 原值，非 AA 口径）；横轴＝该模型在 AA 的最高智能分（同名取最高档，与本次实测档位未必同档）。未收录不入图、不补 0；不适用思考档。',
   good: { c: 'tr', t: '越右上越好', s: '更聪明 · 更快' } };
 
-function xval(d, ch) { return ch.id === 'price' ? blendPrice(d, state.pm) : d[ch.x.f]; }
+/* v2.23.0 订阅计价：只折算每任务成本图（第 1 榜、第 4 榜）；时光机保留当时的 API 每任务成本。 */
+function costForBill(d, ch) {
+  const v = d.ct;
+  if (!ch || ch.src === 'tm') return v;
+  return subscriptionCost(v, d.c, state.bill);
+}
+function xval(d, ch) {
+  if (ch.id === 'price') return blendPrice(d, state.pm);
+  if (ch.x.f === 'ct') return costForBill(d, ch);
+  return d[ch.x.f];
+}
 function yval(d, ch) { return d[ch.y.f]; }
 /* v2.6.0 类别管道：图像/视频 Arena（Elo × 官方单价），无思考档/起评线概念 */
 const MEDIA = {
@@ -337,7 +348,7 @@ function renderChart(ch, animate) {
   panel.innerHTML = head +
     `<div class="sheet"><svg id="svg-${ch.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ch.title)}散点与帕累托前沿">${g}</svg>` +
     `<div class="swipe-hint">窄屏可横向滑动图表</div></div>` +
-    `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` +
+    `<aside class="front-list"><h3>斩杀线上 ${fr.length} 个配置</h3>` + billModeTag(ch) +
     `<p class="rule">${qualityRule}；入图 ${shown.length} 个模型（每榜前 30${(ch.src === 'aa' || ch.src === 'fact' || ch.src === 'tm') ? (state.topOnly ? '、每模型仅最高思考档' : '、全思考档') : ''}），线外 ${shown.length - fr.length} 个被支配。</p>` +
     tierHtml + auditHtml + `</aside>`;
 
@@ -360,7 +371,7 @@ function tableRows() {
   const base = D.aa.filter(d => passes(d, null));
   const rows = (state.topOnly ? bestPerModel(base, d => nk(d.n) + '|' + nk(d.c), d => d.i) : base).map(d => {
     const a = AIHOT_BY_NAME.get(modelKey(d));
-    return { ...d, sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
+    return { ...d, ct: subscriptionCost(d.ct, d.c, state.bill), sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
   });
   const seen = new Set(rows.map(modelKey));
@@ -507,7 +518,7 @@ function openModel(id) {
       `<p class="m-note">权重：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%（无独立公开页，未列）。子分与综合榜同快照。</p></div>`;
   }
   if (a) h += `<div class="m-sec"><h4>AA 实测速度与成本${en('AA Measured Speed & Cost')}</h4><div class="m-grid">` +
-    cell('每任务成本' + en(EN.ct), moneyCur(a.ct, 'usd')) + cell('每任务时间' + en(EN.tpt), num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
+    cell('每任务成本' + en(EN.ct), moneyCur(subscriptionCost(a.ct, a.c, state.bill), 'usd')) + cell('每任务时间' + en(EN.tpt), num(a.tpt) ? fmt.min(a.tpt) + ' min' : '—') +
     cell('TTFT' + en(EN.ttft), num(a.ttft) ? fmt.sec(a.ttft) + ' s' : '—') + cell('TTFAT' + en(EN.ttfat), num(a.ttfat) ? fmt.sec(a.ttfat) + ' s' : '—') +
     cell('输出速度' + en(EN.t), num(a.t) ? fmt.min(a.t) + ' tok/s' : '—') + cell('端到端' + en(EN.e2e), num(a.e2e) ? fmt.sec(a.e2e) + ' s' : '—') +
     `</div></div>`;
@@ -669,14 +680,14 @@ function showTip(node) {
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
   if (ch.src === 'aa' || ch.src === 'tm') {
     h += line('智能分' + en(EN.i), fmt.score(d.i)) +
-         line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
+         line('每任务成本' + en(EN.ct), moneyCur(costForBill(d, ch), 'usd')) +
          line('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
          line('TTFT / TTFAT' + en('Time to First Token / First Answer Token (s)'), (num(d.ttft) ? fmt.sec(d.ttft) : '—') + ' / ' + (num(d.ttfat) ? fmt.sec(d.ttfat) : '—') + ' s') +
          line('输出速度' + en(EN.t), num(d.t) ? fmt.min(d.t) + ' tok/s' : '—') +
          (ch.src === 'tm' ? line('快照周' + en('Snapshot Week'), TM.week === 'today' ? '今天' : TM.week) : '');
   } else if (ch.src === 'fact') {
     h += line('事实准确率' + en(EN.accuracy), fmt.score(d.accuracy) + '%') +
-         line('每任务成本' + en(EN.ct), moneyCur(d.ct, 'usd')) +
+         line('每任务成本' + en(EN.ct), moneyCur(costForBill(d, ch), 'usd')) +
          line('AA 智能分（仅筛选）' + en(EN.i), fmt.score(d.i)) +
          line('Epoch 档位' + en('Epoch Reasoning Effort'), d.epoch_effort || '未标档') +
          line('连接规则' + en('Cross-source Join Rule'), d.join_rule === 'same-effort' ? 'AA / Epoch 同档' : 'AA 未标档 → Epoch 最高档') +
@@ -1078,6 +1089,7 @@ function setView(v, replace) {
     if (replace) history.replaceState(null, '', hash); else history.pushState(null, '', hash);
   }
   syncFilters();
+  syncBillBar();
   renderActiveView(false);
 }
 function renderActiveView(animate) {
@@ -1122,6 +1134,7 @@ function renderAll(animate) {
 function setCat(cat, replace) {
   state.cat = cat;
   document.body.classList.toggle('cat-media', cat !== 'llm');
+  syncBillBar();
   document.querySelectorAll('.cats [data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
   const pm = document.getElementById('panel-media');
   if (cat !== 'llm') {
@@ -1193,6 +1206,31 @@ function syncEnLabels() {
   document.querySelectorAll('[data-cur-label="pr"]').forEach(el => { el.textContent = '折算价 ' + curSym() + '/M'; });
 }
 syncEnLabels();
+
+/* v2.23.0 订阅计价三按钮：默认 API 计价。只在每任务成本相关视图（第 1 榜、第 4 榜、榜单）显示。 */
+const BILL_VIEWS = new Set(['cost', 'fact', 'table']);
+function billModeTag(ch) {
+  if (!ch || (ch.id !== 'cost' && ch.id !== 'fact')) return '';
+  return `<p class="bill-mode" data-bill-mode="${esc(state.bill)}">当前计价：${esc(subscriptionModeLabel(state.bill))}</p>`;
+}
+function syncBillBar() {
+  const bar = document.getElementById('billbar');
+  if (!bar) return;
+  const show = state.cat === 'llm' && BILL_VIEWS.has(state.view);
+  bar.hidden = !show;
+  bar.querySelectorAll('button[data-bill]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bill === state.bill)));
+  const cur = document.getElementById('bill-current');
+  if (cur) cur.textContent = '当前计价：' + subscriptionModeLabel(state.bill);
+}
+const billBar = document.getElementById('billbar');
+if (billBar) billBar.addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('button[data-bill]') : null;
+  if (!b || !Object.prototype.hasOwnProperty.call(SUB_BILL, b.dataset.bill)) return;
+  state.bill = b.dataset.bill;
+  syncBillBar();
+  renderAll(false);
+  if (!modal.hidden && lastModalId) openModel(lastModalId);
+});
 const h0 = location.hash.slice(1);
 const p0 = parseHash(h0);
 if (p0.week) { if (!tmSet(p0.week)) TM.week = p0.week; }

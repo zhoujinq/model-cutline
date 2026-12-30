@@ -319,3 +319,45 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
   reference.forEach(r => { r.rank = null; });
   return { official, reference };
 }
+
+/* v2.23.0 订阅计价折算：默认 API 计价，ct 保持 AA 官方每任务成本。
+   订阅档按「额度用满」的保守倍率去除。倍率无量纲，先除再按币种换算。
+   海外旗舰 Anthropic / OpenAI / Google：$20/月档 ÷25，$200/月档 ÷50（2026-12-30 锁定）。
+   DeepSeek 没有订阅套餐，始终按 API 原价（1x）。
+   国内有 Token Plan 的厂商用各自倍率：智谱 6.1 / 9.3，千问 5.8 / 6.4，MiniMax 2.3 / 2.3；
+   Kimi 按最新主力 K3.2 Flash 实测（199 元/月 ≈ 500 元 API 额度）两档统一 2.5。
+   其余厂商（含 Ling 系列的 InclusionAI、腾讯、百度、阶跃、小米，以及 Meta、Mistral 等海外其他厂商）
+   这次没有测算倍率，保持 API 价。WorkBuddy 榜上没有对应模型，不挂到别的厂商。 */
+export const SUB_BILL = {
+  api: { id: 'api', label: 'API 计价' },
+  m20: { id: 'm20', label: '$20/月订阅折算价' },
+  m200: { id: 'm200', label: '$200/月订阅折算价' }
+};
+const SUB_FOREIGN = new Set(['Anthropic', 'OpenAI', 'Google']);
+const SUB_DOMESTIC = {
+  m20: { 'Z.ai': 6.1, 'Z AI': 6.1, Alibaba: 5.8, Kimi: 2.5, 'Moonshot AI': 2.5, MiniMax: 2.3 },
+  m200: { 'Z.ai': 9.3, 'Z AI': 9.3, Alibaba: 6.4, Kimi: 2.5, 'Moonshot AI': 2.5, MiniMax: 2.3 }
+};
+export function subscriptionDivisor(creator, mode) {
+  if (!mode || mode === 'api') return 1;
+  if (mode !== 'm20' && mode !== 'm200') return 1;
+  if (creator === 'DeepSeek') return 1;
+  if (SUB_FOREIGN.has(creator)) return mode === 'm20' ? 25 : 50;
+  const table = SUB_DOMESTIC[mode];
+  return Object.prototype.hasOwnProperty.call(table, creator) ? table[creator] : 1;
+}
+/* 第 1 榜、第 4 榜的横轴说明随计价档位切换，并写明当前计价模式。 */
+export function subscriptionAxisLead(chart, mode) {
+  if (mode === 'm20' || mode === 'm200')
+    return '当前计价：' + SUB_BILL[mode].label + '；横轴是按该档折算后的每任务成本，算法见上方说明';
+  if (chart === 'fact') return '横轴为 AA 每任务成本';
+  return '横轴即 AA 官方 API 的 cost_per_task.total_cost（美元原值按固定汇率 6.7 折成人民币）';
+}
+export function subscriptionModeLabel(mode) {
+  return (SUB_BILL[mode] || SUB_BILL.api).label;
+}
+export function subscriptionCost(ct, creator, mode) {
+  if (ct == null || ct === '' || Number.isNaN(Number(ct))) return ct;
+  const div = subscriptionDivisor(creator, mode);
+  return div === 1 ? Number(ct) : Number(ct) / div;
+}
