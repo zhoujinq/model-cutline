@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.26.0", stamp: "20261229T080727Z", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.27.0", stamp: "20261229T080727Z", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -198,6 +198,7 @@ try {
 
   // v2.18.0 第 2 榜：AI 十项全能（非帕累托，按排名原样展示总分与分项）
   await page.locator('[data-view="allround"]').click();
+  await page.locator('#ck-view-seg [data-ckview="table"]').click();   // v2.27.0：第 3 榜默认斩杀线，排名列表在「榜单」视图
   await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
   const arInfo = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#panel-allround .ar-row")];
@@ -346,6 +347,7 @@ try {
   check("移动端事实图可用", await page.locator("#panel-fact .chip").count() === 22);
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-fact-mobile.png`), fullPage: true });
   await page.locator('[data-view="allround"]').click();
+  await page.locator('#ck-view-seg [data-ckview="table"]').click();   // v2.27.0：第 3 榜默认斩杀线，排名列表在「榜单」视图
   await page.waitForSelector("#panel-allround:not([hidden]) .ar-row");
   const arMobile = await page.evaluate(() => ({
     sw: document.documentElement.scrollWidth, iw: innerWidth,

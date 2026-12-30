@@ -8,6 +8,8 @@ const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cricket', minI:
                 bill: 'api',    // v2.23.0 订阅计价：api 默认；m20 = $20/月订阅折算价；m200 = $200/月订阅折算价
                 ckDetails: false,
                 ckView: 'table',    // v2.26.0 主榜视图：table=榜单（默认），cutline=斩杀线
+                boardView: { cost: 'cutline', allround: 'cutline', price: 'cutline', fact: 'cutline', time: 'cutline', ttft: 'cutline', ttfat: 'cutline' },   // v2.27.0 第 2–8 榜视图，默认斩杀线
+                boardSort: {},      // v2.27.0 第 2–8 榜「榜单」表格各自的排序
                 filtersOpen: false, // v2.26.0 「更多筛选」默认收起   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
 const AH = META.sources.aihot || {};
@@ -169,6 +171,7 @@ function passes(d, ch) {
 }
 function points(ch) {
   if (ch.src === 'cricketcut') return cricketCutlineRows();
+  if (ch.src === 'arcut') return allroundCutlineRows();
   const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [],
                 tm: TM.rows, allround: (D.allround && D.allround.models) || [] }[ch.src];   // v2.19.0：时光机按图取源，历史行不污染主视图的 D.aa
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
@@ -671,18 +674,29 @@ document.addEventListener('keydown', e => {
 const tip = document.getElementById('tip');
 function showTip(node) {
   const ch = CHARTS.find(c => c.id === node.dataset.ch) || MEDIA[node.dataset.ch] ||
-             (node.dataset.ch === 'tm' ? TMCH : null) || (node.dataset.ch === 'speed' ? SPEED : null);
+             (node.dataset.ch === 'tm' ? TMCH : null) || (node.dataset.ch === 'speed' ? SPEED : null) ||
+             (node.dataset.ch === 'ckcut' ? CKCUT : null) || (node.dataset.ch === 'arcut' ? ARCUT : null);   // v2.27.0：主榜与十项全能斩杀线也要有悬停提示
   if (!ch) return;
   const src = ch.src === 'aa' ? D.aa : ch.src === 'fact' ? (D.facts || []) :
               ch.src === 'aihot' ? D.aihot : ch.src === 'tm' ? TM.rows :
               ch.src === 'allround' ? ((D.allround && D.allround.models) || []) : (D[ch.src] || []);
-  const d = src.find(x => x._id === node.dataset.id);
+  const d = (ch.src === 'cricketcut' || ch.src === 'arcut')
+    ? (ch.src === 'cricketcut' ? cricketCutlineRows() : allroundCutlineRows()).find(x => x._id === node.dataset.id)
+    : src.find(x => x._id === node.dataset.id);
   if (!d) return;
   const line = (k, v) => `<dt>${k}</dt><dd>${esc(v)}</dd>`;
   const effTxt = d.e || d.effort || '';   // v2.20.0：十项全能行的档位在 effort 字段
   let h = `<div class="t-name">${esc(d.n)}${effTxt ? ' · ' + esc(effTxt) : ''}</div>` +
           `<div class="t-eff">${esc(d.c)}</div><dl>`;
-  if (ch.src === 'aa' || ch.src === 'tm') {
+  if (ch.src === 'cricketcut') {
+    h += line('综合评分（作者主观评分）', Number(d._y).toFixed(2)) +
+         line('93:6:1 折算价' + (state.bill !== 'api' ? '（' + subscriptionModeLabel(state.bill) + '）' : ''), moneyCur(d._x, 'cny')) +
+         line('上线日期', d.rel || '—');
+  } else if (ch.src === 'arcut') {
+    h += line('AI 十项全能总分', fmt.score(d._y)) +
+         line('93:6:1 折算价' + (state.bill !== 'api' ? '（' + subscriptionModeLabel(state.bill) + '）' : ''), moneyCur(d._x, 'cny')) +
+         line('上线日期', d.rel || d.tested || '—');
+  } else if (ch.src === 'aa' || ch.src === 'tm') {
     h += line('智能分' + en(EN.i), fmt.score(d.i)) +
          line('每任务成本' + en(EN.ct), moneyCur(costForBill(d, ch), 'usd')) +
          line('每任务时间' + en(EN.tpt), num(d.tpt) ? fmt.min(d.tpt) + ' min' : '—') +
@@ -712,6 +726,7 @@ function showTip(node) {
          line('折算价（' + RATIOS[state.pm].label + '）' + en(EN.pr), moneyCur(blendPrice(d, state.pm) == null ? null : subscriptionCost(blendPrice(d, state.pm), d.c, state.bill), 'cny')) +
          line('评测覆盖' + en(EN.cov), d.cov == null ? '—' : d.cov + ' 项');
   }
+  if (ch.src !== 'cricketcut' && ch.src !== 'arcut' && !isMedia(ch)) h += line('上线日期', d.rel || '—');
   tip.innerHTML = h + '</dl>';
   tip.hidden = false;
   const r = node.getBoundingClientRect();
@@ -840,7 +855,8 @@ document.getElementById('panel-time').addEventListener('click', e => {
   const want = b.dataset.mode === 'speed';
   if (state.speed === want) return;
   state.speed = want;
-  renderChart(state.speed ? SPEED : CHARTS.find(c => c.id === 'time'), false);
+  if (boardMode('time') === 'table') renderBoardTable('time');
+  else renderChart(state.speed ? SPEED : CHARTS.find(c => c.id === 'time'), false);
 });
 document.getElementById('panel-allround').addEventListener('click', e => {
   const b = e.target.closest ? e.target.closest('.ar-row') : null;
@@ -1041,6 +1057,99 @@ function renderCricketCutline(panel) {
   renderChart(CKCUT, false);
 }
 
+/* v2.27.0 第 3 榜「AI 十项全能」斩杀线：纵轴＝十项全能总分，横轴＝AIHOT 93:6:1 折算价（人民币），
+   与主榜斩杀线同一套价格与订阅倍率；只画既有十项全能总分、又能在 AIHOT 找到有效折算价的模型。 */
+const ARCUT = { id: 'arcut', panelId: 'panel-allround', src: 'arcut', title: 'AI 十项全能 · 斩杀线', tier: 'budget', noEff: true,
+  x: { f: 'pr', better: 'low', log: true, label: () => '93:6:1 折算价（' + curName() + ' / 百万 Token · 对数刻度）', en: () => 'Blended Price 93:6:1 (per 1M tokens, ' + curCode() + ')', fmt: v => moneyCur(v, 'cny') },
+  y: { f: 'total', better: 'high', log: false, label: 'AI 十项全能总分', en: 'AI Decathlon Total', fmt: v => fmt.score(v) },
+  good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更强' } };
+function allroundCutlineRows() {
+  return (AR.models || []).filter(arPasses).filter(d => num(d.total)).map(d => {
+    const a = CK_AIHOT.get(modelKey(d));
+    const base = a ? blendPrice(a, 'p80') : null;
+    const pr = base == null ? null : subscriptionCost(base, d.c, state.bill);
+    return { ...d, pr, _id: d._id, _x: pr, _y: d.total, e: '' };
+  }).filter(d => num(d._x) && d._x > 0 && num(d._y));
+}
+
+/* v2.27.0 第 2–8 榜的「榜单 / 斩杀线」视图 */
+const BOARD_VIEWS = ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat'];
+function boardMode(v) {
+  if (v === 'cricket') return state.ckView === 'cutline' ? 'cutline' : 'table';
+  return (state.boardView && state.boardView[v]) || 'cutline';
+}
+function chartForView(v) {
+  const c = CHARTS.find(x => x.id === v);
+  return c && c.id === 'time' && state.speed ? SPEED : c;
+}
+function renderBoardTable(v) {
+  const panel = document.getElementById('panel-' + v);
+  const ch = chartForView(v);
+  if (!panel || !ch) return;
+  panel.classList.remove('chart');
+  panel.classList.add('ck-board');
+  const pts = points(ch);
+  // 斩杀线状态与同榜斩杀线图一致：每榜前 30 个里的帕累托前沿
+  const top = topN(pts, p => p._y, ch.y.better === 'high' ? 'desc' : 'asc', 30);
+  const frIds = new Set(pareto(top.map(p => ({ ...p, x: p._x, y: p._y })), ch.x.better, ch.y.better).map(p => p._id));
+  const yHigh = ch.y.better === 'high';
+  const scoreOf = p => yHigh ? p._y : p._x;     // 能力分
+  const metricOf = p => yHigh ? p._x : p._y;    // 成本 / 时间
+  const scoreLabel = yHigh ? ch.y.label : ch.x.label;
+  const metricLabel = yHigh ? ch.x.label : ch.y.label;
+  const clean = s => String(typeof s === 'function' ? s() : s).replace(/（[^）]*）/g, '').trim();
+  const scoreFmt = yHigh ? (ch.y.valFmt || ch.y.fmt) : (ch.x.valFmt || ch.x.fmt);
+  const metricFmt = yHigh ? (ch.x.valFmt || ch.x.fmt) : (ch.y.valFmt || ch.y.fmt);
+  const byScore = [...pts].sort((a, b) => scoreOf(b) - scoreOf(a));
+  let rank = 0, prev = null;
+  byScore.forEach((p, i) => { const s = scoreOf(p); if (prev === null || s !== prev) rank = i + 1; p._rank = rank; prev = s; });
+  const sort = state.boardSort[v] || { key: 'rank', dir: 'asc' };
+  const val = (p, k) => k === 'rank' ? p._rank : k === 'score' ? scoreOf(p) : k === 'metric' ? metricOf(p) : (frIds.has(p._id) ? 1 : 0);
+  const rows = [...byScore].sort((a, b) => {
+    if (sort.key === 'name') return sort.dir === 'asc' ? (String(a.n || '') < String(b.n || '') ? -1 : String(a.n || '') > String(b.n || '') ? 1 : 0) : (String(b.n || '') < String(a.n || '') ? -1 : String(b.n || '') > String(a.n || '') ? 1 : 0);
+    const d = val(a, sort.key) - val(b, sort.key);
+    return (sort.dir === 'asc' ? d : -d) || (a._rank - b._rank);
+  });
+  const th = (key, label, cls) => {
+    const on = sort.key === key;
+    const arrow = on ? (sort.dir === 'asc' ? '▲' : '▼') : '↕';
+    return '<th class="ck-sort ' + (cls || '') + (on ? ' ck-sorted' : '') + '" data-sort="' + key + '" tabindex="0" role="button"' +
+      ' aria-sort="' + (on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '" title="点击按「' + esc(label) + '」排序">' +
+      '<span class="ck-th-in"><span class="ck-th-label">' + esc(label) + '</span><span class="ck-arrow" aria-hidden="true">' + arrow + '</span></span></th>';
+  };
+  const logo = d => d.logo
+    ? ('<span class="ar-logo' + (d.logoDark ? ' dark' : '') + '"><img src="' + esc(assetSrc(d.logo)) + '" alt="" decoding="async"></span>')
+    : '<span class="ar-logo"><span class="mono-init">' + esc((d.c || '?').slice(0, 1)) + '</span></span>';
+  const modeSeg = (ch.id === 'time' || ch.id === 'speed')
+    ? '<div class="chart-head chart-tools"><div class="seg seg-mode" id="time-mode" role="group" aria-label="第 6 榜纵轴口径">' +
+      '<button type="button" data-mode="time" aria-pressed="' + (!state.speed) + '">每任务时间</button>' +
+      '<button type="button" data-mode="speed" aria-pressed="' + (!!state.speed) + '">平均速度</button></div></div>' : '';
+  const body = rows.length ? rows.map(d => '<tr class="' + (d._rank <= 3 ? 'ck-podium ck-p' + d._rank : '') + '">' +
+    '<td class="ck-rank num"><span class="ck-rank-badge">' + d._rank + '</span></td>' +
+    '<td class="ck-model">' + logo(d) + '<span class="ck-model-txt"><b class="ck-name">' + esc(d.n) + '</b><span class="ck-src">' + esc([d.c, d.e].filter(Boolean).join(' · ')) + '</span></span></td>' +
+    '<td class="num-c ck-score"><span class="ck-score-v">' + esc(scoreFmt(scoreOf(d))) + '</span></td>' +
+    '<td class="num-c ck-metric">' + esc(metricFmt(metricOf(d))) + '</td>' +
+    '<td class="ck-front">' + (frIds.has(d._id) ? '<span class="ck-front-badge">斩杀线</span>' : '<span class="ck-front-no">—</span>') + '</td>' +
+    '</tr>').join('') : '<tr class="ck-empty"><td colspan="5">当前筛选下没有模型</td></tr>';
+  panel.innerHTML = modeSeg + '<div class="tbl-wrap"><table class="board-table" data-view="' + v + '"><thead><tr>' +
+    th('rank', '名次', 'num-h') + th('name', '模型') + th('score', clean(scoreLabel), 'num-h ck-th-score') +
+    th('metric', clean(metricLabel), 'num-h') + th('front', '斩杀线状态', 'ck-front') +
+    '</tr></thead><tbody>' + body + '</tbody></table></div>';
+  const doSort = el => {
+    const key = el.dataset.sort;
+    const cur = state.boardSort[v] || { key: 'rank', dir: 'asc' };
+    const firstDir = (key === 'rank' || key === 'name' || key === 'metric') ? 'asc' : 'desc';
+    state.boardSort[v] = cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir };
+    renderBoardTable(v);
+    const again = panel.querySelector('th[data-sort="' + key + '"]');
+    if (again) again.focus({ preventScroll: true });
+  };
+  panel.querySelectorAll('th.ck-sort').forEach(el => {
+    el.addEventListener('click', () => doSort(el));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doSort(el); } });
+  });
+}
+
 function renderCricket() {
   const panel = document.getElementById('panel-cricket');
   if (!panel) return;
@@ -1197,12 +1306,20 @@ function renderActiveView(animate) {
   if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
   const v = state.view;
   if (v === 'cricket') { renderCricket(); return; }
-  if (v === 'allround') { renderAllround(); return; }
+  if (v === 'allround') {
+    const panel = document.getElementById('panel-allround');
+    if (boardMode(v) === 'cutline' && !AR.status) { panel.classList.add('chart'); renderChart(ARCUT, animate); }
+    else renderAllround();
+    return;
+  }
   if (v === 'table') { renderTable(); return; }
   if (v === 'tm') { renderTm(animate); return; }
   const c = CHARTS.find(x => x.id === v);
   if (c) {
     const ch = c.id === 'time' && state.speed ? SPEED : c;
+    const panel = document.getElementById('panel-' + c.id);
+    if (BOARD_VIEWS.includes(v) && boardMode(v) === 'table') { renderBoardTable(v); return; }
+    if (panel) { panel.classList.add('chart'); panel.classList.remove('ck-board'); }
     renderChart(ch, animate);
   }
 }
@@ -1357,10 +1474,10 @@ function syncChrome() {
   const fp = document.getElementById('filter-panel');
   if (fp) fp.hidden = !state.filtersOpen || (!media && v === 'cricket');
   const seg = document.getElementById('ck-view-seg');
-  const showSeg = !media && v === 'cricket';
+  const showSeg = !media && BOARD_VIEWS.includes(v);
   if (seg) {
     seg.hidden = !showSeg;
-    seg.querySelectorAll('button[data-ckview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ckview === (state.ckView || 'table'))));
+    seg.querySelectorAll('button[data-ckview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ckview === boardMode(v))));
   }
   const tools = document.getElementById('view-tools');
   if (tools) tools.hidden = !(showSeg || billVisible());
@@ -1380,7 +1497,9 @@ const BILL_VIEWS = new Set(['cost', 'fact', 'price', 'table', 'tm']);
 function billVisible() {
   if (state.cat !== 'llm') return false;
   if (BILL_VIEWS.has(state.view)) return true;
-  return state.view === 'cricket' && state.ckView === 'cutline';
+  // v2.27.0：第 2、4、5 榜两种视图都显示三档计价；主榜与第 3 榜只在斩杀线视图显示；第 6–8 榜不显示。
+  if (['cost', 'price', 'fact'].includes(state.view)) return true;
+  return (state.view === 'cricket' || state.view === 'allround') && boardMode(state.view) === 'cutline';
 }
 function billModeTag(ch) { return ''; }
 function syncBillBar() {
@@ -1409,9 +1528,11 @@ document.getElementById('page-head-right').addEventListener('click', e => {
 document.getElementById('ck-view-seg').addEventListener('click', e => {
   const b = e.target.closest('button[data-ckview]');
   if (!b) return;
-  state.ckView = b.dataset.ckview === 'cutline' ? 'cutline' : 'table';
+  const mode = b.dataset.ckview === 'cutline' ? 'cutline' : 'table';
+  if (state.view === 'cricket') state.ckView = mode;
+  else if (BOARD_VIEWS.includes(state.view)) state.boardView[state.view] = mode;
   syncBillBar();
-  renderCricket();
+  renderActiveView(false);
   syncChrome();
 });
 
