@@ -737,7 +737,7 @@ function showTip(node) {
   y = Math.max(8, Math.min(innerHeight - thh - 8, y));
   tip.style.left = x + 'px'; tip.style.top = y + 'px';
 }
-const chipOf = e => (e.target.closest ? e.target.closest('g.chip') : null);
+const chipOf = e => (e.target.closest ? e.target.closest('g.chip, tr.tm-row') : null);   // v2.28.0：早期周没有每任务成本时的排名表行也支持悬停与点开详情
 document.addEventListener('mouseover', e => { const c = chipOf(e); if (c) showTip(c); });
 document.addEventListener('mouseout', e => { if (chipOf(e)) tip.hidden = true; });
 document.addEventListener('focusin', e => { const c = chipOf(e); if (c) showTip(c); });
@@ -943,14 +943,53 @@ const TMCH = { id: 'tm', src: 'tm', title: '时光机 · 智能分 × 每任务�
       (m.diff_days ? ' ±' + m.diff_days + ' 天内最近一档' : '当天') + '），只读不改；横轴为该期存档里的 AA 每任务成本（美元原值按固定汇率 6.7 折成人民币）。' +
       '历史页面未标注 AA 指数版本号，分数只在本周内可比，跨周横比仅供参考。';
   } };
+/* v2.28.0 默认露出的日期：最近 4 个周日全部显示；更早的月份每月只显示第一个周日；「今天」始终显示。
+   当前选中的若是被收起的周日，也临时露出来，方便看出正在看哪一天。 */
+const TM_MORE = { open: false };
+function tmDefaultWeeks() {
+  const sundays = TM.list.filter(w => w.week !== 'today').map(w => w.week);
+  const visible = new Set(sundays.slice(-4));
+  const seenMonth = new Set();
+  sundays.slice(0, Math.max(0, sundays.length - 4)).forEach(w => {
+    const m = w.slice(0, 7);
+    if (!seenMonth.has(m)) { seenMonth.add(m); visible.add(w); }
+  });
+  return visible;
+}
+function tmChip(w, extra) {
+  return `<button type="button" class="tm-chip${w.week === TM.week ? ' on' : ''}${extra || ''}" data-week="${esc(w.week)}" aria-pressed="${w.week === TM.week}" ` +
+    `title="${esc(w.week === 'today' ? '今天：站内最新快照' : w.week + ' 周日 · 存档 ' + (w.captured || ''))}">${esc(w.week === 'today' ? '今天' : w.week.slice(5))}</button>`;
+}
+function tmMorePanel() {
+  const visible = tmDefaultWeeks();
+  const months = new Map();
+  TM.list.filter(w => w.week !== 'today').forEach(w => {
+    const m = Number(w.week.slice(5, 7));
+    if (!months.has(m)) months.set(m, []);
+    months.get(m).push(w);
+  });
+  const rows = [...months.entries()].map(([m, ws]) =>
+    `<div class="tm-more-row"><span class="tm-more-month">${m}月</span><div class="tm-more-days">` +
+    ws.map(w => `<button type="button" class="tm-chip tm-day${w.week === TM.week ? ' on' : ''}${visible.has(w.week) ? '' : ' tm-folded'}" data-week="${esc(w.week)}" ` +
+      `aria-pressed="${w.week === TM.week}" title="${esc(w.week + ' 周日' + (visible.has(w.week) ? ' · 默认显示' : ' · 默认收起'))}">${esc(w.week.slice(8))}</button>`).join('') +
+    `</div></div>`).join('');
+  const today = TM.list.find(w => w.week === 'today');
+  return `<div class="tm-more" id="tm-more" role="group" aria-label="全部周日快照，按月分组">` +
+    `<div class="tm-more-head"><b>全部周日快照</b><span>日期为当月几号；虚线框是默认收起的周日</span>${today ? tmChip(today) : ''}</div>` +
+    rows + `</div>`;
+}
 function renderTmBar() {
   const bar = document.getElementById('tm-bar');
   if (!bar) return;
   const m = TM.meta || {}, c = m.counts || {}, b = m.best || {};
   const i = TM.list.findIndex(w => w.week === TM.week);
-  const chips = TM.list.map(w =>
-    `<button type="button" class="tm-chip${w.week === TM.week ? ' on' : ''}" data-week="${esc(w.week)}" aria-pressed="${w.week === TM.week}" ` +
-    `title="${esc(w.week === 'today' ? '今天：站内最新快照' : w.week + ' 周日 · 存档 ' + (w.captured || ''))}">${esc(w.week === 'today' ? '今天' : w.week.slice(5))}</button>`).join('');
+  const visible = tmDefaultWeeks();
+  const shown = TM.list.filter(w => w.week === 'today' || visible.has(w.week) || w.week === TM.week);
+  const chips = shown.map(w => tmChip(w, !visible.has(w.week) && w.week !== 'today' ? ' tm-picked' : '')).join('');
+  const hiddenCount = TM.list.filter(w => w.week !== 'today' && !visible.has(w.week)).length;
+  const activeHidden = TM.week !== 'today' && !visible.has(TM.week);
+  const moreBtn = hiddenCount ? `<button type="button" class="tm-chip tm-more-btn${TM_MORE.open ? ' open' : ''}${activeHidden ? ' has-pick' : ''}" data-tm-more aria-expanded="${TM_MORE.open}" aria-controls="tm-more">` +
+    `更多日期${activeHidden ? ' · ' + esc(TM.week.slice(5)) : ''}<span class="tm-more-caret" aria-hidden="true">${TM_MORE.open ? '▴' : '▾'}</span></button>` : '';
   const who = x => x ? `${esc(x.n)}${x.e ? ' <span class="vv">' + esc(x.e) + '</span>' : ''} <b class="num">${fmt.score(x.i)}</b>` : '—';
   const head = TM.week === 'today'
     ? `<span><b>今天</b> · 站内最新快照 ${esc(tmStamp(META.stamp))}</span>`
@@ -960,17 +999,41 @@ function renderTmBar() {
   const tops = `<span>中国最高 ${who(b.cn)} · 美国最高 ${who(b.us)}</span>`;
   const notes = (m.notes || []).map(x => `<li>${esc(x)}</li>`).join('');
   const link = safeUrl(m.url) ? `<a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">看该期存档页</a>` : '';
-  bar.innerHTML = `<div class="tm-weeks" role="group" aria-label="选择周快照">${chips}</div>` +
+  bar.innerHTML = `<div class="tm-weeks" role="group" aria-label="选择周快照">${chips}${moreBtn}</div>` +
+    (TM_MORE.open && hiddenCount ? tmMorePanel() : '') +
     `<div class="tm-meta">${head}${counts}${tops}<span class="tm-nav">` +
     `<button type="button" data-tm-nav="prev"${i <= 0 ? ' disabled' : ''}>◀ 上一周</button>` +
     `<button type="button" data-tm-nav="next"${i < 0 || i >= TM.list.length - 1 ? ' disabled' : ''}>下一周 ▶</button>${link}</span></div>` +
     (notes ? `<ul class="tm-notes">${notes}</ul>` : '');
-  const on = bar.querySelector('.tm-chip.on');
+  const on = bar.querySelector('.tm-weeks .tm-chip.on');
   if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
+/* v2.28.0：早期存档（AA 当时尚未公布每任务成本）不画散点，改为按智能分排名的真实清单，不用价格或总成本冒充横轴 */
+function renderTmNoCost() {
+  const panel = document.getElementById('panel-tm-chart');
+  if (!panel) return;
+  const rows = TM.rows.filter(d => passes(d, TMCH) && num(d.i)).slice().sort((a, b) => b.i - a.i || String(a.n).localeCompare(String(b.n)));
+  const price = v => num(v) ? fmt.money(cv(v, 'usd')) : '—';
+  const body = rows.map((d, k) => {
+    const pr = Array.isArray(d.pr) ? d.pr : [];
+    const lg = d.logo ? `<img src="${esc(assetSrc(d.logo))}" alt="" decoding="async">` : '';
+    return `<tr class="tm-row" data-id="${esc(d._id)}" data-ch="tm" tabindex="0" role="button" title="点击查看模型详情">` +
+      `<td class="num">${k + 1}</td><td><span class="tm-rank-model">${lg}<b>${esc(d.n)}</b>${d.e ? ' <span class="vv">' + esc(d.e) + '</span>' : ''}</span></td>` +
+      `<td>${esc(d.c || '')}${badges(d)}</td><td class="num">${esc(fmt.score(d.i))}</td>` +
+      `<td class="num">${esc(price(pr[1]))}</td><td class="num">${esc(price(pr[2]))}</td><td class="num">${esc(d.rel || '—')}</td></tr>`;
+  }).join('');
+  panel.innerHTML = `<div class="tm-nocost"><h3>时光机 · ${esc(TM.week)} 周日 · 智能分排名</h3>` +
+    `<p>该期 Wayback 存档里 AA 尚未公布「每任务成本」，所以这一周不画「智能分 × 每任务成本」散点和斩杀线；` +
+    `下面按该期真实智能分排名列出 ${rows.length} 个配置（当前筛选下），价格为该期存档收录的官方 API 价（每百万 Token，${esc(curName())}）。不用价格或总评测成本冒充每任务成本。</p>` +
+    (rows.length ? `<div class="tbl-wrap"><table class="tm-rank"><thead><tr><th class="num">排名</th><th>模型</th><th>厂商</th><th class="num">智能分</th>` +
+      `<th class="num">输入价</th><th class="num">输出价</th><th class="num">上线日期</th></tr></thead><tbody>${body}</tbody></table></div>`
+      : '<p>当前筛选下没有可用数据；未收录不补 0</p>') + `</div>`;
+}
+function tmHasCost() { return TM.rows.some(d => num(d.ct)); }
 function renderTm(animate) {
   if (!tmSet(TM.week)) tmSet('today');
   renderTmBar();
+  if (!tmHasCost() && TM.rows.length) { renderTmNoCost(); return; }
   renderChart(TMCH, animate);
 }
 function tmGo(week, step) {
@@ -1006,6 +1069,8 @@ function syncFilters() {
     effs.map(v => `<option value="${v}"${v === state.eff ? ' selected' : ''}>${v}</option>`).join('');
 }
 document.getElementById('tm-bar').addEventListener('click', e => {
+  const more = e.target.closest ? e.target.closest('[data-tm-more]') : null;
+  if (more) { TM_MORE.open = !TM_MORE.open; renderTmBar(); const b = document.querySelector('[data-tm-more]'); if (b) b.focus({ preventScroll: true }); return; }
   const chip = e.target.closest ? e.target.closest('.tm-chip') : null;
   if (chip) { tmGo(chip.dataset.week); return; }
   const nav = e.target.closest ? e.target.closest('[data-tm-nav]') : null;
@@ -1186,7 +1251,8 @@ function renderCricket() {
     const [lo, hi] = domRange[k];
     const t = hi > lo ? (v - lo) / (hi - lo) : 1;
     const rk = !ref && d.domRank && d.domRank[k] != null ? d.domRank[k] : null;
-    const tier = rk == null ? '' : rk === 1 ? ' ck-r1' : rk <= 3 ? ' ck-r3' : rk <= 10 ? ' ck-r10' : '';
+    // v2.28.0：方向列 #1 / #2 / #3 分别用与左侧名次徽标相同的金 / 银灰 / 暖铜，#4 以后保持浅色中性徽标
+    const tier = rk == null ? '' : rk === 1 ? ' ck-r1' : rk === 2 ? ' ck-r2' : rk === 3 ? ' ck-r3' : rk <= 10 ? ' ck-r10' : '';
     // v2.26.0：四个方向只显示排名，不再显示具体得分；参考区不参与方向排名，显示「—」。
     return '<td class="ck-dom ck-dom-rank" data-col="' + k + '" style="--t:' + t.toFixed(3) + '">' +
       (rk != null ? '<span class="ck-pill' + tier + '">#' + rk + '</span>' : '<span class="ck-pill ck-pill-na">—</span>') +

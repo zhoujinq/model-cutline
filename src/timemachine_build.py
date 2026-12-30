@@ -20,6 +20,7 @@ import re
 import sys
 
 import timemachine_lib as L
+import timemachine_early as E  # noqa: E402  v2.28.0：2026 年 1–3 月的 snake_case 早期存档
 from build_data_v2 import (CN, US, OFFICIAL, OPEN_OVERRIDE, country_of, logo_dark,  # noqa: E402
                            logo_of, open_key)
 
@@ -30,6 +31,8 @@ EFF_TOKENS = (('non-reasoning', 'non-reasoning'), ('non reasoning', 'non-reasoni
               ('minimal', 'minimal'))
 EFF_TAIL_RE = re.compile(r'^(.*?)\s+(Xhigh|X-High|High|Medium|Low|Non-Reasoning|Non Reasoning|Minimal)'
                          r'(?:,\s*Default Fallback|\s+with fallback)?$', re.I)
+NO_COST_NOTE = ('该期 AA 榜单页尚未公布「每任务成本」，本周只展示真实智能分与官方价格，'
+                '不画每任务成本散点，也不用其他数字冒充。')
 CN_NOTE = '国家沿用站内 CN/US 名单；名单外厂商记「其他」，与主视图一致。'
 
 
@@ -205,8 +208,13 @@ def main():
     parsed, bad = {}, 0
     for rec in manifest['weeks']:
         try:
-            pw = L.parse_archive(rec['ts'])
-            gate = pw['gate']
+            html = L.load_html(rec['ts'])
+            pw = E.parse_early(html) if E.is_early(html) else L.parse_archive(rec['ts'])
+            gate = dict(pw['gate'])
+            # v2.28.0：2026-08-23 之前补入的周，早期页面配置数本来就少于 250，且 2026-06-14 前 AA 尚未公布每任务成本；
+            # 这些周只要求有智能分的配置 ≥60、非弃用配置 ≥150（截断或离线页仍会被挡下）。原有 18 周闸门不变。
+            if rec['week'] < '2026-08-23':
+                gate['pass'] = gate['population'] >= 150 and gate['rows'] >= L.MIN_ROWS
         except Exception as e:      # noqa: BLE001
             print('!! %s 解析失败：%s' % (rec['week'], e))
             bad += 1
@@ -217,7 +225,9 @@ def main():
             bad += 1
             continue
         parsed[rec['week']] = (rec, pw)
-    cmap = L.aa_country_map([pw['all'] for _, pw in parsed.values()])
+    # 国别诊断映射只取原有 18 周（2026-08-23 ~ 2026-12-20），保证这些周重建结果逐字节不变；
+    # 补入的周沿用同一份映射，保持诊断口径一致。
+    cmap = L.aa_country_map([pw['all'] for w, (_, pw) in parsed.items() if '2026-08-23' <= w <= '2026-12-20'])
     print('厂商国别映射（AA 当时标注）：%d 个厂商' % len(cmap))
 
     # 第二遍：出行 + meta
@@ -227,6 +237,9 @@ def main():
         notes = list(notes_map.get(week, []))
         notes.insert(0, '该期页面未标注 AA 指数版本号；分数只在本周内可比，跨周横比仅供参考。')
         data = build_week(rec, pw, cmap, notes)
+        if rec['week'] < '2026-08-23' and data['meta']['counts']['with_cost'] == 0:
+            data['meta']['cost_shape'] = None
+            data['meta']['notes'].append(NO_COST_NOTE)
         blob = dump(data)
         dest = os.path.join(L.OUT, '%s.json' % week)
         if check:

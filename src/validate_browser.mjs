@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.27.0", stamp: "20261229T080727Z", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.28.0", stamp: "20261229T080727Z", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -432,7 +432,7 @@ try {
     const nav = k => document.querySelector(`#tm-bar [data-tm-nav="${k}"]`);
     return {
       week: on ? on.dataset.week : null,
-      chips: document.querySelectorAll("#tm-bar .tm-chip").length,
+      chips: document.querySelectorAll("#tm-bar .tm-weeks .tm-chip[data-week]").length,
       meta: document.querySelector("#tm-bar .tm-meta").innerText,
       notes: [...document.querySelectorAll("#tm-bar .tm-notes li")].map(li => li.textContent),
       points: document.querySelectorAll("#panel-tm-chart .chip").length,
@@ -449,24 +449,25 @@ try {
   await page.locator('[data-view="tm"]').click();
   await page.waitForSelector("#panel-tm:not([hidden]) #svg-tm");
   const tmNow = await tmSnap();
-  const e1220 = await tmExpect("2026-12-20");
-  check("时光机默认落最近一个历史周（12-20）并同步深链", tmNow.week === "2026-12-20" && tmNow.hash === "#tm-2026-12-20", tmNow);
-  check("周芯片 18 周 + 今天 = 19 个", tmNow.chips === 19, tmNow.chips);
-  check("12-20 元信息取自该期真实快照（存档时间/四项计数/中美最高分）",
+  const e1220 = await tmExpect("2026-12-27");
+  check("时光机默认落最近一个历史周（v2.28.0 起为 12-27）并同步深链", tmNow.week === "2026-12-27" && tmNow.hash === "#tm-2026-12-27", tmNow);
+  check("默认日期芯片：1–11 月每月第一个周日 11 个 + 最近 4 个周日 + 今天 = 16 个（另有「更多日期」按钮）", tmNow.chips === 16, tmNow.chips);
+  check("12-27 元信息取自该期真实快照（存档时间/四项计数/中美最高分）",
     tmNow.meta.includes("Wayback 存档 " + e1220.captured) && e1220.counts.every(v => new RegExp("\\b" + v + "\\b").test(tmNow.meta)) &&
     e1220.cn.every(v => tmNow.meta.includes(v)) && e1220.us.every(v => tmNow.meta.includes(v)), { meta: tmNow.meta, expect: e1220 });
   check("历史周口径提示：未标注指数版本、分数只在本周内可比", tmNow.notes.some(t => t.includes("分数只在本周内可比")), tmNow.notes);
   check("时光机横轴单位跟随币种（RMB）", tmNow.axisEn.some(t => t.includes("Cost per Task (RMB)")), tmNow.axisEn);
-  check("12-20 入图 24 点 / 8 前沿", tmNow.points === 24 && tmNow.front === 8, { points: tmNow.points, front: tmNow.front });
+  check("12-27 入图 27 点 / 8 前沿", tmNow.points === 27 && tmNow.front === 8, { points: tmNow.points, front: tmNow.front });
   check("默认周上一周/下一周都可用", !tmNow.prevDisabled && !tmNow.nextDisabled, tmNow);
   check("时光机清单仍按斩杀线口径展示", tmNow.listText.includes("斩杀线上"), tmNow.listText.slice(0, 120));
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-tm-1220.png`), fullPage: true });
 
-  await page.locator('#tm-bar .tm-chip[data-week="2026-08-23"]').click();
+  await page.locator("#tm-bar [data-tm-more]").click();
+  await page.locator('#tm-more .tm-chip[data-week="2026-08-23"]').click();
   await page.waitForTimeout(200);
   const tmFirst = await tmSnap();
   const e0823 = await tmExpect("2026-08-23");
-  check("切到 08-23：深链同步、上一周禁用", tmFirst.week === "2026-08-23" && tmFirst.hash === "#tm-2026-08-23" && tmFirst.prevDisabled && !tmFirst.nextDisabled, tmFirst);
+  check("经「更多日期」切到 08-23：深链同步、上一周/下一周都可用（前面还有 1–8 月的周日）", tmFirst.week === "2026-08-23" && tmFirst.hash === "#tm-2026-08-23" && !tmFirst.prevDisabled && !tmFirst.nextDisabled, tmFirst);
   check("08-23 元信息取自该期真实快照",
     tmFirst.meta.includes("Wayback 存档 " + e0823.captured) && e0823.counts.every(v => new RegExp("\\b" + v + "\\b").test(tmFirst.meta)) &&
     e0823.cn.every(v => tmFirst.meta.includes(v)) && e0823.us.every(v => tmFirst.meta.includes(v)), { meta: tmFirst.meta, expect: e0823 });
@@ -482,13 +483,14 @@ try {
   await page.waitForTimeout(120);
   check("Esc 关闭时光机详情弹层", await page.evaluate(() => document.getElementById("modal").hidden));
 
-  await page.locator('#tm-bar .tm-chip[data-week="2026-10-25"]').click();
+  if (!(await page.locator("#tm-more").count())) await page.locator("#tm-bar [data-tm-more]").click();
+  await page.locator('#tm-more .tm-chip[data-week="2026-10-25"]').click();
   await page.waitForTimeout(200);
   const tmPeak = await tmSnap();
   const e1025 = await tmExpect("2026-10-25");
   check("10-25 尖峰周带 notes 说明且元信息来自该期快照", tmPeak.notes.length === e1025.notes && tmPeak.notes.length >= 1 && e1025.cn.every(v => tmPeak.meta.includes(v)), { notes: tmPeak.notes, expect: e1025 });
 
-  await page.locator('#tm-bar .tm-chip[data-week="today"]').click();
+  await page.locator('#tm-bar .tm-weeks .tm-chip[data-week="today"]').click();
   await page.waitForTimeout(200);
   const tmToday = await tmSnap();
   check("「今天」档点数与第 1 榜一致（30 点 / 9 前沿）且下一周禁用", tmToday.week === "today" && tmToday.points === costChips && tmToday.front === costFront && tmToday.nextDisabled, { ...tmToday, costChips, costFront });
@@ -527,13 +529,13 @@ try {
     await p2.waitForSelector("#panel-tm:not([hidden]) #svg-tm");
     const tmOff = await p2.evaluate(() => ({
       week: (document.querySelector("#tm-bar .tm-chip.on") || { dataset: {} }).dataset.week,
-      chips: document.querySelectorAll("#tm-bar .tm-chip").length,
+      chips: document.querySelectorAll("#tm-bar .tm-weeks .tm-chip[data-week]").length,
       points: document.querySelectorAll("#panel-tm-chart .chip").length,
       assets: !!window.__ASSETS__,
       logoDataUri: [...document.querySelectorAll("#svg-tm image")].some(im => (im.getAttribute("href") || "").startsWith("data:image/svg+xml;base64,")),
       residual: [...document.querySelectorAll("#panel-tm-chart [href]")].filter(e => (e.getAttribute("href") || "").startsWith("assets/")).length,
     }));
-    check("离线版时光机可深链切周且 18 周 + 今天齐全", tmOff.week === "2026-11-15" && tmOff.chips === 19 && tmOff.points > 0, tmOff);
+    check("离线版时光机可深链切到默认收起的 11-15，且默认日期芯片 + 该日期 + 今天 = 17 个", tmOff.week === "2026-11-15" && tmOff.chips === 17 && tmOff.points > 0, tmOff);
     check("离线版 logo 走 data URI 映射、无残留相对资源", tmOff.assets && tmOff.logoDataUri && tmOff.residual === 0, tmOff);
     check("离线版时光机仍零外部 HTTP 请求", external.length === 0, external);
     await c2.close();

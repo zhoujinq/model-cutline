@@ -44,8 +44,8 @@ class TestCricketColumns(unittest.TestCase):
         return (self.rb.cricket_key(n), self.rb.maker_key(c))
 
     def test_version(self):
-        self.assertEqual(self.d['meta']['version'], 'v2.27.0')
-        self.assertIn('<title>模型斩杀线v2.27.0-20261229</title>', read('index.html'))
+        self.assertEqual(self.d['meta']['version'], 'v2.28.0')
+        self.assertIn('<title>模型斩杀线v2.28.0-20261229</title>', read('index.html'))
 
     def test_release_dates_match_sources(self):
         aa = {a['slug']: a for a in self.d['aa']}

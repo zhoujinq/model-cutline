@@ -263,15 +263,15 @@ class TestWeekFiles(unittest.TestCase):
         cls.data = {w: load_week(w) for w in cls.weeks}
 
     def test_index_shape_and_sundays(self):
-        self.assertEqual(self.index['count'], 18)
-        self.assertEqual(len(self.weeks), 18)
+        self.assertEqual(self.index['count'], 52)   # v2.28.0：2026-01-04 ~ 2026-12-27 共 52 个周日
+        self.assertEqual(len(self.weeks), 52)
         days = [date.fromisoformat(w) for w in self.weeks]
         for d in days:
             self.assertEqual(d.weekday(), 6, '%s 不是周日' % d)
         for a, b in zip(days, days[1:]):
             self.assertEqual((b - a).days, 7)
-        self.assertEqual(self.weeks[0], '2026-08-23')
-        self.assertEqual(self.weeks[-1], '2026-12-20')
+        self.assertEqual(self.weeks[0], '2026-01-04')
+        self.assertEqual(self.weeks[-1], '2026-12-27')
 
     def test_captured_matches_ts(self):
         """回归：14 位 ts 没有 T，小时/分钟下标曾错位成 '25:51' 这种值。"""
@@ -300,9 +300,12 @@ class TestWeekFiles(unittest.TestCase):
             self.assertEqual(c['models'], len({(nk(r['n']), r['c']) for r in rows}), w)
             self.assertEqual(c['ge30'], sum(1 for r in rows if r['i'] >= 30), w)
             self.assertEqual(c['with_cost'], sum(1 for r in rows if r['ct'] is not None), w)
-            self.assertGreaterEqual(c['population'], L.MIN_POP, w)
+            if w < '2026-08-23':   # v2.28.0 补入的早期周：配置数本来就少，且 06-14 前没有每任务成本
+                self.assertGreaterEqual(c['population'], 150, w)
+            else:
+                self.assertGreaterEqual(c['population'], L.MIN_POP, w)
+                self.assertGreaterEqual(c['with_cost'], L.MIN_COST, w)
             self.assertGreaterEqual(c['rows'], L.MIN_ROWS, w)
-            self.assertGreaterEqual(c['with_cost'], L.MIN_COST, w)
             self.assertLessEqual(c['rows'], c['population'], w)
 
     def test_row_ids_unique_and_week_prefixed(self):
@@ -381,7 +384,7 @@ class TestManifestRaw(unittest.TestCase):
             cls.man = json.load(f)
 
     def test_weeks_and_files(self):
-        self.assertEqual(len(self.man['weeks']), 18)
+        self.assertEqual(len(self.man['weeks']), 52)
         self.assertGreaterEqual(len(self.man['files']), 18)
         for ts, f in self.man['files'].items():
             self.assertRegex(ts, TS_RE)

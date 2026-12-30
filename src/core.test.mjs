@@ -303,7 +303,7 @@ test('v2.19.0 时光机：历史行不污染主视图 D.aa，且走时光机专�
   assert.match(app, /历史页面未标注 AA 指数版本号，分数只在本期可比/);
   assert.match(app, /const assetSrc = p => \(p && window\.__ASSETS__ && window\.__ASSETS__\[p\]\) \|\| p;/);
   const uses = (app.match(/assetSrc\(/g) || []).length;
-  assert.equal(uses, 7, '6 处 logo 引用（image href / md.logo / 4× d.logo / v2.27.0 榜单表格）都要走 assetSrc');
+  assert.equal(uses, 8, '6 处 logo 引用（image href / md.logo / 4× d.logo / v2.27.0 榜单表格）都要走 assetSrc');
 });
 
 test('v2.19.0 时光机：站点注入每周 JSON，离线版按路径去重内联（不再逐处内联）', () => {
@@ -720,7 +720,7 @@ test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与
 });
 
 test('v2.23.0 版本号统一', () => {
-  assert.equal(subLatest.meta.version, "v2.27.0");
+  assert.equal(subLatest.meta.version, "v2.28.0");
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<title>模型斩杀线v2\.27\.0-20261229<\/title>/);
+  assert.match(html, /<title>模型斩杀线v2\.28\.0-20261229<\/title>/);
 });
