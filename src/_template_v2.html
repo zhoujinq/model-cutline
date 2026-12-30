@@ -385,6 +385,96 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   .seg-bill button{flex:1 1 auto;white-space:nowrap;padding-left:6px;padding-right:6px}
 }
 
+
+/* v2.24.0 全站加宽与《赛博斗蛐蛐主榜》九列改版 */
+.wrap{max-width:min(1840px,96vw)}
+@media (min-width:961px){
+  .wrap{max-width:min(1840px,96vw);padding:0 clamp(18px,2vw,36px)}
+  body{font-size:15px}
+  .brand{font-size:22px}
+  .vtab{font-size:13.5px;padding:6px 12px}
+  .chart-head h2{font-size:17px}
+  table{font-size:13.5px}
+  .method-box{max-width:1100px}
+}
+#panel-cricket{padding-top:14px}
+#panel-cricket .chart-head h2{font-size:22px;letter-spacing:.01em}
+#panel-cricket .chart-head .sub{font-size:13px}
+#panel-cricket .ck-bar{margin:12px 0 14px;padding:12px 18px;border-radius:14px;box-shadow:0 1px 2px rgba(32,39,33,.04)}
+#panel-cricket .ck-lead{font-size:14.5px}
+#panel-cricket .ck-hint{margin-left:10px;font-size:12.5px;color:var(--muted)}
+#panel-cricket .ck-note{border-radius:14px;font-size:13.5px}
+#panel-cricket .ck-domain-rule{margin-top:6px}
+#panel-cricket .tbl-wrap{border-radius:14px;box-shadow:0 1px 3px rgba(32,39,33,.05)}
+#panel-cricket table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+#panel-cricket .ck-caption{text-align:left;padding:10px 16px 4px;font-size:12.5px;caption-side:top}
+#panel-cricket thead th{position:sticky;top:0;z-index:3;background:#EEF1EC;color:var(--ink);font-size:13.5px;font-weight:700;padding:12px 12px;border-bottom:2px solid var(--line);cursor:pointer;user-select:none;vertical-align:bottom}
+#panel-cricket thead th:hover{background:#E4ECE7}
+#panel-cricket thead th .en-sub{font-size:10.5px;font-weight:400}
+#panel-cricket .ck-th-in{display:inline-flex;align-items:flex-end;gap:6px}
+#panel-cricket th.num-h .ck-th-in{justify-content:flex-end}
+#panel-cricket .ck-arrow{font-size:10px;color:#A3AAA1;line-height:1.6}
+#panel-cricket th.ck-sorted{color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+#panel-cricket th.ck-sorted .ck-arrow{color:var(--accent)}
+#panel-cricket th.ck-th-score{background:#E1EBE5;color:var(--accent)}
+#panel-cricket tbody td{padding:11px 12px;vertical-align:middle;border-bottom:1px solid #E6E7E1;background:var(--surface)}
+#panel-cricket tbody tr:hover td{background:#F1F5F1}
+#panel-cricket tbody td.ck-rank{text-align:center;padding-left:8px;padding-right:4px;width:64px}
+#panel-cricket .ck-rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 6px;border-radius:9px;font-weight:700;color:var(--muted);background:transparent}
+#panel-cricket tr.ck-p1 .ck-rank-badge{background:#C9962B;color:#fff}
+#panel-cricket tr.ck-p2 .ck-rank-badge{background:#8E9791;color:#fff}
+#panel-cricket tr.ck-p3 .ck-rank-badge{background:#B5764A;color:#fff}
+#panel-cricket tr.ck-podium td{background:#FBF8F0}
+#panel-cricket tr.ck-podium:hover td{background:#F6F1E4}
+#panel-cricket td.ck-model{min-width:210px}
+#panel-cricket td.ck-model .ar-logo{width:28px;height:28px;border-radius:8px;margin-right:10px}
+#panel-cricket td.ck-model .ar-logo img{width:18px;height:18px}
+#panel-cricket .ck-model-txt{display:inline-flex;flex-direction:column;vertical-align:middle;line-height:1.3}
+#panel-cricket .ck-name{font-size:15.5px;font-weight:700}
+#panel-cricket .ck-src{font-size:12px}
+#panel-cricket td.ck-rel{font-size:13.5px;color:#3D453E;white-space:nowrap}
+#panel-cricket td.ck-speed{font-size:14.5px;white-space:nowrap}
+#panel-cricket td.ck-speed small{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+#panel-cricket td.ck-dom{text-align:right;min-width:118px;background-image:linear-gradient(90deg,rgba(35,84,70,calc(.03 + .13 * var(--t,0))),rgba(35,84,70,calc(.03 + .13 * var(--t,0))))}
+#panel-cricket tbody tr:hover td.ck-dom{background-image:linear-gradient(90deg,rgba(35,84,70,calc(.07 + .13 * var(--t,0))),rgba(35,84,70,calc(.07 + .13 * var(--t,0))))}
+#panel-cricket .ck-dom-in{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#panel-cricket .ck-dom-v{font-size:15px;font-weight:600}
+#panel-cricket .ck-pill{display:inline-block;min-width:36px;text-align:center;font-family:var(--mono);font-size:11.5px;font-weight:700;line-height:1;padding:4px 6px;border-radius:999px;background:#ECEDE7;color:#5C645D}
+#panel-cricket .ck-pill.ck-r1{background:#C9962B;color:#fff}
+#panel-cricket .ck-pill.ck-r3{background:#235446;color:#fff}
+#panel-cricket .ck-pill.ck-r10{background:#D9E6DF;color:#1E4A3D}
+#panel-cricket .ck-pill-na{color:#A3AAA1;font-weight:400}
+#panel-cricket .ck-meter{display:block;height:3px;margin-top:5px;border-radius:999px;background:rgba(35,84,70,.10);overflow:hidden}
+#panel-cricket .ck-meter i{display:block;height:100%;background:rgba(35,84,70,.55);border-radius:999px}
+#panel-cricket .ck-dash{color:#9AA199}
+#panel-cricket td.ck-score{background:#F3F7F4;border-left:2px solid #D5E2DA;min-width:110px}
+#panel-cricket tbody tr:hover td.ck-score{background:#E8F0EB}
+#panel-cricket .ck-score-v{font-size:19px;font-weight:700;color:var(--accent);letter-spacing:-.01em}
+#panel-cricket td.ck-refsrc,#panel-cricket th.ck-refsrc{font-size:13px;color:var(--muted)}
+#panel-cricket details.ck-ref summary{font-size:14px}
+@media (max-width:1180px){
+  #panel-cricket .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #panel-cricket table{min-width:1080px}
+  #panel-cricket thead th{top:0}
+}
+@media (max-width:960px){
+  #panel-cricket .chart-head h2{font-size:18px}
+  #panel-cricket .ck-hint{display:block;margin-left:0;margin-top:2px}
+  #panel-cricket table{min-width:980px}
+  #panel-cricket thead th{padding:9px 8px;font-size:12.5px}
+  #panel-cricket tbody td{padding:9px 8px}
+  #panel-cricket td.ck-model,#panel-cricket th[data-sort="name"]{position:sticky;left:0;z-index:2;box-shadow:2px 0 0 var(--line)}
+  #panel-cricket th[data-sort="name"]{z-index:4}
+  #panel-cricket td.ck-model{min-width:150px;max-width:170px}
+  #panel-cricket td.ck-model .ar-logo{width:22px;height:22px;margin-right:6px}
+  #panel-cricket td.ck-model .ar-logo img{width:14px;height:14px}
+  #panel-cricket .ck-name{font-size:13.5px}
+  #panel-cricket td.ck-dom{min-width:104px}
+  #panel-cricket .ck-score-v{font-size:16px}
+  #panel-cricket .ck-swipe{display:block;color:var(--accent);margin-top:4px}
+}
+#panel-cricket .ck-swipe-hint{display:none}
+@media (max-width:1180px){#panel-cricket .ck-swipe-hint{display:block;font-size:12px;color:var(--accent);margin:0 0 6px 2px}}
 </style>
 </head>
 <body class="view-cricket">

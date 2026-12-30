@@ -721,7 +721,7 @@ test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与
 });
 
 test('v2.23.0 版本号统一', () => {
-  assert.equal(subLatest.meta.version, 'v2.23.0');
+  assert.equal(subLatest.meta.version, 'v2.24.0');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<title>模型斩杀线v2\.23\.0-20261229<\/title>/);
+  assert.match(html, /<title>模型斩杀线v2\.24\.0-20261229<\/title>/);
 });

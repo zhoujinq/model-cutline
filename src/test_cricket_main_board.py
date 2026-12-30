@@ -39,7 +39,7 @@ class TestCricketData(unittest.TestCase):
 
     def test_versions_and_fresh_sources(self):
         m = self.d['meta']
-        self.assertEqual(m['version'], 'v2.23.0')
+        self.assertEqual(m['version'], 'v2.24.0')
         self.assertEqual(m['stamp'], '20261229T080727Z')
         self.assertEqual(m['sources']['aa_board']['index_version'], '5.1.1')
         self.assertEqual(self.d['allround']['updated'], '2026-12-23')
@@ -119,7 +119,7 @@ class TestCricketPage(unittest.TestCase):
     def test_default_collapsed_and_inline_assets(self):
         html = read('index.html')
         app = read('src/app.js')
-        self.assertIn('<title>模型斩杀线v2.23.0-20261229</title>', html)
+        self.assertIn('<title>模型斩杀线v2.24.0-20261229</title>', html)
         self.assertIn('<body class="view-cricket">', html)
         self.assertIn('window.__ASSETS__ = {', html)
         self.assertLess(len(html.encode('utf-8')), 600_000, '线上 index.html 应懒加载时光机，保持轻量')

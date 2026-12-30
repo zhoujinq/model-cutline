@@ -1014,6 +1014,7 @@ function renderCricket() {
   panel.classList.toggle('ck-expanded', expanded);
   document.body.classList.toggle('ck-expanded', expanded);
   const arDate = AR.updated || '—';
+  const sort = state.ckSort || { key: 'score', dir: 'desc' };
   const logo = d => d.logo
     ? ('<span class="ar-logo' + (d.logoDark ? ' dark' : '') + '"><img src="' + esc(assetSrc(d.logo)) + '" alt="" decoding="async"></span>')
     : '';
@@ -1025,44 +1026,95 @@ function renderCricket() {
     const label = [d.aa_e, prior ? '沿用 v' + aaVersion(d.aa_slug) : ''].filter(Boolean).join(' · ');
     return label ? ('<div class="ck-src' + (prior ? ' ck-stale' : '') + '">' + esc(label) + '</div>') : '';
   };
-  const tr = (d, ref) => '<tr class="' + (!ref && d.rank <= 2 ? 'ck-top' : '') + '">' +
-    '<td class="ck-rank num">' + (ref ? '参考' : d.rank) + '</td>' +
-    '<td>' + logo(d) + '<b class="ck-name">' + esc(d.n) + '</b><div class="ck-src">' + esc(d.c || '') + (ref ? miss(d) : '') + '</div></td>' +
-    '<td class="num-c ck-score">' + esc(formatScore100(d.score100)) + '</td>' +
+  // 方向分的色阶按正式主榜该方向的最低分到最高分线性映射，只影响底色深浅，不改变数值。
+  const domRange = {};
+  for (const [k] of CRICKET_DOMAINS) {
+    const xs = board.official.map(d => d.dom[k]).filter(v => v != null);
+    domRange[k] = xs.length ? [Math.min(...xs), Math.max(...xs)] : [0, 100];
+  }
+  const domCell = (d, k, ref) => {
+    const v = d.dom ? d.dom[k] : null;
+    if (v == null) return '<td class="ck-dom ck-na" data-col="' + k + '"><span class="ck-dash">—</span></td>';
+    const [lo, hi] = domRange[k];
+    const t = hi > lo ? (v - lo) / (hi - lo) : 1;
+    const rk = !ref && d.domRank && d.domRank[k] != null ? d.domRank[k] : null;
+    const tier = rk == null ? '' : rk === 1 ? ' ck-r1' : rk <= 3 ? ' ck-r3' : rk <= 10 ? ' ck-r10' : '';
+    return '<td class="ck-dom" data-col="' + k + '" style="--t:' + t.toFixed(3) + '">' +
+      '<span class="ck-dom-in"><span class="ck-dom-v num">' + esc(v.toFixed(1)) + '</span>' +
+      (rk != null ? '<span class="ck-pill' + tier + '">#' + rk + '</span>' : '<span class="ck-pill ck-pill-na">—</span>') +
+      '</span><span class="ck-meter" aria-hidden="true"><i style="width:' + Math.round(8 + 92 * t) + '%"></i></span></td>';
+  };
+  const dash = '<span class="ck-dash">—</span>';
+  const tr = (d, ref) => '<tr class="' + (!ref && d.rank <= 3 ? 'ck-podium ck-p' + d.rank : '') + '">' +
+    '<td class="ck-rank num" data-col="rank">' + (ref ? '参考' : '<span class="ck-rank-badge">' + d.rank + '</span>') + '</td>' +
+    '<td class="ck-model" data-col="name">' + logo(d) + '<span class="ck-model-txt"><b class="ck-name">' + esc(d.n) + '</b><span class="ck-src">' + esc(d.c || '') + (ref ? miss(d) : '') + '</span></span></td>' +
+    '<td class="num-c ck-rel" data-col="rel">' + (d.rel ? esc(d.rel) : dash) + '</td>' +
+    '<td class="num-c ck-speed" data-col="speed">' + (d.tps != null ? esc(d.tps.toFixed(1)) + '<small> tok/s</small>' : dash) + '</td>' +
+    CRICKET_DOMAINS.map(([k]) => domCell(d, k, ref)).join('') +
+    '<td class="num-c ck-score" data-col="score"><span class="ck-score-v">' + esc(formatScore100(d.score100)) + '</span></td>' +
     (expanded
-      ? ('<td class="num-c">' + ckNum(d.allround) + (ref ? ckOob(d.allround, 0) : '') + '</td>' +
-         '<td class="num-c">' + ckNum(d.aa) + (ref ? ckOob(d.aa, 1) : '') + aaDetail(d) + '</td>' +
-         '<td class="num-c">' + ckNum(d.aihot) + (ref ? ckOob(d.aihot, 2) : '') + '</td>')
+      ? ('<td class="num-c ck-refsrc">' + ckNum(d.allround) + (ref ? ckOob(d.allround, 0) : '') + '</td>' +
+         '<td class="num-c ck-refsrc">' + ckNum(d.aa) + (ref ? ckOob(d.aa, 1) : '') + aaDetail(d) + '</td>' +
+         '<td class="num-c ck-refsrc">' + ckNum(d.aihot) + (ref ? ckOob(d.aihot, 2) : '') + '</td>')
       : '') +
     '</tr>';
-  const thead = '<thead><tr><th class="num-h">名次</th><th>模型</th><th class="num-h">作者主观评分</th>' +
+  const th = (key, label, sub, cls) => {
+    const on = sort.key === key;
+    const arrow = on ? (sort.dir === 'asc' ? '▲' : '▼') : '↕';
+    return '<th class="ck-sort ' + (cls || '') + (on ? ' ck-sorted' : '') + '" data-sort="' + key + '" tabindex="0" role="button"' +
+      ' aria-sort="' + (on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none') + '" title="点击按「' + esc(label) + '」排序">' +
+      '<span class="ck-th-in"><span class="ck-th-label">' + esc(label) + (sub ? '<span class="en-sub">' + esc(sub) + '</span>' : '') + '</span>' +
+      '<span class="ck-arrow" aria-hidden="true">' + arrow + '</span></span></th>';
+  };
+  const thead = '<thead><tr>' + th('rank', '名次', '', 'num-h') + th('name', '模型') +
+    th('rel', '上线日期', '', 'num-h') + th('speed', '平均速度', 'tok/s', 'num-h') +
+    CRICKET_DOMAINS.map(([k, label]) => th(k, label, '主观评分 · 排名', 'num-h ck-th-dom')).join('') +
+    th('score', '综合评分', '作者主观评分', 'num-h ck-th-score') +
     (expanded
-      ? ('<th class="num-h">十项全能<span class="en-sub">' + esc(arDate) + '</span></th>' +
-         '<th class="num-h">AA 智能分<span class="en-sub">' + esc(AA_LABEL) + '</span></th>' +
-         '<th class="num-h">AIHOT<span class="en-sub">' + esc(AH_DATE) + '</span></th>')
+      ? ('<th class="num-h ck-refsrc">十项全能<span class="en-sub">' + esc(arDate) + '</span></th>' +
+         '<th class="num-h ck-refsrc">AA 智能分<span class="en-sub">' + esc(AA_LABEL) + '</span></th>' +
+         '<th class="num-h ck-refsrc">AIHOT<span class="en-sub">' + esc(AH_DATE) + '</span></th>')
       : '') +
     '</tr></thead>';
+  const official = cricketSort(board.official, sort.key, sort.dir);
+  const reference = cricketSort(board.reference, sort.key, sort.dir);
   const refOpen = (panel.querySelector('#ck-ref') && panel.querySelector('#ck-ref').open) ? ' open' : '';
   const subText = expanded
     ? ('正式榜 ' + board.official.length + ' 个模型 · 参考区 ' + board.reference.length + ' 个模型 · 同分并列')
     : ('正式榜 ' + board.official.length + ' 个模型 · 同分并列');
   panel.innerHTML = '<div class="chart-head"><h2>《赛博斗蛐蛐主榜》</h2>' +
     '<span class="sub">' + esc(subText) + '</span></div>' +
-    '<div class="ck-bar"><span class="ck-lead">以下为<b>作者主观评分</b>，仅供参考。</span>' +
+    '<div class="ck-bar"><span class="ck-lead">以下为<b>作者主观评分</b>，仅供参考。<span class="ck-hint">点击表头可按该列排序；「—」表示暂无数据。</span></span>' +
     '<button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
     (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button></div>' +
     '<div class="ck-note" id="ck-rule-box"' + (expanded ? '' : ' hidden') + '>' +
     '<div><b>评分规则（固定四分位换算）：</b>' + esc(CRICKET_RULE_TEXT) + '</div>' +
+    '<div class="ck-domain-rule"><b>四个方向的主观评分与排名：</b>编程、科研、专业办公、知识问答分别取 AIHOT 对应分类榜的原始分（科研对应 AIHOT 的「科研」分类，字段 reasoning），不做换算，保留一位小数。方向排名只在正式主榜的 ' + board.official.length + ' 个模型内计算，分数高者靠前，同分并列、下一名跳号；参考区模型显示方向分但不参与方向排名。AIHOT 未给出的方向显示「—」。</div>' +
+    '<div class="ck-domain-rule"><b>上线日期与平均速度：</b>上线日期取 AA 所选档的发布日期，缺失时取 AIHOT 发布日期。平均速度取 AI 十项全能 UP 主实测的平均输出速度（tok/s），未实测的显示「—」。</div>' +
     '<div class="ck-meta-line">参考榜单：十项全能（' + esc(arDate) + '）· AA 智能分（' + esc(AA_LABEL) + '）· ' +
     '<span class="' + (AH_STALE ? 'ck-stale' : '') + '">' + esc(AH_SOURCE) + '</span>。参考区标「外」表示该项原始分超出基准样本范围。</div>' +
-    '<span class="ck-swipe">向左滑动表格查看三项参考分。</span></div>' +
-    '<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src" style="text-align:left;padding:6px 10px">' + (expanded ? '正式主榜（三榜齐全）' : '正式主榜') + '</caption>' + thead + '<tbody>' +
-    board.official.map(d => tr(d, false)).join('') + '</tbody></table></div>' +
+    '<span class="ck-swipe">向左滑动表格查看其余各列与三项参考分。</span></div>' +
+    '<div class="ck-swipe-hint">← 左右滑动表格查看其余各列 →</div>' +
+    '<div class="tbl-wrap"><table id="ck-official"><caption class="ck-src ck-caption">' + (expanded ? '正式主榜（三榜齐全）' : '正式主榜') + '</caption>' + thead + '<tbody>' +
+    official.map(d => tr(d, false)).join('') + '</tbody></table></div>' +
     '<details class="ck-ref" id="ck-ref"' + refOpen + '><summary>参考区 · ' + board.reference.length + ' 个模型 · 不占正式名次</summary>' +
     '<div class="tbl-wrap"><table id="ck-reference">' + thead + '<tbody>' +
-    board.reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>';
+    reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>';
   const btn = panel.querySelector('#ck-toggle');
   if (btn) btn.addEventListener('click', () => { state.ckDetails = !state.ckDetails; renderCricket(); });
+  const doSort = el => {
+    const key = el.dataset.sort;
+    const cur = state.ckSort || { key: 'score', dir: 'desc' };
+    const firstDir = (key === 'name' || key === 'rank') ? 'asc' : 'desc';
+    state.ckSort = cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: firstDir };
+    renderCricket();
+    const again = panel.querySelector('th[data-sort="' + key + '"]');
+    if (again) again.focus({ preventScroll: true });
+  };
+  panel.querySelectorAll('th.ck-sort').forEach(el => {
+    el.addEventListener('click', () => doSort(el));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doSort(el); } });
+  });
 }
 
 const VIEWS = ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method'];

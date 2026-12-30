@@ -286,6 +286,7 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
     const r = row(k, mk, ck, d.n, d.c);
     if (r.allround != null && r.allround >= d.total) continue;
     r.allround = d.total; r.ar_rank = d.rank; r.n = d.n;
+    r.tps = (typeof d.tps === 'number' && Number.isFinite(d.tps) && d.tps > 0) ? d.tps : null;
     r.logo = d.logo || r.logo; r.logoDark = d.logoDark || 0; r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || r.country;
   }
   const effort = ['', 'non-reasoning', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
@@ -300,6 +301,7 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
       (curE === prevE && (d.i > r.aa || (d.i === r.aa && utf8Cmp(String(d.slug || ''), String(r.aa_slug || '')) < 0)));
     if (better) {
       r.aa = d.i; r.aa_e = d.e || null; r.aa_n = d.n; r.aa_slug = d.slug || null;
+      r.aa_rel = isIsoDate(d.rel) ? d.rel : null;
     }
     if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
     if (r.country == null) { r.cn = d.cn || 0; r.o = d.o || 0; r.country = d.country || null; }
@@ -308,7 +310,11 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
     const mk = cricketKey(d.n), ck = makerKey(d.c), k = mk ? JSON.stringify([mk, ck]) : '';
     if (!k || !isValidCricketVal(d.sc)) continue;
     const r = row(k, mk, ck, d.n, d.c);
-    if (r.aihot == null || d.sc > r.aihot) r.aihot = d.sc;
+    if (r.aihot == null || d.sc > r.aihot) {
+      r.aihot = d.sc;
+      r.ah_rel = isIsoDate(d.rel) ? d.rel : null;
+      r.cats = d.cats && typeof d.cats === 'object' ? d.cats : null;
+    }
     if (!r.logo && d.logo) { r.logo = d.logo; r.logoDark = d.logoDark || 0; }
   }
   const all = [...rows.values()].map(r => ({ ...r, ...cricketScore(r) })).filter(r => r.score100 != null);
@@ -317,7 +323,60 @@ export function cricketBoard(allroundModels, aaRows, aihotRows) {
   official.forEach((r, i) => { r.rank = (i > 0 && official[i - 1].score100 === r.score100) ? official[i - 1].rank : i + 1; });
   const reference = all.filter(r => !r.complete).sort(byScore);
   reference.forEach(r => { r.rank = null; });
+  for (const r of all) {
+    r.rel = r.aa_rel || r.ah_rel || null;
+    if (r.tps === undefined) r.tps = null;
+    r.dom = {};
+    for (const [k] of CRICKET_DOMAINS) {
+      const v = r.cats ? r.cats[k] : null;
+      r.dom[k] = isValidCricketVal(v) ? v : null;
+    }
+  }
+  // 方向排名只在正式主榜 23 个模型内计算：同分并列、下一名跳号；缺分不排名。
+  for (const [k] of CRICKET_DOMAINS) {
+    const scored = official.filter(r => r.dom[k] != null).sort((a, b) =>
+      (b.dom[k] - a.dom[k]) || utf8Cmp(a.model_key, b.model_key) || utf8Cmp(a.maker_key, b.maker_key));
+    scored.forEach((r, i) => {
+      r.domRank = r.domRank || {};
+      r.domRank[k] = (i > 0 && scored[i - 1].dom[k] === r.dom[k]) ? scored[i - 1].domRank[k] : i + 1;
+    });
+  }
+  for (const r of all) {
+    r.domRank = r.domRank || {};
+    for (const [k] of CRICKET_DOMAINS) if (r.domRank[k] === undefined) r.domRank[k] = null;
+  }
   return { official, reference };
+}
+
+/* v2.24.0 主榜新增列：四个方向直接取 AIHOT 对应分类榜原始分（编程 coding、科研 reasoning、
+   专业办公 professional、知识问答 knowledge），不另做换算；上线日期取 AA 所选档的发布日期，
+   缺失时用 AIHOT 发布日期；平均速度取十项全能 UP 主实测 tps（tok/s）。缺失一律为 null，前端显示 —。 */
+export const CRICKET_DOMAINS = [['coding', '编程'], ['reasoning', '科研'], ['professional', '专业办公'], ['knowledge', '知识问答']];
+export function isIsoDate(s) {
+  return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+}
+
+/* 主榜列排序：缺失值不论升降序都排在最后；同值保持综合评分默认顺序。 */
+export function cricketSortValue(r, key) {
+  if (key === 'rank') return r.rank == null ? null : r.rank;
+  if (key === 'score') return r.score100 == null ? null : r.score100;
+  if (key === 'name') return r.n || null;
+  if (key === 'rel') return r.rel || null;
+  if (key === 'speed') return r.tps == null ? null : r.tps;
+  if (CRICKET_DOMAINS.some(([k]) => k === key)) return r.dom && r.dom[key] != null ? r.dom[key] : null;
+  return null;
+}
+export function cricketSort(rows, key, dir) {
+  const sign = dir === 'asc' ? 1 : -1;
+  return rows.map((r, i) => [r, i]).sort((A, B) => {
+    const a = cricketSortValue(A[0], key), b = cricketSortValue(B[0], key);
+    if (a == null && b == null) return A[1] - B[1];
+    if (a == null) return 1;
+    if (b == null) return -1;
+    const c = (typeof a === 'string' || typeof b === 'string')
+      ? String(a).localeCompare(String(b), 'zh-CN') : (a - b);
+    return c ? sign * c : A[1] - B[1];
+  }).map(x => x[0]);
 }
 
 /* v2.23.0 订阅计价折算：默认 API 计价，ct 保持 AA 官方每任务成本。
