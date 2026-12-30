@@ -867,7 +867,7 @@ def main():
     if _robust['aihot_status'] != 'fresh':
         print('AIHOT 状态：%s（快照日期 %s）' % (_robust['aihot_status'], _robust['aihot_snapshot']))
 
-    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.25.0',
+    snap = {'meta': {**meta, 'stamp': stamp, 'version': 'v2.26.0',
                      'factuality': fact_meta,
                      'counts': {'aa_board': len(board), 'aa_matched': matched,
                                 'aa_universe': len(aa),

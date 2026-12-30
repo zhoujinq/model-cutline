@@ -508,6 +508,83 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   #panel-cricket.ck-expanded .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   #panel-cricket.ck-expanded table{min-width:1380px}
 }
+
+/* v2.26.0 全站统一为《赛博斗蛐蛐主榜》风格：顶栏只留快照与品类，8 个榜同一行编号 1–8，共用标题行 */
+.mast-row{align-items:center}
+.meta{margin-left:auto}
+.cats{margin-left:0}
+.wrap.viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:8px 22px 6px;border-bottom:1px solid var(--line)}
+@media (min-width:961px){.wrap.viewbar{padding-left:clamp(18px,2vw,36px);padding-right:clamp(18px,2vw,36px)}}
+.viewbar-main .vtab{padding-left:9px;padding-right:9px}
+.viewbar-main{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;min-width:0}
+.viewbar-util{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;margin-left:auto;padding-left:12px;border-left:1px solid var(--line)}
+.viewbar .vtab{white-space:nowrap}
+.wrap.ck-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px 16px;margin:0 auto;padding:12px 22px 4px;min-height:64px}
+@media (min-width:961px){.wrap.ck-head{padding-left:clamp(18px,2vw,36px);padding-right:clamp(18px,2vw,36px)}}
+@media (max-width:960px){.wrap.ck-head{padding-left:12px;padding-right:12px}}
+.ck-head-left{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;justify-self:start;min-width:0}
+.ck-head-mid{justify-self:center;text-align:center;min-width:0}
+.ck-head-right{justify-self:end;min-width:0;display:flex;align-items:center;gap:8px}
+.ck-head h2{margin:0;font-family:var(--cjk);font-size:26px;font-weight:700;letter-spacing:.08em;line-height:1.25;color:var(--ink)}
+.ck-head .ck-sub{margin:2px 0 0;font-family:var(--cjk);font-size:12.5px;letter-spacing:.04em;color:var(--muted);line-height:1.4;min-height:1.4em}
+.ck-head .ck-sub:empty::before{content:"\00a0"}
+.ck-head .switch{font-size:13.5px}
+.ck-count{font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:1px 9px;background:var(--surface);white-space:nowrap}
+.ck-count[hidden]{display:none}
+.ck-toggle,.filter-toggle{font:inherit;font-size:12.5px;font-weight:600;padding:6px 13px;min-height:34px;border:1px solid var(--accent);border-radius:999px;background:var(--surface);color:var(--accent);cursor:pointer;transition:background .15s ease,color .15s ease;flex:none;white-space:nowrap}
+.ck-toggle:hover,.filter-toggle:hover{background:var(--accent-soft)}
+.ck-toggle[aria-expanded="true"],.filter-toggle[aria-expanded="true"]{background:var(--accent);color:#fff}
+.filter-toggle .filter-badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:999px;background:var(--danger);color:#fff;font-family:var(--mono);font-size:11px;line-height:18px}
+.filter-toggle[aria-expanded="true"] .filter-badge{background:#fff;color:var(--accent)}
+.view-tools{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:6px 0 2px}
+.view-tools[hidden],.view-tools .seg[hidden],.billbar[hidden],.filter-panel[hidden]{display:none}
+.billbar{padding:0}
+.wrap.filter-panel{margin:6px auto 2px;width:calc(100% - 44px);
+padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.panel .chart-head{display:none}
+#panel-table .chart-head{display:none}
+.panel.chart{grid-template-rows:minmax(0,1fr)}
+#panel-cricket.ck-cutline{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;overflow:hidden}
+#panel-cricket.ck-cutline .sheet{min-width:0;overflow:auto}
+#panel-cricket.ck-cutline .sheet svg{display:block;width:100%;height:auto}
+@media (min-width:961px) and (max-width:1439px){
+  .viewbar .vtab,.viewbar-main .vtab{font-size:12px;padding:6px 5px}
+  .viewbar-main .vno{margin-right:3px;padding:2px 4px}
+  .viewbar-main{gap:1px}
+  .viewbar-util{padding-left:8px}
+}
+@media (max-width:960px){
+  .wrap.viewbar{flex-wrap:nowrap;overflow-x:auto;border-bottom:1px solid var(--line);padding:6px 12px}
+  .viewbar-main,.viewbar-util{flex:none}
+  .viewbar-util{margin-left:4px;padding-left:8px}
+  .viewbar-main .vtab{padding-left:10px;padding-right:10px}
+  .wrap.ck-head{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:8px 12px 2px;min-height:0}
+  .ck-head-mid{grid-column:1/-1;grid-row:1}
+  .ck-head-left{grid-column:1;grid-row:2;gap:4px 12px}
+  .ck-head-right{grid-column:2;grid-row:2}
+  .ck-head h2{font-size:21px}
+  .ck-toggle,.filter-toggle{padding:6px 10px;font-size:12px;min-height:36px}
+  #panel-cricket.ck-cutline{display:flex;flex-direction:column;overflow:visible}
+  .cats{margin-left:auto}
+}
+@media (max-width:520px){
+  .wrap.ck-head{grid-template-columns:minmax(0,1fr);justify-items:center}
+  .ck-head-left{grid-column:1;grid-row:2;justify-self:center}
+  .ck-head-right{grid-column:1;grid-row:3;justify-self:center}
+}
+@media (max-width:360px){
+  .ck-head-left{gap:2px 8px}
+  .ck-head .switch{font-size:12px;gap:5px}
+  .ck-toggle,.filter-toggle{padding:5px 8px;font-size:11.5px}
+  .ck-head h2{font-size:19px;letter-spacing:.04em}
+}
+#panel-cricket td.ck-dom-rank{text-align:center;padding-left:6px;padding-right:6px}
+#panel-cricket td.ck-dom-rank .ck-pill{min-width:42px;font-size:12.5px;padding:5px 8px}
+#panel-cricket th.ck-th-dom .ck-th-in{justify-content:center;width:100%}
+#panel-cricket th.ck-th-dom{text-align:center}
+#panel-cricket .ck-rel-new{display:inline-block;padding:1px 8px;border-radius:999px;background:#F6E7C1;color:#8A5A12;font-weight:700;box-shadow:inset 0 0 0 1px #E2C98A}
+.chart-tools{display:flex;gap:8px;align-items:center;margin:0 0 6px}
+.panel .chart-head.chart-tools{display:flex}
 </style>
 </head>
 <body class="view-cricket">
@@ -516,15 +593,59 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
     <div class="mast-row">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--danger)"/><path d="M7 23 L13 15 L19 19 L25 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="brand">模型斩杀线</span><span class="ver num">__VER__</span>
       <div class="meta">
-        <span class="meta-src">AA __AAV__</span><span class="meta-src">AIHOT __AIHOT_STATUS____AIHOT_DATE____AIHOT_FLAG__</span><span>快照 __SNAP__</span><span class="meta-src">AA __NCFG__ 配置 / __NMODEL__ 模型</span>
+        <span>快照 __SNAP__</span>
+      </div>
+      <div class="cats" aria-label="模型品类">
+        <button class="cat on" data-cat="llm">LLM</button>
+        <button class="cat" data-cat="video" title="AA Video Arena：Elo × 每分钟视频价格">视频生成</button>
+        <button class="cat" data-cat="image" title="AA Image Arena：Elo × 每张图价格">图像生成</button>
+        <button class="cat" disabled title="规划中">Agent</button>
+        <button class="cat" disabled title="规划中">具身 / VLA</button>
       </div>
     </div>
-    <p class="lede">只用第三方评测机构自己实测的成绩，厂商自报分数不计；AIHOT（卡兹克的评分标准）侧各领域折算后按权重加总：编程 38%、科研 19%、专业办公 19%、知识问答 14%、真人盲选 10%。分差不到 3 分时，换一组评测可能换位。</p>
   </div>
 </header>
-<div class="wrap toolbar">
-  <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
-  <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
+<nav class="wrap viewbar" role="tablist" aria-label="视图切换">
+  <div class="viewbar-main">
+  <button class="vtab ck-tab" role="tab" data-view="cricket" aria-selected="true"><span class="vno">1</span>赛博斗蛐蛐主榜</button>
+  <button class="vtab" role="tab" data-view="cost" aria-selected="false"><span class="vno">2</span>智能分 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="allround" aria-selected="false"><span class="vno">3</span>AI 十项全能</button>
+  <button class="vtab" role="tab" data-view="price" aria-selected="false"><span class="vno">4</span>AIHOT评分 × 折算价</button>
+  <button class="vtab" role="tab" data-view="fact" aria-selected="false"><span class="vno">5</span>事实准确率 × 每任务成本</button>
+  <button class="vtab" role="tab" data-view="time" aria-selected="false"><span class="vno">6</span>智能分 × 每任务时间</button>
+  <button class="vtab" role="tab" data-view="ttft" aria-selected="false"><span class="vno">7</span>智能分 × TTFT</button>
+  <button class="vtab" role="tab" data-view="ttfat" aria-selected="false"><span class="vno">8</span>智能分 × TTFAT</button>
+  </div>
+  <div class="viewbar-util">
+  <button class="vtab" role="tab" data-view="tm" aria-selected="false">时光机</button>
+  <button class="vtab" role="tab" data-view="table" aria-selected="false">榜单</button>
+  <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
+  </div>
+</nav>
+
+<div class="wrap ck-head page-head" id="page-head">
+  <div class="ck-head-left">
+    <button id="f-cn" class="switch" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">国产模型</span></button>
+    <button id="f-open" class="switch sw-open" role="switch" aria-checked="false"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">开源模型</span></button>
+    <span class="ck-count" id="ck-count" hidden></span>
+  </div>
+  <div class="ck-head-mid"><h2 id="page-title">赛博斗蛐蛐主榜</h2><p class="ck-sub" id="page-sub">作者主观评分，仅供参考</p></div>
+  <div class="ck-head-right" id="page-head-right"></div>
+</div>
+<div class="wrap view-tools" id="view-tools" hidden>
+  <div class="seg seg-bill ck-view-seg" id="ck-view-seg" role="group" aria-label="主榜视图" hidden>
+    <button type="button" data-ckview="table" aria-pressed="true">榜单</button>
+    <button type="button" data-ckview="cutline" aria-pressed="false">斩杀线</button>
+  </div>
+<div class="billbar" id="billbar" hidden>
+  <div class="seg seg-bill" role="group" aria-label="每任务成本计价方式">
+    <button type="button" data-bill="api" aria-pressed="true">API 计价</button>
+    <button type="button" data-bill="m20" aria-pressed="false">$20/月订阅折算价</button>
+    <button type="button" data-bill="m200" aria-pressed="false">$200/月订阅折算价</button>
+  </div>
+</div>
+</div>
+<div class="wrap toolbar filter-panel" id="filter-panel" hidden>
   <button id="f-min" class="switch sw-warn" role="switch" aria-checked="true" title="起评线：全局视图只收 AA 智能 ≥ 阈值（默认30，右侧输入框可改）；开启国产/开源筛选时让位筛选范围；关闭看全量"><span class="sw-track"><span class="knob"></span></span><span class="sw-label" id="min-label">AA 智能分 ≥ 30</span></button>
   <input id="min-score" class="min-input" type="number" min="0" max="100" step="1" value="30" aria-label="起评阈值（AA 智能）">
   <input id="q" type="search" placeholder="搜模型 / 厂商…" aria-label="搜索模型或厂商">
@@ -545,37 +666,6 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
   <label class="ratio-label" for="f-eff">思考档</label>
   <select id="f-eff" aria-label="思考强度筛选"></select>
   <button id="f-top" class="switch" role="switch" aria-checked="true" title="开启：每个模型只保留思考强度最高（AA 智能分最高）的一档；关闭：全部思考档入图（仍每榜前 30）"><span class="sw-track"><span class="knob"></span></span><span class="sw-label">每模型仅最高档</span></button>
-  <div class="cats" aria-label="模型品类">
-    <button class="cat on" data-cat="llm">LLM</button>
-    <button class="cat" data-cat="video" title="AA Video Arena：Elo × 每分钟视频价格">视频生成</button>
-    <button class="cat" data-cat="image" title="AA Image Arena：Elo × 每张图价格">图像生成</button>
-    <button class="cat" disabled title="规划中">Agent</button>
-    <button class="cat" disabled title="规划中">具身 / VLA</button>
-  </div>
-</div>
-<nav class="wrap viewbar" role="tablist" aria-label="视图切换">
-  <button class="vtab ck-tab" role="tab" data-view="cricket" aria-selected="true">《赛博斗蛐蛐主榜》</button>
-  <button class="vtab sep" role="tab" data-view="cost" aria-selected="false"><span class="vno">1</span>智能分 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="allround" aria-selected="false"><span class="vno">2</span>AI 十项全能</button>
-  <button class="vtab" role="tab" data-view="price" aria-selected="false"><span class="vno">3</span>AIHOT评分 × 折算价</button>
-  <button class="vtab" role="tab" data-view="fact" aria-selected="false"><span class="vno">4</span>事实准确率 × 每任务成本</button>
-  <button class="vtab" role="tab" data-view="time" aria-selected="false"><span class="vno">5</span>智能分 × 每任务时间</button>
-  <button class="vtab" role="tab" data-view="ttft" aria-selected="false"><span class="vno">6</span>智能分 × TTFT</button>
-  <button class="vtab" role="tab" data-view="ttfat" aria-selected="false"><span class="vno">7</span>智能分 × TTFAT</button>
-  <button class="vtab sep" role="tab" data-view="tm" aria-selected="false">时光机</button>
-  <button class="vtab sep" role="tab" data-view="table" aria-selected="false">榜单</button>
-  <button class="vtab" role="tab" data-view="method" aria-selected="false">口径</button>
-</nav>
-
-<div class="wrap billbar" id="billbar" hidden>
-  <span class="ratio-label">每任务成本按</span>
-  <div class="seg seg-bill" role="group" aria-label="每任务成本计价方式">
-    <button type="button" data-bill="api" aria-pressed="true">API 计价</button>
-    <button type="button" data-bill="m20" aria-pressed="false">$20/月订阅折算价</button>
-    <button type="button" data-bill="m200" aria-pressed="false">$200/月订阅折算价</button>
-  </div>
-  <span class="bill-current" id="bill-current" aria-live="polite">当前计价：API 计价</span>
-  <details class="bill-note" id="bill-note"><summary>计价口径说明</summary><p>默认按 AA 官方 API 的每任务成本。订阅档按额度用满折算。海外旗舰 Claude、GPT、Gemini：$20/月档除以 25，$200/月档除以 50。国内各用各的：$20/月档智谱除以 6.1、千问除以 5.8、MiniMax 除以 2.3；$200/月档智谱除以 9.3、千问除以 6.4（千问按最高档 Pro 312 元，没有接近 1500 元的档）、MiniMax 除以 2.3。Kimi 按最新主力 K3.2 Flash 实测（199 元/月 ≈ 500 元 API 额度），两档统一除以 2.5。DeepSeek 没有订阅套餐，始终按 API 原价（1 倍），不除。Ling 3.3 Flash（InclusionAI）、腾讯、百度、阶跃、小米，以及 Meta、Mistral 等其他海外厂商，这次未测算倍率，不除。WorkBuddy 榜上没有对应模型，不挂到别的模型上。假设缓存输入 : 未缓存输入 : 输出 = 93 : 6 : 1。按额度全部用完计算；额度没用完时，实际单任务成本会更高。国内各家倍率来自 2026-12-25 调研；海外 25 倍 / 50 倍与 Kimi 2.5 倍为 2026-12-30 锁定口径。</p></details>
 </div>
 <main class="wrap" id="panels">
   <div class="panel" id="panel-cricket" role="tabpanel"></div>
@@ -591,7 +681,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
     <div class="panel chart" id="panel-tm-chart" hidden></div>
   </div>
   <div class="panel" id="panel-table" role="tabpanel" hidden>
-    <div class="chart-head"><h2>全量榜单</h2><span class="sub" id="tcount"></span><span class="sub">点表头排序；点行看详情；空值排最后。</span></div>
+    <div class="chart-head"><h2>全量榜单</h2><span class="sub" id="tcount"></span></div>
     <div class="tbl-wrap">
       <table id="tbl">
         <thead><tr>
@@ -622,7 +712,7 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
         <li><b>AIHOT评分</b>：aihot.news（卡兹克的评分标准）leaderboard __AIHOT_STATUS____AIHOT_DATE__ 快照__AIHOT_FLAG__，共 __NAIHOT__ 个模型，含开源标记与人民币三段价（缓存输入/输入/输出，¥/百万 Token）。v2.5.0 起同抓四个分类榜（编程/科研/专业办公/知识问答），分类子分进详情弹层；真人盲选（10%）无独立公开页。</li>
         <li><b>v2.22.0 《赛博斗蛐蛐主榜》固定四分位换算、折叠交互与移动端提速</b>：以 2026-12-29 快照 23 个正式模型为固定基准，将十项全能、AA 智能分、AIHOT 各自的 [0, Q1, Q2, Q3, 100] 分段线性换算到 [0, 25, 50, 75, 100]，再按 60% / 20% / 20% 整数精确合成（最终仅舍入一次），消除三榜离散度悬殊造成的排名失真与参考区错位。主榜默认仅展示「作者主观评分」，点击按钮后展开规则说明与三榜原始分；全部厂商 logo 内联进首页且时光机历史周按需懒加载，显著降低移动端首屏体积与请求数。</li>
         <li><b>v2.18.0 AI 十项全能（AI Decathlon，第 2 榜）</b>：B 站 UP 主自建限时编程 agent 榜（<a href="https://github.com/Wendystar0628/AI-All-Round-Bench" target="_blank" rel="noopener">Wendystar0628/AI-All-Round-Bench</a>，站点 <a href="https://octathlon.wendystars.com/decathlon/" target="_blank" rel="noopener">octathlon.wendystars.com</a>）：13 题 / 10 类各占 10%，每题限时 60–100 分钟、无人协助；7 道标准题由 GPT 6.1 Sol 判分，6 道主动设计题由 Sol 打分并建议 Claude Opus 5.5 独立实评后取平均。第 2 榜<b>按排名原样展示</b>总分、十类与十三题分项、零分/拒答原因与参测 harness，不做帕累托斩杀线、不与本站 AA 智能分混排。面板内成本为 UP 主实测口径（ModelDial 订阅额度折算 + 按 API 价折算），与本站 AA 每任务成本口径不同，仅在该面板内展示。UP 主自述：<b>仅供娱乐，不衡量模型综合能力</b>；缺失时停止构建，保留上次通过检查的版本。</li>
-        <li><b>v2.23.0 每任务成本的订阅计价</b>：第 1 榜、第 4 榜和榜单表的「每任务成本」可以在「API 计价」、「$20/月订阅折算价」、「$200/月订阅折算价」之间切换，默认是 API 计价。订阅档是把 API 每任务成本除以对应倍率。海外旗舰 Claude、GPT、Gemini 统一用 25 倍和 50 倍。国内智谱、千问、MiniMax 用各家自己的倍率；Kimi 按最新主力 K3.2 Flash 实测（199 元/月 ≈ 500 元 API 额度），两档统一用 2.5 倍。DeepSeek 没有订阅套餐，始终按 API 原价（1 倍）。Ling 3.3 Flash 等这次未测算倍率的模型不除。切换后图上的点、右侧「斩杀线上配置」清单、悬浮提示和榜单表同步重算，并标出当前计价模式。时光机仍显示当时的 API 成本。折算假设缓存输入 : 未缓存输入 : 输出 = 93 : 6 : 1，并按额度用满计算。</li>
+        <li><b>v2.23.0 每任务成本的订阅计价</b>（v2.26.0 扩展到所有价格 / 成本榜）：1 赛博斗蛐蛐主榜的「斩杀线」视图、2 智能分 × 每任务成本、4 AIHOT评分 × 折算价、5 事实准确率 × 每任务成本、时光机和榜单表，都可以在「API 计价」、「$20/月订阅折算价」、「$200/月订阅折算价」之间切换，默认是 API 计价。订阅档是把 API 价格除以对应倍率：$20/月档海外旗舰 Claude、GPT、Gemini 除以 25，$200/月档除以 50。海外旗舰 Claude、GPT、Gemini 统一用 25 倍和 50 倍。国内智谱、千问、MiniMax 用各家自己的倍率；Kimi 按最新主力 K3.2 Flash 实测（199 元/月 ≈ 500 元 API 额度），两档统一除以 2.5。DeepSeek 没有订阅套餐，始终按 API 原价（1 倍）。Ling 3.3 Flash 等这次未测算倍率的模型不除。切换后图上的点、右侧「斩杀线上配置」清单、悬浮提示和榜单表同步重算，并标出当前计价模式。时光机的历史成本也按同一倍率折算。折算假设缓存输入 : 未缓存输入 : 输出 = 93 : 6 : 1，并按额度用满计算。</li>
         <li><b>v2.18.2 成本口径统一 + 币种标志统一 + 十项全能换源</b>：① 「智能分 × 每任务成本」横轴<b>就是 AA 官方 API 的 <span class="num">cost_per_task.total_cost</span></b>（美元原值按固定汇率 6.7 折成人民币；订阅档除外），因此<b>不设「AA 官方口径」切换按钮</b>——默认即官方口径，只保留本站的每模型仅最高档 / 每榜前 30 / 起评线筛选。② <b>币种标志统一</b>：站内默认人民币，所有带币种的英文单位一律写 <span class="num">RMB</span>（切美元才写 USD），不再出现「人民币数值配 USD 标志」或 CNY 混用；榜单表头「折算价 ¥/M」随币种同步。③ 十项全能改抓<b>已发布站点数据</b>（仓库 gh-pages 分支 <span class="num">decathlon/data/</span>，与 octathlon.wendystars.com 逐字节一致），不再用落后的 main 分支 <span class="num">website/topics/decathlon/data</span>；面板含 Claude Opus 5.6，并新增「上游标注（评分员备注）」与每题限时提示。</li>
         <li><b>v2.19.0 斩杀镜时光机（只做第 1 榜）</b>：选项卡「时光机」按周回放「智能分 × 每任务成本」的历史快照，共 __NTM__ 周（2026-08-23 起每周日一档，另含「今天」站内最新快照）。数据源是 Wayback Machine 上 <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">AA 榜单页</a> 当时存档里内嵌的模型对象，不是今天的 API：每周取该周日 ±3 天内 status=200 的最近一档（同日取时间戳最早的一档），并过解析闸门（配置总数 ≥250、有数值智能分 ≥60、带每任务成本 ≥30）。<b>原样展示，不做修正</b>：历史页面未标注 AA 指数版本号，<b>分数只在本周内可比</b>，跨周横比仅供参考；2026-11-01 起 AA 页面把配置拆成「有智能分」与「只有分项成绩」两拨，有智能分的那拨只有 86~140 行，这是上游当时的状态，不补 0、不回填。厂商国家 / 开源标记 / logo / 官网沿用站内口径（名单外厂商记「其他」），每任务时间按站内口径由秒转分钟；不与 AIHOT、Epoch、十项全能混排，其余六榜不做时光机。</li>
         <li>每任务时间仅榜单页公开 __NBOARD__ 行有值，其余配置该列为空（空值不参与该图前沿，也不排在前面）。<b>单位是分钟</b>：AA 榜单页官方表头为 <span class="num">Time per Task Minutes</span>（官方说明"time per task in minutes"），不是秒；TTFT/TTFAT 才是秒。</li>
@@ -669,14 +759,6 @@ footer{border-top:1px solid var(--line);padding:6px 0;font-size:11px;color:var(-
     </div>
   </div>
 </main>
-<footer class="wrap">
-  <span class="foot-src">数据：十项全能 × AA × AIHOT × Epoch；辅助：Vectara / AA-Omniscience</span>
-  <span>快照 __SNAP__</span>
-  <span>每周日 12:00 自动刷新快照</span>
-  <span id="foot-ver">__VER__</span>
-  <a href="https://github.com/zhoujinq/model-cutline">GitHub</a>
-  <span class="atlas-link" id="atlas-link">看底层模型能力/价格榜留在本页；看具体 AI 工具怎么选、什么时候别用 → <a href="https://zhoujinq.github.io/ai-atlas/" target="_blank" rel="noopener noreferrer">《AI 图鉴》</a>（<a href="https://github.com/zhoujinq/ai-atlas" target="_blank" rel="noopener noreferrer">仓库</a>）</span>
-</footer>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="m-name">
   <div class="modal-back"></div>
   <div class="modal-card" id="modal-card"></div>

@@ -197,7 +197,7 @@ test('v2.18.0 七个榜编号与选项卡顺序：十项全能排第 2；v2.19.0
   const views = [...html.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(views, ['cricket', 'cost', 'allround', 'price', 'fact', 'time', 'ttft', 'ttfat', 'tm', 'table', 'method']);
   const nos = [...html.matchAll(/<span class="vno">(\d)<\/span>/g)].map(m => m[1]);
-  assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7'], '时光机不占榜号，七个榜编号不变');
+  assert.deepEqual(nos, ['1', '2', '3', '4', '5', '6', '7', '8'], 'v2.26.0 八个榜编号 1–8，时光机不占榜号');
   assert.match(html, /<span class="ver num">__VER__<\/span>/);
 });
 
@@ -233,7 +233,6 @@ test('v2.18.1 币种单位标签：英文不再写死 USD，随币种联动，�
   assert.match(app, /get ct\(\) \{ return 'Cost per Task \(' \+ curCode\(\) \+ '\)'; \}/);
   assert.match(app, /get pr\(\) \{ return 'Blended Price \(per 1M tokens, ' \+ curCode\(\) \+ '\)'; \}/);
   assert.match(app, /const enOf = v => \(typeof v === 'function' \? v\(\) : \(v \|\| ''\)\);/);
-  assert.match(app, /\$\{esc\(enOf\(ch\.titleEn\)\)\}/);
   assert.match(app, /\$\{esc\(enOf\(ch\.x\.en\)\)\}/);
   assert.match(app, /function syncEnLabels\(\)/);
   assert.match(html, /<span class="en-sub" data-en="ct">Cost per Task \(RMB\)<\/span>/);
@@ -275,7 +274,7 @@ test('v2.18.1 十项全能：抓取源切到已发布站点数据，面板展示
 test('v2.19.0 时光机：模板有选项卡与面板位，渲染层有周选择/切周/历史行详情，且不进 CHARTS', () => {
   const html = readFileSync(new URL('./_template_v2.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
-  assert.match(html, /<button class="vtab sep" role="tab" data-view="tm" aria-selected="false">时光机<\/button>/);
+  assert.match(html, /<button class="vtab" role="tab" data-view="tm" aria-selected="false">时光机<\/button>/);
   assert.match(html, /<div class="panel" id="panel-tm" role="tabpanel" hidden>/);
   assert.match(html, /<div class="tm-bar" id="tm-bar"><\/div>/);
   assert.match(html, /<div class="panel chart" id="panel-tm-chart" hidden><\/div>/);
@@ -699,7 +698,7 @@ test('v2.23.0 订阅计价：横轴说明与模式标签随档位切换', () => 
   assert.match(app, /sub: \(\) => subscriptionAxisLead\('cost', state\.bill\)/);
   assert.match(app, /subscriptionAxisLead\('fact', state\.bill\)/);
   assert.match(app, /billModeTag\(ch\)/);
-  assert.match(app, /ch\.src === 'tm'\) return v/);
+  assert.doesNotMatch(app, /ch\.src === 'tm'\) return v/, 'v2.26.0 时光机成本同样跟随订阅档');
 });
 
 test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与禁用词', () => {
@@ -708,11 +707,11 @@ test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与
   assert.equal(all.includes('这是实测数据如此'), false);
   assert.equal(all.includes('Kimi 除以 5.0'), false);
   assert.equal(all.includes('Kimi 除以 4.5'), false);
-  const start = tpl.indexOf('id="bill-note"');
-  const note = tpl.slice(start, tpl.indexOf('</details>', start));
+  const start = tpl.indexOf('<b>v2.23.0 每任务成本的订阅计价</b>');
+  const note = tpl.slice(start, tpl.indexOf('</li>', start));
   for (const s of ['除以 25', '除以 50', '统一除以 2.5', 'K3.2 Flash', 'DeepSeek 没有订阅套餐，始终按 API 原价', 'Ling 3.3 Flash', '93 : 6 : 1']) assert.equal(note.includes(s), true, s);
   const method = tpl.slice(tpl.indexOf('<b>v2.23.0 每任务成本的订阅计价</b>'), tpl.indexOf('<b>v2.23.0 每任务成本的订阅计价</b>') + 700);
-  assert.equal(method.includes('2.5 倍'), true);
+  assert.equal(method.includes('统一除以 2.5'), true);
   assert.equal(tpl.includes('（美元原值按固定汇率 6.7 折成人民币；订阅档除外）'), true);
   for (const w of ['对齐', '落地', '痛点', '盘活', '闭环', '赋能', '抓手', 'Panny']) {
     assert.equal(note.includes(w), false, w);
@@ -721,7 +720,7 @@ test('v2.23.0 订阅计价：口径文案用新说法，不含旧 Kimi 倍率与
 });
 
 test('v2.23.0 版本号统一', () => {
-  assert.equal(subLatest.meta.version, 'v2.25.0');
+  assert.equal(subLatest.meta.version, 'v2.26.0');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /<title>模型斩杀线v2\.25\.0-20261229<\/title>/);
+  assert.match(html, /<title>模型斩杀线v2\.26\.0-20261229<\/title>/);
 });

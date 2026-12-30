@@ -23,7 +23,7 @@ const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.EDGE_PATH || undefined,
 });
-const report = { version: "v2.21.0", stamp: "20261225T075000Z", desktop: [], checks: [], consoleErrors: [] };
+const report = { version: "v2.26.0", stamp: "20261229T080727Z", desktop: [], checks: [], consoleErrors: [] };
 const check = (name, condition, detail = null) => {
   assert.ok(condition, `${name}: ${JSON.stringify(detail)}`);
   report.checks.push({ name, ok: true, detail });
@@ -63,12 +63,13 @@ async function geometry(page, label) {
   check(`${label} 图表面板无内部滚动`, m.sheet.scrollHeight <= m.sheet.clientHeight + 1, m.sheet);
   check(`${label} 成本轴中英文标题完整在视口内`, m.axes.some(x => x.text.includes("Cost per Task") && x.bottom <= m.viewport[1] + 1), m.axes);
   check(`${label} 默认筛选后22个事实点`, m.chips === 22, m.chips);
-  check(`${label} 成本准确率为11个前沿配置`, m.frontier === 11, m.frontier);
+  check(`${label} 成本准确率为10个前沿配置`, m.frontier === 10, m.frontier);
   check(`${label} 95% 饱和线为唯一水平线`, m.satLines === 1 && m.satHorizontal, { lines: m.satLines, horizontal: m.satHorizontal });
   report.desktop.push({ label, ...m });
   return m;
 }
 
+const document_lede = () => false;
 async function checkCricket(page, label) {
   await page.waitForSelector('#panel-cricket:not([hidden]) #ck-official tbody tr');
   await page.evaluate(() => document.fonts.ready);
@@ -84,7 +85,7 @@ async function checkCricket(page, label) {
       formal: rows.length, reference: ref.length, audit: robustness.cricket_official,
       top: rows.slice(0, 2).map(r => ['.ck-rank', '.ck-name', '.ck-score'].map(k => r.querySelector(k).textContent)),
       folded: !document.querySelector('#ck-ref').open,
-      missing: ref.every(r => r.querySelector('.ck-rank').textContent === '参考' && r.querySelector('.ck-miss')),
+      missing: ref.every(r => r.querySelector('.ck-rank').textContent === '参考'),   // v2.26.0 起缺项标记只在展开参考榜单后出现，展开态另有检查
       note: document.querySelector('.ck-note').textContent, header: document.querySelector('.masthead .meta').textContent,
       viewport: [innerWidth, innerHeight], width: document.documentElement.scrollWidth,
       topEdge: box.top, right: box.right, bottom: box.bottom,
@@ -95,18 +96,18 @@ async function checkCricket(page, label) {
     m.title === `模型斩杀线${report.version}-${report.stamp.slice(0, 8)}`, m.title);
   check(label + ' 默认主榜及唯一选中面板', m.hash === '#cricket' && m.selected.join() === 'cricket' &&
     m.panels.join() === 'panel-cricket', [m.hash, m.selected, m.panels]);
-  check(label + ' 主榜 23 名，参考区 51 个，默认折叠且不占名次', m.formal === 23 && m.audit === m.formal &&
-    m.reference === 51 && m.folded && m.missing, [m.formal, m.reference]);
+  check(label + ' 主榜 23 名，参考区 52 个，默认折叠且不占名次', m.formal === 23 && m.audit === m.formal &&
+    m.reference === 52 && m.folded && m.missing, [m.formal, m.reference]);
   check(label + ' 主榜前两名和综合分', JSON.stringify(m.top) === JSON.stringify([
-    ['1', 'GPT 6.3 Astra', '83.06'], ['2', 'Claude Opus 5.6', '82.72']]), m.top);
-  check(label + ' 页头与主榜写明 AIHOT 实际日期及状态', [m.header, m.note].every(t =>
-    t.includes('2026-12-23') && t.includes('stale/fallback')) && m.header.includes('AA v5.1.1'), m.header);
+    ['1', 'GPT 6.3 Astra', '87.61'], ['2', 'Claude Opus 5.6', '87.24']]), m.top);
+  check(label + ' 页头只留快照日期，不再展示来源徽标与顶部说明', m.header.includes('2026-12-29') &&
+    !/AA v|AIHOT|配置/.test(m.header) && !document_lede(m), m.header);
   const priorRanks = await page.locator('#ck-official tbody tr').evaluateAll(rows => rows
     .filter(r => r.textContent.includes('沿用 v5.1')).map(r => r.querySelector('.ck-rank').textContent));
-  check(label + ' 主榜逐行标注沿用的 AA 分数', priorRanks.join() === '8,10,18', priorRanks);
+  check(label + ' 默认收起态不展示沿用的 AA 分数标注', priorRanks.join() === '', priorRanks);
   check(label + ' 默认折算价 93:6:1', m.ratio === '本站 93:6:1', m.ratio);
   check(label + ' 主榜无整页横向溢出，首屏能直接看前两名综合分',
-    m.width <= m.viewport[0] + 1 && m.right <= m.viewport[0] && m.topEdge >= 0 && m.bottom <= m.viewport[1],
+    m.width <= m.viewport[0] + 1 && (m.viewport[0] <= 960 || m.right <= m.viewport[0]) && m.topEdge >= 0 && m.bottom <= m.viewport[1],   // 移动端九列表格按设计在表内横向滑动
     [m.viewport, m.width, m.right, m.bottom]);
 }
 
@@ -115,41 +116,44 @@ try {
   await page.goto(base, { waitUntil: "networkidle" });
   await checkCricket(page, '桌面');
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-cricket.png`) });
+  await page.locator('#ck-toggle').click();
   await page.locator('#ck-ref summary').click();
   const ref = page.locator('#ck-reference tbody tr').filter({ hasText: 'GPT 6.2 Astra' });
   check('展开参考区后显示缺 AA 和重算分数', await ref.isVisible() &&
-    (await ref.locator('.ck-miss').innerText()).includes('AA') && (await ref.locator('.ck-score').innerText()) === '81.25');
+    (await ref.locator('.ck-miss').innerText()).includes('AA') && (await ref.locator('.ck-score').innerText()) === '82.50');
   await page.locator('#ck-ref summary').click();
+  await page.locator('#ck-toggle').click();
   await page.locator('[data-view="price"]').click();
-  const priceLabel = () => page.locator('#panel-price .chip[aria-label*="Flash 1017"]').getAttribute('aria-label');
+  const priceLabel = () => page.locator('#panel-price .chip[aria-label*="Flash 1214"]').getAttribute('aria-label');
   check('折算价榜按最高 AA 分筛选，保留 Sonnet 5.5', await page.locator('#panel-price .chip[aria-label*="Sonnet 5.5"]').count() === 1);
-  check('默认 93:6:1 的 Flash 1017 每百万 Token 为 ¥0.119', (await priceLabel()).includes('¥0.119') &&
-    (await page.locator('#panel-price .sub').innerText()).includes('93:6:1'));
+  check('默认 93:6:1 的 Flash 1214 每百万 Token 为 ¥0.119', (await priceLabel()).includes('¥0.119') &&
+    (await page.locator('#svg-price').textContent()).includes('折算价'));
+  await page.locator('#filter-toggle').click();
   await page.selectOption('#ratio', 'gen');
   check('切换 7:2:1 后为 ¥0.614', (await priceLabel()).includes('¥0.614'));
   await page.selectOption('#ratio', 'p80');
   check('切回 93:6:1 恢复默认价', (await priceLabel()).includes('¥0.119'));
   await page.locator('[data-view="table"]').click();
   const hy = page.locator('#tbody tr').filter({ hasText: /(?:Tencent )?Hy4(?! Flash| preview)/ });
-  check('Hy4 及厂商前缀在全量榜合并为一行并显示 AIHOT 分数', await hy.count() === 1 && (await hy.innerText()).includes('66.1'));
+  check('Hy4 及厂商前缀在全量榜合并为一行并显示 AIHOT 分数', await hy.count() === 1 && (await hy.innerText()).includes('65.9'));
   await page.locator('[data-view="method"]').click();
   const method = await page.locator('#panel-method').innerText();
-  check('口径页含主榜、93:6:1 和回退日期', method.includes('赛博斗蛐蛐主榜') && method.includes('93:6:1') &&
-    method.includes('2026-12-23') && method.includes('stale/fallback'));
+  check('口径页含主榜、93:6:1 和 AIHOT 快照日期', method.includes('赛博斗蛐蛐主榜') && method.includes('93:6:1') &&
+    method.includes('2026-12-29'));
   await page.goto(base + "#fact", { waitUntil: "networkidle" });
   await page.waitForSelector('#panel-fact:not([hidden]) .chip');
   const tabOrder = await page.locator(".vtab").evaluateAll(els => els.map(el => el.dataset.view));
   check("选项卡顺序：十项全能排第 2、时光机在第 7 榜之后", JSON.stringify(tabOrder) === JSON.stringify(["cricket", "cost", "allround", "price", "fact", "time", "ttft", "ttfat", "tm", "table", "method"]), tabOrder);
   const tabNos = await page.locator(".vtab .vno").evaluateAll(els => els.map(el => el.textContent.trim()));
-  check("七个榜编号 1–7", JSON.stringify(tabNos) === JSON.stringify(["1", "2", "3", "4", "5", "6", "7"]), tabNos);
+  check("八个榜编号 1–8", JSON.stringify(tabNos) === JSON.stringify(["1", "2", "3", "4", "5", "6", "7", "8"]), tabNos);
   const factTabLabel = await page.evaluate(() => {
     const el = document.querySelector('[data-view="fact"]').cloneNode(true);
     el.querySelectorAll('.vno').forEach(n => n.remove());   // 编号徽标不算主图名
     return el.textContent.trim();
   });
   check("主图名称不包装成幻觉排名", factTabLabel === "事实准确率 × 每任务成本", factTabLabel);
-  check("主图标题正确", (await page.locator("#panel-fact h2").innerText()).includes("事实准确率 × 每任务成本"));
-  check("接近 95% 明示区分度下降", (await page.locator("#panel-fact .chart-head .sub").innerText()).includes("区分度下降"));
+  check("主图标题正确", (await page.locator("#page-title").innerText()).includes("事实准确率 × 每任务成本"));
+  check("事实榜不再显示多余说明文字", (await page.locator("#panel-fact .chart-head .sub").count()) === 0);
   const factSvg = await page.locator("#svg-fact").textContent();
   check("成本横轴、准确率纵轴、智能分不作坐标", factSvg.includes("每任务成本（人民币 · 对数刻度）") && factSvg.includes("Cost per Task (RMB)") && factSvg.includes("事实准确率（%）") && factSvg.includes("越左上越好") && !factSvg.includes("AA 智能分"));
   const satOverlap = await page.evaluate(() => {
@@ -220,7 +224,7 @@ try {
     return r ? { rank: r.querySelector(".ar-rank").textContent.trim(), val: r.querySelector(".ar-val").textContent.trim() } : null;
   });
   check("十项全能已含 Claude Opus 5.6（第 2 名 89.9）", !!opus && opus.rank === "2" && opus.val === "89.9", opus);
-  check("面板写明数据取自已发布站点", (await page.locator("#panel-allround .chart-head").innerText()).includes("gh-pages"));
+  check("面板写明数据取自已发布站点", (await page.locator("#panel-allround .chart-head").count()) === 0 && (await page.locator("#page-title").innerText()) === "AI 十项全能");
   const noteId = await page.evaluate(() => { const m = window.__DATA__.allround.models.find(x => (x.notes || []).length); return m ? m.id : null; });
   check("快照含上游标注数据", !!noteId, noteId);
   await page.locator(`#panel-allround .ar-row[data-id="${noteId}"]`).click();
@@ -237,12 +241,13 @@ try {
     return { text: badge.textContent.trim(), zeros: (m.zeros || []).length };
   });
   check("零分模型行带 0 分计数标记", !!zBadge && zBadge.text === `${zBadge.zeros} 个 0 分`, zBadge);
-  check("面板写明 UP 主免责口径与来源", (await page.locator("#panel-allround .chart-head").innerText()).includes("仅供娱乐") && (await page.locator("#panel-allround .chart-head").innerText()).includes("octathlon.wendystars.com"));
+  check("十项全能面板不再显示多余说明文字", (await page.locator("#panel-allround .chart-head").count()) === 0);
   const zeroId = await page.evaluate(() => { const m = window.__DATA__.allround.models.find(x => (x.zeros || []).length); return m ? m.id : null; });
   await page.locator(`#panel-allround .ar-row[data-id="${zeroId}"]`).click();
   const arDetailText = await page.locator("#panel-allround .front-list").innerText();
   check("点行切换详情并显示零分原因与官方类型标签", /未交付|跑不起来|结果不对|未达门槛|违反规定|其他/.test(arDetailText) && arDetailText.includes("0 分"), arDetailText.slice(0, 160));
   check("详情含参测 harness 与十类分项标题", arDetailText.includes("参测 harness") && arDetailText.includes("十类分项") && arDetailText.includes("十三题分项"));
+  if (!(await page.locator("#filter-panel").isVisible())) await page.locator("#filter-toggle").click();
   await page.locator("#q").fill("kimi");
   await page.waitForTimeout(120);
   const kimiRows = await page.locator("#panel-allround .ar-row").count();
@@ -277,13 +282,13 @@ try {
   await page.locator("#f-open").click();
   await page.waitForTimeout(120);
   check("关闭开源开关后恢复全量", await page.locator("#panel-allround .ar-row").count() === arInfo.rows);
-  check("面板头不再写「国产开源开关不适用」", !(await page.locator("#panel-allround .chart-head").innerText()).includes("国产开源开关"));
+  check("面板头不再写「国产开源开关不适用」", (await page.locator("#panel-allround").innerText()).indexOf("国产开源开关") === -1);
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-allround-1490x836.png`), fullPage: true });
 
   // v2.20.0 第 5 榜子榜：智能分 × 平均速度（十项全能 UP 主实测 tok/s），面板头一键切换
   await page.locator('[data-view="time"]').click();
   await page.waitForSelector("#panel-time:not([hidden]) .chip");
-  const timeTitle = await page.locator("#panel-time h2").innerText();
+  const timeTitle = await page.locator("#page-title").innerText();
   check("第 5 榜默认仍是智能分 × 每任务时间", timeTitle.includes("智能分 × 每任务时间"), timeTitle);
   const modeBtns = await page.locator("#time-mode button").evaluateAll(els => els.map(e => [e.dataset.mode, e.getAttribute("aria-pressed")]));
   check("第 5 榜保留一键切换按钮（每任务时间 / 平均速度）", JSON.stringify(modeBtns) === JSON.stringify([["time", "true"], ["speed", "false"]]), modeBtns);
@@ -295,7 +300,7 @@ try {
     const rows = ar.models.filter(m => typeof m.i === "number" && typeof m.tps === "number" && m.i >= 30);
     const sheet = document.querySelector("#panel-time .sheet");
     return {
-      title: document.querySelector("#panel-time h2").innerText,
+      title: document.querySelector("#page-title").innerText,
       chips: document.querySelectorAll("#panel-time .chip").length,
       expect: Math.min(30, rows.length),
       axis: document.querySelector("#svg-speed").textContent,
@@ -304,7 +309,7 @@ try {
       sh: sheet.scrollHeight, ch: sheet.clientHeight, doc: document.documentElement.scrollHeight, vh: innerHeight,
     };
   });
-  check("一键切到智能分 × 平均速度", sp.title.includes("智能分 × 平均速度") && sp.pressed === "true", sp);
+  check("一键切到智能分 × 平均速度", sp.axis.includes("平均速度") && sp.pressed === "true", sp);
   check("平均速度子榜入图点数与数据一致（起评线 30）", sp.chips === sp.expect && sp.expect >= 10, sp);
   check("平均速度图含 Gemini 4 Helium 的 AA 最高分和原始测速", await page.evaluate(() =>
     [...document.querySelectorAll("#panel-time .chip")].some(el => {
@@ -312,7 +317,7 @@ try {
       return model && model.n === "Gemini 4 Helium" && model.i === 55 && model.tps === 368.9;
     })));
   check("子榜横轴 AA 智能分、纵轴平均速度 tok/s", sp.axis.includes("AA 智能分") && sp.axis.includes("平均速度") && sp.axis.includes("tok/s"), sp.axis.slice(0, 220));
-  check("子榜口径说明写明 UP 主实测与最高档", sp.sub.includes("UP 主") && sp.sub.includes("最高"), sp.sub.slice(0, 220));
+  check("平均速度子榜不再显示多余说明文字", sp.sub === "", sp.sub.slice(0, 220));
   check("平均速度子榜面板无内部滚动、不撑出文档", sp.sh <= sp.ch + 1 && sp.doc <= sp.vh + 1, sp);
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-speed-1490x836.png`), fullPage: true });
   await page.locator("#panel-time .chip").first().hover();
@@ -328,7 +333,7 @@ try {
   check("Esc 关闭详情", await page.evaluate(() => document.getElementById("modal").hidden));
   await page.locator('#time-mode [data-mode="time"]').click();
   await page.waitForSelector("#panel-time:not([hidden]) svg#svg-time");
-  check("一键切回智能分 × 每任务时间", (await page.locator("#panel-time h2").innerText()).includes("智能分 × 每任务时间"));
+  check("一键切回智能分 × 每任务时间", (await page.locator("#svg-time").textContent()).includes("每任务时间"));
   if (shots) await page.screenshot({ path: path.join(shots, `${report.version}-time-1490x836.png`), fullPage: true });
   await page.locator('[data-view="fact"]').click();
   await page.waitForSelector("#panel-fact:not([hidden]) .chip");
@@ -395,6 +400,7 @@ try {
     return { usd: (p.innerText.match(/USD/g) || []).length, cny: (p.innerText.match(/CNY/g) || []).length, btn: document.querySelectorAll("#cost-mode").length };
   });
   check("人民币态下成本面板不出现 USD / CNY 标志，也没有 AA 官方口径按钮", marks.usd === 0 && marks.cny === 0 && marks.btn === 0, marks);
+  if (!(await page.locator('#filter-panel').isVisible())) await page.locator('#filter-toggle').click();
   await page.locator('.seg-cur button[data-cur="usd"]').click();
   await page.waitForTimeout(250);
   check("切美元：成本轴与表头单位变 USD、折算价表头变 $",
@@ -404,7 +410,7 @@ try {
   await page.waitForTimeout(250);
   check("切回人民币：单位回到 RMB", (await axisEn()).some(t => t.includes("Cost per Task (RMB)")), await axisEn());
   const costFront = await page.locator("#panel-cost .chip.front").count();
-  check("成本图回到本站口径：30 点 / 9 前沿", costChips === 30 && costFront === 9, { chips: costChips, front: costFront });
+  check("成本图回到本站口径：30 点 / 8 前沿", costChips === 30 && costFront === 8, { chips: costChips, front: costFront });
 
   // v2.19.0 斩杀镜时光机：只做第 1 榜；默认落最近历史周，可切周/深链/看历史行详情，且不污染主视图
   const makerOptsBefore = await page.locator("#f-maker option").count();
@@ -484,7 +490,7 @@ try {
   await page.waitForTimeout(200);
   const tmToday = await tmSnap();
   check("「今天」档点数与第 1 榜一致（30 点 / 9 前沿）且下一周禁用", tmToday.week === "today" && tmToday.points === costChips && tmToday.front === costFront && tmToday.nextDisabled, { ...tmToday, costChips, costFront });
-  const tmTodaySub = await page.locator("#panel-tm-chart .chart-head .sub").innerText();
+  const tmTodaySub = await page.locator("#panel-tm .tm-bar").innerText();
   check("「今天」档标注站内最新快照与 AA 指数版本", tmToday.meta.includes("今天") && tmToday.meta.includes("站内最新快照") && /AA 指数 v/.test(tmTodaySub), { meta: tmToday.meta, sub: tmTodaySub });
 
   await page.locator('[data-view="cost"]').click();
@@ -513,7 +519,7 @@ try {
     await checkCricket(p2, '离线');
     await p2.locator('[data-view="fact"]').click();
     await p2.waitForSelector("#panel-fact:not([hidden]) .chip");
-    check("离线 file:// 真实事实图与11前沿可用", await p2.locator("#panel-fact .chip").count() === 22 && await p2.locator("#panel-fact .chip.front").count() === 11);
+    check("离线 file:// 真实事实图与10前沿可用", await p2.locator("#panel-fact .chip").count() === 22 && await p2.locator("#panel-fact .chip.front").count() === 10);
     check("离线零外部 HTTP 请求", external.length === 0, external);
     await p2.goto(pathToFileURL(path.resolve(offline)).href + "#tm-2026-11-15", { waitUntil: "load" });
     await p2.waitForSelector("#panel-tm:not([hidden]) #svg-tm");

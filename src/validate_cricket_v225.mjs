@@ -44,7 +44,7 @@ async function platformFonts(c, p, sel) {
 async function headerEdges(p) {
   return p.evaluate(() => {
     const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
-    const els = [...document.querySelectorAll('.masthead .meta span, .toolbar .cats .cat, .viewbar .vtab, #panel-cricket .ck-head button, #panel-cricket .ck-head h2')].filter(vis);
+    const els = [...document.querySelectorAll('.masthead .meta span, .toolbar .cats .cat, .viewbar .vtab, #page-head button, #page-head h2')].filter(vis);
     const bad = els.filter(el => { const r = el.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; })
       .map(el => [el.textContent.trim(), Math.round(el.getBoundingClientRect().right)]);
     const clippedText = els.filter(el => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflow !== 'visible').map(el => el.textContent.trim());
@@ -56,20 +56,20 @@ try {
   for (const [w, h] of [[1280, 800], [1440, 900], [1536, 864], [1920, 1080]]) {
     const { c, p } = await open(base + '#cricket', w, h);
     const ui = await p.evaluate(() => {
-      const h2 = document.querySelector('#panel-cricket .ck-head h2');
+      const h2 = document.querySelector('#page-head h2');
       const r = h2.getBoundingClientRect();
-      const left = document.querySelector('#panel-cricket .ck-head-left').getBoundingClientRect();
+      const left = document.querySelector('#page-head .ck-head-left').getBoundingClientRect();
       const right = document.querySelector('#ck-toggle').getBoundingClientRect();
       const heads = [...document.querySelectorAll('#ck-official thead th')].map(x => x.querySelector('.ck-th-label')?.childNodes[0]?.textContent.trim());
       const panelText = document.querySelector('#panel-cricket').innerText;
       return {
         title: h2.textContent.trim(), center: (r.left + r.right) / 2, vw: innerWidth,
         font: getComputedStyle(h2).fontFamily, brandFont: getComputedStyle(document.querySelector('.brand')).fontFamily,
-        leftHasSwitches: !!document.querySelector('#panel-cricket .ck-head-left #ck-f-cn') && !!document.querySelector('#panel-cricket .ck-head-left #ck-f-open'),
+        leftHasSwitches: !!document.querySelector('#page-head .ck-head-left #f-cn') && !!document.querySelector('#page-head .ck-head-left #f-open'),
         leftRight: left.right, rightLeft: right.left, h2Left: r.left, h2Right: r.right,
-        cnLabel: document.querySelector('#ck-f-cn').innerText.trim(), openLabel: document.querySelector('#ck-f-open').innerText.trim(),
-        cnRole: document.querySelector('#ck-f-cn').getAttribute('role'),
-        heads, sub: document.querySelector('#panel-cricket .ck-sub')?.textContent.trim(),
+        cnLabel: document.querySelector('#f-cn').innerText.trim(), openLabel: document.querySelector('#f-open').innerText.trim(),
+        cnRole: document.querySelector('#f-cn').getAttribute('role'),
+        heads, sub: document.querySelector('#page-sub')?.textContent.trim(),
         bar: !!document.querySelector('#panel-cricket .ck-bar'), caption: !!document.querySelector('#panel-cricket caption'),
         panelText, btn: document.querySelector('#ck-toggle').textContent.trim(), hidden: document.querySelector('#ck-rule-box').hidden,
         rows: document.querySelectorAll('#ck-official tbody tr').length,
@@ -80,7 +80,7 @@ try {
     check(`${w} 开关在标题左侧、规则按钮在标题右侧`, ui.leftHasSwitches && ui.leftRight <= ui.h2Left && ui.rightLeft >= ui.h2Right, ui);
     check(`${w} 开关文字与样式同其他榜`, ui.cnLabel === '国产模型' && ui.openLabel === '开源模型' && ui.cnRole === 'switch', ui);
     check(`${w} 标题字体栈与站名一致`, ui.font === ui.brandFont, [ui.font, ui.brandFont]);
-    const fh = await platformFonts(c, p, '#panel-cricket .ck-head h2');
+    const fh = await platformFonts(c, p, '#page-head h2');
     const fb = await platformFonts(c, p, '.brand');
     check(`${w} 标题每个字都用 Maple Mono CN 渲染，无回退字体`, fh.length === 1 && fh[0].familyName === 'Maple Mono CN' && fb[0].familyName === 'Maple Mono CN', { fh, fb });
     check(`${w} 九列表头顺序不变`, JSON.stringify(ui.heads) === JSON.stringify(HEAD), ui.heads);
@@ -106,21 +106,21 @@ try {
       return m;
     });
     const expect = (rows, f) => rows.every(r => f(flags[r.name] || {}));
-    await p.click('#ck-f-cn');
+    await p.click('#f-cn');
     let rows = await rowsOf(p);
-    check('国产模型：只剩国产模型，且非空', rows.length > 0 && rows.length < 23 && expect(rows, f => f.cn) && (await p.getAttribute('#ck-f-cn', 'aria-checked')) === 'true', rows.map(r => r.name));
+    check('国产模型：只剩国产模型，且非空', rows.length > 0 && rows.length < 23 && expect(rows, f => f.cn) && (await p.getAttribute('#f-cn', 'aria-checked')) === 'true', rows.map(r => r.name));
     check('国产模型：保留正式主榜原名次与方向排名', rows.every(r => r.rank === rankOf[r.name] && r.pills.join('|') === pillsOf[r.name]), rows);
     check('国产模型：筛选时显示数量', (await p.locator('#ck-count').innerText()).includes(`${rows.length} / 23`), await p.locator('#ck-count').innerText());
     const cnNames = rows.map(r => r.name).sort();
-    await p.click('#ck-f-cn');
+    await p.click('#f-cn');
     rows = await rowsOf(p);
-    check('关闭国产模型后恢复 23 行', rows.length === 23 && (await p.locator('#ck-count').count()) === 0, rows.length);
-    await p.click('#ck-f-open');
+    check('关闭国产模型后恢复 23 行', rows.length === 23 && (await p.locator('#ck-count').isVisible()) === false, rows.length);
+    await p.click('#f-open');
     rows = await rowsOf(p);
     check('开源模型：只剩开源模型，且非空', rows.length > 0 && rows.length < 23 && expect(rows, f => f.o), rows.map(r => r.name));
     check('开源模型：保留正式主榜原名次与方向排名', rows.every(r => r.rank === rankOf[r.name] && r.pills.join('|') === pillsOf[r.name]), rows);
     const openNames = rows.map(r => r.name).sort();
-    await p.click('#ck-f-cn');
+    await p.click('#f-cn');
     rows = await rowsOf(p);
     const both = cnNames.filter(n => openNames.includes(n));
     check('国产 + 开源：只剩同时满足两者的模型', JSON.stringify(rows.map(r => r.name).sort()) === JSON.stringify(both) && rows.length > 0, { got: rows.map(r => r.name), both });
@@ -136,13 +136,13 @@ try {
     await p.waitForSelector('#ck-official tbody tr');
     rows = await rowsOf(p);
     check('回到主榜后筛选仍生效', JSON.stringify(rows.map(r => r.name).sort()) === JSON.stringify(both), rows.map(r => r.name));
-    await p.click('#ck-f-cn');
-    await p.click('#ck-f-open');
+    await p.click('#f-cn');
+    await p.click('#f-open');
     rows = await rowsOf(p);
     const neon = rows.findIndex(r => r.name === 'Gemini 4 Neon'), sol = rows.findIndex(r => r.name === 'GPT 6.2 Sol');
     check('关闭筛选后 23 行，Gemini 4 Neon 仍在 GPT 6.2 Sol 之前', rows.length === 23 && neon >= 0 && sol > neon, [rows.length, neon, sol]);
     // 排序在筛选下仍可用
-    await p.click('#ck-f-cn');
+    await p.click('#f-cn');
     await p.click('#ck-official th[data-sort="speed"]');
     rows = await rowsOf(p);
     check('筛选后点击表头仍可排序', rows.length === cnNames.length && (await p.getAttribute('#ck-official th[data-sort="speed"]', 'aria-sort')) === 'descending', rows.map(r => r.name));
@@ -166,8 +166,8 @@ try {
 
   // 其他榜：三档计价保留，工具条开关仍在
   {
-    const { c, p } = await open(base + '#cost', 1440, 900, '.seg-bill button');
-    const bills = await p.evaluate(() => [...document.querySelectorAll('.seg-bill button')].map(b => b.textContent.trim()));
+    const { c, p } = await open(base + '#cost', 1440, 900, '.seg-bill button[data-bill]');
+    const bills = await p.evaluate(() => [...document.querySelectorAll('#billbar .seg-bill button')].map(b => b.textContent.trim()));
     check('三档计价按钮保留', JSON.stringify(bills) === JSON.stringify(['API 计价', '$20/月订阅折算价', '$200/月订阅折算价']), bills);
     const sw = await p.evaluate(() => [document.querySelector('#f-cn').getBoundingClientRect().width > 0, document.querySelector('#f-open').getBoundingClientRect().width > 0]);
     check('其他榜工具条的国产/开源开关仍在', sw[0] && sw[1], sw);
@@ -180,11 +180,11 @@ try {
   {
     const { c, p } = await open(base + '#cricket', 390, 844);
     const m = await p.evaluate(() => {
-      const h2 = document.querySelector('#panel-cricket .ck-head h2').getBoundingClientRect();
-      const cn = document.querySelector('#ck-f-cn').getBoundingClientRect();
-      const op = document.querySelector('#ck-f-open').getBoundingClientRect();
+      const h2 = document.querySelector('#page-head h2').getBoundingClientRect();
+      const cn = document.querySelector('#f-cn').getBoundingClientRect();
+      const op = document.querySelector('#f-open').getBoundingClientRect();
       const btn = document.querySelector('#ck-toggle').getBoundingClientRect();
-      return { sw: document.documentElement.scrollWidth, vw: innerWidth, center: (h2.left + h2.right) / 2, title: document.querySelector('#panel-cricket .ck-head h2').textContent.trim(),
+      return { sw: document.documentElement.scrollWidth, vw: innerWidth, center: (h2.left + h2.right) / 2, title: document.querySelector('#page-head h2').textContent.trim(),
         cn: cn.toJSON(), op: op.toJSON(), btn: btn.toJSON() };
     });
     check('移动端 390 无整页横向溢出', m.sw <= m.vw + 1, m);
@@ -195,7 +195,7 @@ try {
     const me = await p.evaluate(() => [...document.querySelectorAll('.masthead .meta span, .toolbar .cats .cat')].filter(el => el.getBoundingClientRect().width > 0)
       .map(el => [el.textContent.trim(), Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().right)]).filter(([, l, r]) => l < 0 || r > innerWidth));
     check('移动端顶栏与分类按钮无裁切', me.length === 0, me);
-    await p.click('#ck-f-cn');
+    await p.click('#f-cn');
     const rows = await rowsOf(p);
     check('移动端国产开关生效', rows.length > 0 && rows.length < 23, rows.length);
     await c.close();
@@ -203,9 +203,9 @@ try {
 
   if (offline) {
     const { c, p } = await open(pathToFileURL(path.resolve(offline)).href + '#cricket', 1440, 900);
-    const t = await p.evaluate(() => document.querySelector('#panel-cricket .ck-head h2').textContent.trim());
-    const fh = await platformFonts(c, p, '#panel-cricket .ck-head h2');
-    await p.click('#ck-f-open');
+    const t = await p.evaluate(() => document.querySelector('#page-head h2').textContent.trim());
+    const fh = await platformFonts(c, p, '#page-head h2');
+    await p.click('#f-open');
     const rows = await rowsOf(p);
     check('离线版标题、字体与开源开关一致', t === '赛博斗蛐蛐主榜' && fh.length === 1 && fh[0].familyName === 'Maple Mono CN' && rows.length > 0 && rows.length < 23, { t, fh, n: rows.length });
     await c.close();

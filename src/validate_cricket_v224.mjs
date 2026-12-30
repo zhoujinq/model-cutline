@@ -81,8 +81,8 @@ try {
     await c.close();
   }
   {
-    const { c, p } = await open(base + '#cost', 1920, 1080, '.seg-bill button');
-    const bills = await p.evaluate(() => [...document.querySelectorAll('.seg-bill button')].map(b => b.textContent.trim()));
+    const { c, p } = await open(base + '#cost', 1920, 1080, '.seg-bill button[data-bill]');
+    const bills = await p.evaluate(() => [...document.querySelectorAll('#billbar .seg-bill button')].map(b => b.textContent.trim()));
     check('三档计价按钮保留', JSON.stringify(bills) === JSON.stringify(['API 计价', '$20/月订阅折算价', '$200/月订阅折算价']), bills);
     const w = await p.evaluate(() => [document.querySelector('main .wrap, main').getBoundingClientRect().width, innerWidth, document.documentElement.scrollWidth]);
     check('第 1 榜宽屏无横向溢出', w[2] <= w[1] + 1, w);

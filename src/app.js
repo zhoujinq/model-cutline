@@ -6,7 +6,9 @@ const state = { q: '', cn: false, open: false, pm: 'p80', view: 'cricket', minI:
                 maker: 'all', country: 'all', eff: 'all', topOnly: true, cur: 'cny', cat: 'llm',
                 speed: false,
                 bill: 'api',    // v2.23.0 订阅计价：api 默认；m20 = $20/月订阅折算价；m200 = $200/月订阅折算价
-                ckDetails: false,   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
+                ckDetails: false,
+                ckView: 'table',    // v2.26.0 主榜视图：table=榜单（默认），cutline=斩杀线
+                filtersOpen: false, // v2.26.0 「更多筛选」默认收起   // v2.20.0 第 5 榜子榜：false=每任务时间，true=平均速度（十项全能 UP 主实测）
                 sort: { k: 'i', dir: -1 } };
 const AH = META.sources.aihot || {};
 const AUDIT = META.robustness || {};
@@ -114,11 +116,12 @@ const SPEED = { id: 'speed', panelId: 'panel-time', src: 'allround', title: '智
 /* v2.23.0 订阅计价：只折算每任务成本图（第 1 榜、第 4 榜）；时光机保留当时的 API 每任务成本。 */
 function costForBill(d, ch) {
   const v = d.ct;
-  if (!ch || ch.src === 'tm') return v;
+  if (!ch) return v;   // v2.26.0：时光机的每任务成本同样跟随订阅档
   return subscriptionCost(v, d.c, state.bill);
 }
 function xval(d, ch) {
-  if (ch.id === 'price') return blendPrice(d, state.pm);
+  // v2.26.0：折算价榜同样按订阅档倍率折算
+  if (ch.id === 'price') { const v = blendPrice(d, state.pm); return v == null ? v : subscriptionCost(v, d.c, state.bill); }
   if (ch.x.f === 'ct') return costForBill(d, ch);
   return d[ch.x.f];
 }
@@ -165,6 +168,7 @@ function passes(d, ch) {
   return true;
 }
 function points(ch) {
+  if (ch.src === 'cricketcut') return cricketCutlineRows();
   const src = { aa: D.aa, fact: D.facts || [], aihot: D.aihot, image: D.image || [], video: D.video || [],
                 tm: TM.rows, allround: (D.allround && D.allround.models) || [] }[ch.src];   // v2.19.0：时光机按图取源，历史行不污染主视图的 D.aa
   let arr = src.filter(d => passes(d, ch)).map(d => ({ ...d, _x: xval(d, ch), _y: yval(d, ch) }))
@@ -210,7 +214,7 @@ function renderChart(ch, animate) {
     const maxAccuracy = Math.max(...pts.map(p => p._y));
     if (maxAccuracy >= 90) sub += ` 当前最高 ${fmt.score(maxAccuracy)}%，接近 95%：区分度下降。`;
   }
-  const head = `<div class="chart-head"><h2>${esc(ch.title)}<span class="en-sub">${esc(enOf(ch.titleEn))}</span></h2><span class="sub">${esc(sub)}</span>${aux}${modeSeg}</div>`;
+  const head = (aux || modeSeg) ? `<div class="chart-head chart-tools">${aux}${modeSeg}</div>` : '';
   if (!pts.length) {
     panel.innerHTML = head + `<div class="sheet"><svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="tick">当前筛选下没有可用数据；未收录不补 0</text></svg></div><aside class="front-list"></aside>`;
     return;
@@ -264,7 +268,7 @@ function renderChart(ch, animate) {
   };
   shown.forEach(p => { g += chip(p, frIds.has(p._id)); });
 
-  const scoreOf = p => ch.id === 'fact' ? p._y : ((ch.y.f === 'i' || ch.y.f === 'sc') ? p._y : p._x);
+  const scoreOf = p => (ch.id === 'fact' || ch.id === 'ckcut') ? p._y : ((ch.y.f === 'i' || ch.y.f === 'sc') ? p._y : p._x);
   const labeled = labelBins(fr, scoreOf, 2);
   const placed = [];
   const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
@@ -371,14 +375,14 @@ function tableRows() {
   const base = D.aa.filter(d => passes(d, null));
   const rows = (state.topOnly ? bestPerModel(base, d => nk(d.n) + '|' + nk(d.c), d => d.i) : base).map(d => {
     const a = AIHOT_BY_NAME.get(modelKey(d));
-    return { ...d, ct: subscriptionCost(d.ct, d.c, state.bill), sc: a ? a.sc : null, pr: a ? blendPrice(a, state.pm) : null,
+    return { ...d, ct: subscriptionCost(d.ct, d.c, state.bill), sc: a ? a.sc : null, pr: a && blendPrice(a, state.pm) != null ? subscriptionCost(blendPrice(a, state.pm), d.c, state.bill) : null,
              cn: d.cn || (a && a.cn), o: d.o || (a && a.o) };
   });
   const seen = new Set(rows.map(modelKey));
   D.aihot.filter(d => passes(d, null)).forEach(a => {
     if (seen.has(modelKey(a))) return;
     rows.push({ ...a, i: null, ct: null, tpt: null, ttft: null, ttfat: null, t: null,
-                pr: blendPrice(a, state.pm) });
+                pr: blendPrice(a, state.pm) == null ? null : subscriptionCost(blendPrice(a, state.pm), a.c, state.bill) });
   });
   return rows;
 }
@@ -705,7 +709,7 @@ function showTip(node) {
   } else {
     h += line('AIHOT评分' + en(EN.sc), fmt.score(d.sc)) +
          line('缓存/输入/输出' + en('Cache / Input / Output'), moneyCur(d.cache, 'cny') + ' / ' + moneyCur(d.inp, 'cny') + ' / ' + moneyCur(d.out, 'cny')) +
-         line('折算价（' + RATIOS[state.pm].label + '）' + en(EN.pr), moneyCur(blendPrice(d, state.pm), 'cny')) +
+         line('折算价（' + RATIOS[state.pm].label + '）' + en(EN.pr), moneyCur(blendPrice(d, state.pm) == null ? null : subscriptionCost(blendPrice(d, state.pm), d.c, state.bill), 'cny')) +
          line('评测覆盖' + en(EN.cov), d.cov == null ? '—' : d.cov + ' 项');
   }
   tip.innerHTML = h + '</dl>';
@@ -798,7 +802,7 @@ function renderAllround() {
   const panel = document.getElementById('panel-allround');
   if (!panel) return;
   if (AR.status) {   // 上游缺失：空态说明，绝不拿旧值补位
-    panel.innerHTML = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2><span class="sub">${esc(AR.status)}</span></div>
+    panel.innerHTML = `
       <div class="aux-empty">${esc(AR.error || '上游数据缺失，本周不展示；不拿旧值补位。')}</div>`;
     return;
   }
@@ -807,8 +811,7 @@ function renderAllround() {
   const testing = rows.filter(d => !num(d.total));
   if (!arState.id || !rows.some(d => d.id === arState.id)) arState.id = ranked.length ? ranked[0].id : null;
   const cur = rows.find(d => d.id === arState.id) || null;
-  const head = `<div class="chart-head"><h2>AI 十项全能（AI Decathlon）</h2>
-    <span class="sub">13 题 / 10 类各占 10% · 已排名 ${esc((AR.counts || {}).ranked || ranked.length)} 个模型 · 数据更新 ${esc(AR.updated || '—')} · 数据取自已发布站点（${esc(AR.source_branch || 'gh-pages')} 分支，与线上逐字节一致） · 来源 <a href="${esc(safeUrl(AR.site) || 'https://octathlon.wendystars.com/decathlon/')}" target="_blank" rel="noopener noreferrer">octathlon.wendystars.com</a> · <a href="${esc(safeUrl(AR.repo) || 'https://github.com/Wendystar0628/AI-All-Round-Bench')}" target="_blank" rel="noopener noreferrer">GitHub</a> · 限时编程 agent 挑战（每题 60–100 分钟、无人协助），UP 主自述「仅供娱乐，不衡量模型综合能力」。本榜不适用起评线 / 思考档 / 折算价 / 币种；搜索、厂商、国家、国产、开源筛选有效（国产沿用本榜上游地区标记，开源沿用站内定源口径）。</span></div>`;
+  const head = '';
   const rowHtml = d => {
     const sel = d.id === arState.id;
     const logo = d.logo
@@ -1006,9 +1009,45 @@ function ckOob(val, idx) {
   const [lo, hi] = CRICKET_BASE_RANGE[idx];
   return (val < lo || val > hi) ? '<span class="ck-oob" title="超出基准样本范围">外</span>' : '';
 }
+
+/* v2.26.0 主榜「斩杀线」：纵轴＝主榜综合评分（作者主观评分），横轴＝AIHOT 93:6:1 折算价（人民币），
+   订阅档按与其他榜完全相同的 subscriptionCost 倍率折算。只画正式主榜模型，国产/开源开关同样生效。 */
+const CK_AIHOT = (() => {
+  const m = new Map();
+  for (const a of D.aihot || []) {
+    const mk = cricketKey(a.n), ck = makerKey(a.c), k = mk ? JSON.stringify([mk, ck]) : '';
+    if (!k) continue;
+    const prev = m.get(k);
+    if (!prev || (isValidCricketVal(a.sc) && (!isValidCricketVal(prev.sc) || a.sc > prev.sc))) m.set(k, a);
+  }
+  return m;
+})();
+const CKCUT = { id: 'ckcut', panelId: 'panel-cricket', src: 'cricketcut', title: '赛博斗蛐蛐主榜 · 斩杀线', tier: 'budget',
+  x: { f: 'pr', better: 'low', log: true, label: () => `93:6:1 折算价（${curName()} / 百万 Token · 对数刻度）`, en: () => 'Blended Price 93:6:1 (per 1M tokens, ' + curCode() + ')', fmt: v => moneyCur(v, 'cny') },
+  y: { f: 'score', better: 'high', log: false, label: '综合评分（作者主观评分）', en: 'Main Board Score', fmt: v => Number(v).toFixed(2) },
+  good: { c: 'tl', t: '越左上越好', s: '更便宜 · 更聪明' } };
+function cricketCutlineRows() {
+  const board = cricketBoard(AR.models || [], D.aa || [], D.aihot || []);
+  return board.official.filter(d => (!state.cn || !!d.cn) && (!state.open || !!d.o)).map(d => {
+    const a = CK_AIHOT.get(d.key);
+    const base = a ? blendPrice(a, 'p80') : null;
+    const pr = base == null ? null : subscriptionCost(base, d.c, state.bill);
+    const aa = d.aa_slug ? (D.aa || []).find(x => x.slug === d.aa_slug) : null;
+    return { ...d, pr, _id: aa ? aa._id : (a ? a._id : ''), _x: pr, _y: d.score100 / 100, e: d.aa_e || '' };
+  }).filter(d => num(d._x) && d._x > 0 && num(d._y));
+}
+function renderCricketCutline(panel) {
+  panel.classList.remove('ck-expanded');
+  renderChart(CKCUT, false);
+}
+
 function renderCricket() {
   const panel = document.getElementById('panel-cricket');
   if (!panel) return;
+  const cut = state.ckView === 'cutline';
+  panel.classList.toggle('ck-cutline', cut);
+  panel.classList.toggle('chart', cut);
+  if (cut) { renderCricketCutline(panel); return; }
   const board = cricketBoard(AR.models || [], D.aa || [], D.aihot || []);
   const expanded = !!state.ckDetails;
   panel.classList.toggle('ck-expanded', expanded);
@@ -1039,16 +1078,18 @@ function renderCricket() {
     const t = hi > lo ? (v - lo) / (hi - lo) : 1;
     const rk = !ref && d.domRank && d.domRank[k] != null ? d.domRank[k] : null;
     const tier = rk == null ? '' : rk === 1 ? ' ck-r1' : rk <= 3 ? ' ck-r3' : rk <= 10 ? ' ck-r10' : '';
-    return '<td class="ck-dom" data-col="' + k + '" style="--t:' + t.toFixed(3) + '">' +
-      '<span class="ck-dom-in"><span class="ck-dom-v num">' + esc(v.toFixed(1)) + '</span>' +
+    // v2.26.0：四个方向只显示排名，不再显示具体得分；参考区不参与方向排名，显示「—」。
+    return '<td class="ck-dom ck-dom-rank" data-col="' + k + '" style="--t:' + t.toFixed(3) + '">' +
       (rk != null ? '<span class="ck-pill' + tier + '">#' + rk + '</span>' : '<span class="ck-pill ck-pill-na">—</span>') +
-      '</span><span class="ck-meter" aria-hidden="true"><i style="width:' + Math.round(8 + 92 * t) + '%"></i></span></td>';
+      '</td>';
   };
   const dash = '<span class="ck-dash">—</span>';
+  // v2.26.0：正式主榜与参考区里最新的上线日期，用强调色标出。
+  const latestRel = board.official.map(d => d.rel).filter(Boolean).sort().pop() || null;
   const tr = (d, ref) => '<tr class="' + (!ref && d.rank <= 3 ? 'ck-podium ck-p' + d.rank : '') + '">' +
     '<td class="ck-rank num" data-col="rank">' + (ref ? '参考' : '<span class="ck-rank-badge">' + d.rank + '</span>') + '</td>' +
     '<td class="ck-model" data-col="name">' + logo(d) + '<span class="ck-model-txt"><b class="ck-name">' + esc(d.n) + '</b><span class="ck-src">' + esc(d.c || '') + (ref ? miss(d) : '') + '</span></span></td>' +
-    '<td class="num-c ck-rel" data-col="rel">' + (d.rel ? esc(d.rel) : dash) + '</td>' +
+    '<td class="num-c ck-rel" data-col="rel">' + (d.rel ? (d.rel === latestRel ? '<span class="ck-rel-new" title="最新上线">' + esc(d.rel) + '</span>' : esc(d.rel)) : dash) + '</td>' +
     '<td class="num-c ck-speed" data-col="speed">' + (d.tps != null ? esc(d.tps.toFixed(1)) + '<small> tok/s</small>' : dash) + '</td>' +
     CRICKET_DOMAINS.map(([k]) => domCell(d, k, ref)).join('') +
     '<td class="num-c ck-score" data-col="score"><span class="ck-score-v">' + esc(formatScore100(d.score100)) + '</span></td>' +
@@ -1068,7 +1109,7 @@ function renderCricket() {
   };
   const thead = '<thead><tr>' + th('rank', '名次', '', 'num-h') + th('name', '模型') +
     th('rel', '上线日期', '', 'num-h') + th('speed', '平均速度', 'tok/s', 'num-h') +
-    CRICKET_DOMAINS.map(([k, label]) => th(k, label, '主观评分 · 排名', 'num-h ck-th-dom')).join('') +
+    CRICKET_DOMAINS.map(([k, label]) => th(k, label, '排名', 'num-h ck-th-dom')).join('') +
     th('score', '综合评分', '作者主观评分', 'num-h ck-th-score') +
     (expanded
       ? ('<th class="num-h ck-refsrc">十项全能<span class="en-sub">' + esc(arDate) + '</span></th>' +
@@ -1091,11 +1132,7 @@ function renderCricket() {
   const body = official.length
     ? official.map(d => tr(d, false)).join('')
     : '<tr class="ck-empty"><td colspan="' + (expanded ? 12 : 9) + '">当前筛选下没有模型</td></tr>';
-  panel.innerHTML = '<div class="ck-head">' +
-    '<div class="ck-head-left">' + sw('ck-f-cn', '', state.cn, '国产模型') + sw('ck-f-open', ' sw-open', state.open, '开源模型') + countBadge + '</div>' +
-    '<div class="ck-head-mid"><h2>赛博斗蛐蛐主榜</h2><p class="ck-sub">作者主观评分，仅供参考</p></div>' +
-    '<div class="ck-head-right"><button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
-    (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button></div></div>' +
+  panel.innerHTML = '' +
     '<div class="ck-note" id="ck-rule-box"' + (expanded ? '' : ' hidden') + '>' +
     '<div><b>评分规则（固定四分位换算）：</b>' + esc(CRICKET_RULE_TEXT) + '</div>' +
     '<div class="ck-domain-rule"><b>四个方向的主观评分与排名：</b>编程、科研、专业办公、知识问答分别取 AIHOT 对应分类榜的原始分（科研对应 AIHOT 的「科研」分类，字段 reasoning），不做换算，保留一位小数。方向排名只在正式主榜的 ' + board.official.length + ' 个模型内计算，分数高者靠前，同分并列、下一名跳号；参考区模型显示方向分但不参与方向排名。AIHOT 未给出的方向显示「—」。</div>' +
@@ -1112,22 +1149,6 @@ function renderCricket() {
          '<div class="tbl-wrap"><table id="ck-reference">' + thead + '<tbody>' +
          reference.map(d => tr(d, true)).join('') + '</tbody></table></div></details>')
       : '');
-  const syncSwitch = (id, on) => { const el = document.getElementById(id); if (el) el.setAttribute('aria-checked', String(!!on)); };
-  const bindSwitch = (id, key, other) => {
-    const el = panel.querySelector('#' + id);
-    if (!el) return;
-    el.addEventListener('click', () => {
-      state[key] = !state[key];
-      syncSwitch(other, state[key]);
-      renderCricket();
-      const again = panel.querySelector('#' + id);
-      if (again) again.focus({ preventScroll: true });
-    });
-  };
-  bindSwitch('ck-f-cn', 'cn', 'f-cn');
-  bindSwitch('ck-f-open', 'open', 'f-open');
-  const btn = panel.querySelector('#ck-toggle');
-  if (btn) btn.addEventListener('click', () => { state.ckDetails = !state.ckDetails; renderCricket(); });
   const doSort = el => {
     const key = el.dataset.sort;
     const cur = state.ckSort || { key: 'score', dir: 'desc' };
@@ -1170,6 +1191,7 @@ function setView(v, replace) {
   syncScopeSwitches();
   syncBillBar();
   renderActiveView(false);
+  syncChrome();
 }
 function renderActiveView(animate) {
   if (state.cat !== 'llm') { renderChart(MEDIA[state.cat], animate); return; }
@@ -1208,6 +1230,7 @@ addEventListener('popstate', () => {
 /* ---------- 装配 ---------- */
 function renderAll(animate) {
   renderActiveView(animate);
+  syncChrome();
 }
 /* v2.6.0 类别切换：LLM / 视频生成 / 图像生成；媒体态隐藏 LLM 专属控件与视图条 */
 function setCat(cat, replace) {
@@ -1233,6 +1256,7 @@ function setCat(cat, replace) {
     setView(VIEWS.includes(state.view) ? state.view : 'cricket', true);
     renderAll(false);
   }
+  syncChrome();
 }
 document.querySelectorAll('.cats [data-cat]').forEach(b => b.addEventListener('click', () => setCat(b.dataset.cat, false)));
 const ratioSel = document.getElementById('ratio');
@@ -1292,20 +1316,105 @@ function syncEnLabels() {
 syncEnLabels();
 
 /* v2.23.0 订阅计价三按钮：默认 API 计价。只在每任务成本相关视图（第 1 榜、第 4 榜、榜单）显示。 */
-const BILL_VIEWS = new Set(['cost', 'fact', 'table']);
-function billModeTag(ch) {
-  if (!ch || (ch.id !== 'cost' && ch.id !== 'fact')) return '';
-  return `<p class="bill-mode" data-bill-mode="${esc(state.bill)}">当前计价：${esc(subscriptionModeLabel(state.bill))}</p>`;
+
+/* v2.26.0 共用标题行：所有榜共用同一套 左开关 / 中标题 / 右按钮，切换榜单时位置不变。 */
+const PAGE_TITLES = { cricket: '赛博斗蛐蛐主榜', cost: '智能分 × 每任务成本', allround: 'AI 十项全能',
+  price: 'AIHOT评分 × 折算价', fact: '事实准确率 × 每任务成本', time: '智能分 × 每任务时间',
+  ttft: '智能分 × TTFT', ttfat: '智能分 × TTFAT', tm: '时光机', table: '全量榜单', method: '口径',
+  image: '图像生成', video: '视频生成' };
+function activeFilterCount() {
+  let n = 0;
+  if (state.q) n++;
+  if (!state.minI || state.minScore !== 30) n++;
+  if (state.pm !== 'p80') n++;
+  if (state.cur !== 'cny') n++;
+  if (state.maker !== 'all') n++;
+  if (state.country !== 'all') n++;
+  if (state.eff !== 'all') n++;
+  if (!state.topOnly) n++;
+  return n;
 }
+function syncChrome() {
+  const media = state.cat !== 'llm';
+  const v = state.view;
+  const key = media ? state.cat : v;
+  const title = document.getElementById('page-title');
+  const sub = document.getElementById('page-sub');
+  if (title) title.textContent = PAGE_TITLES[key] || '';
+  if (sub) sub.textContent = (!media && v === 'cricket') ? '作者主观评分，仅供参考' : '';
+  const right = document.getElementById('page-head-right');
+  if (right) {
+    if (!media && v === 'cricket') {
+      const expanded = !!state.ckDetails && state.ckView !== 'cutline';
+      right.innerHTML = '<button type="button" id="ck-toggle" class="ck-toggle" aria-expanded="' + expanded + '" aria-controls="ck-rule-box">' +
+        (expanded ? '收起评分规则与参考榜单' : '查看评分规则与参考榜单') + '</button>';
+    } else {
+      const n = activeFilterCount();
+      right.innerHTML = '<button type="button" id="filter-toggle" class="filter-toggle" aria-expanded="' + !!state.filtersOpen + '" aria-controls="filter-panel">更多筛选' +
+        (n ? '<span class="filter-badge">' + n + '</span>' : '') + '</button>';
+    }
+  }
+  const fp = document.getElementById('filter-panel');
+  if (fp) fp.hidden = !state.filtersOpen || (!media && v === 'cricket');
+  const seg = document.getElementById('ck-view-seg');
+  const showSeg = !media && v === 'cricket';
+  if (seg) {
+    seg.hidden = !showSeg;
+    seg.querySelectorAll('button[data-ckview]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ckview === (state.ckView || 'table'))));
+  }
+  const tools = document.getElementById('view-tools');
+  if (tools) tools.hidden = !(showSeg || billVisible());
+  const badge = document.getElementById('ck-count');
+  if (badge) {
+    if (!media && v === 'cricket' && (state.cn || state.open)) {
+      const board = cricketBoard(AR.models || [], D.aa || [], D.aihot || []);
+      const n = board.official.filter(d => (!state.cn || !!d.cn) && (!state.open || !!d.o)).length;
+      badge.textContent = [state.cn ? '国产模型' : '', state.open ? '开源模型' : ''].filter(Boolean).join(' · ') + ' ' + n + ' / ' + board.official.length;
+      badge.hidden = false;
+    } else badge.hidden = true;
+  }
+  syncScopeSwitches();
+}
+
+const BILL_VIEWS = new Set(['cost', 'fact', 'price', 'table', 'tm']);
+function billVisible() {
+  if (state.cat !== 'llm') return false;
+  if (BILL_VIEWS.has(state.view)) return true;
+  return state.view === 'cricket' && state.ckView === 'cutline';
+}
+function billModeTag(ch) { return ''; }
 function syncBillBar() {
   const bar = document.getElementById('billbar');
   if (!bar) return;
-  const show = state.cat === 'llm' && BILL_VIEWS.has(state.view);
+  const show = billVisible();
   bar.hidden = !show;
   bar.querySelectorAll('button[data-bill]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.bill === state.bill)));
-  const cur = document.getElementById('bill-current');
-  if (cur) cur.textContent = '当前计价：' + subscriptionModeLabel(state.bill);
 }
+
+document.getElementById('page-head-right').addEventListener('click', e => {
+  if (e.target.closest('#ck-toggle')) {
+    if (state.ckView === 'cutline') state.ckView = 'table';
+    state.ckDetails = !state.ckDetails;
+    renderCricket();
+    syncChrome();
+    const b = document.getElementById('ck-toggle'); if (b) b.focus({ preventScroll: true });
+    return;
+  }
+  if (e.target.closest('#filter-toggle')) {
+    state.filtersOpen = !state.filtersOpen;
+    syncChrome();
+    const b = document.getElementById('filter-toggle'); if (b) b.focus({ preventScroll: true });
+  }
+});
+document.getElementById('ck-view-seg').addEventListener('click', e => {
+  const b = e.target.closest('button[data-ckview]');
+  if (!b) return;
+  state.ckView = b.dataset.ckview === 'cutline' ? 'cutline' : 'table';
+  syncBillBar();
+  renderCricket();
+  syncChrome();
+});
+
 const billBar = document.getElementById('billbar');
 if (billBar) billBar.addEventListener('click', e => {
   const b = e.target.closest ? e.target.closest('button[data-bill]') : null;
